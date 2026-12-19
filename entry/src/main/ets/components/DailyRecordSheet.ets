@@ -1,4 +1,11 @@
 import {
+  BLOOD_COLOR_OPTIONS,
+  BLOOD_TEXTURE_OPTIONS,
+  BloodColor,
+  BloodColorOption,
+  BloodMetaHelper,
+  BloodTexture,
+  BloodTextureOption,
   DailyLog,
   IntimacyType,
   LhTestResult,
@@ -9,7 +16,7 @@ import {
   TrackingMode
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 interface FlowItem {
   level: number;
@@ -23,6 +30,11 @@ interface LhItem {
 
 interface MucusItem {
   value: MucusType;
+  label: string;
+}
+
+interface IntimacyItem {
+  value: IntimacyType;
   label: string;
 }
 
@@ -56,23 +68,45 @@ const MUCUS_ITEMS: MucusItem[] = [
   { value: MucusType.EGGWHITE, label: '拉丝' }
 ];
 
-interface IntimacyItem {
-  value: IntimacyType;
-  label: string;
-  color: string;
-}
-
 const INTIMACY_ITEMS: IntimacyItem[] = [
-  { value: IntimacyType.NONE, label: '未记录', color: AppColors.STONE },
-  { value: IntimacyType.UNPROTECTED, label: '无措施 · 备孕', color: AppColors.CORAL },
-  { value: IntimacyType.PROTECTED, label: '有防护', color: AppColors.SAGE }
+  { value: IntimacyType.NONE, label: '未记录' },
+  { value: IntimacyType.UNPROTECTED, label: '无措施 · 备孕' },
+  { value: IntimacyType.PROTECTED, label: '有防护' }
 ];
 
+@Component
+struct SheetSectionTitle {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+
+  build() {
+    Row({ space: 8 }) {
+      Text(this.title)
+        .fontSize(14)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.theme.inkPrimary)
+      if (this.subtitle.length > 0) {
+        Text(this.subtitle)
+          .fontSize(11)
+          .fontColor(this.theme.inkMuted)
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Bottom)
+    .margin({ top: 14, bottom: 8 })
+  }
+}
+
 /**
- * 每日纯净记录底部抽屉（经期/流量/痛经 + 备孕同房/基础体温 BBT/排卵试纸 LH/宫颈黏液 + 症状情绪备注）
+ * 每日纯净记录底部抽屉（经期/流量/经血颜色与性状/痛经 + 备孕同房/基础体温 BBT/排卵试纸 LH/宫颈黏液 + 症状情绪打卡备注）
  */
 @Component
 export struct DailyRecordSheet {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop @Watch('syncFromInitialProps') targetDate: string = '';
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
   @Prop @Watch('syncFromInitialProps') initialIsPeriod: boolean = false;
@@ -84,6 +118,8 @@ export struct DailyRecordSheet {
   @State isPeriodDay: boolean = false;
   @State flowLevel: number = 0;
   @State painLevel: number = 0;
+  @State bloodColor: BloodColor = BloodColor.NONE;
+  @State bloodTexture: BloodTexture = BloodTexture.NONE;
   @State selectedSymptoms: string[] = [];
   @State mood: string = '';
   @State intimacy: IntimacyType = IntimacyType.NONE;
@@ -103,6 +139,8 @@ export struct DailyRecordSheet {
     this.isPeriodDay = this.initialIsPeriod;
     this.flowLevel = this.initialLog.flowLevel;
     this.painLevel = this.initialLog.painLevel;
+    this.bloodColor = this.initialLog.bloodColor;
+    this.bloodTexture = this.initialLog.bloodTexture;
     this.selectedSymptoms = this.initialLog.symptoms.slice();
     this.mood = this.initialLog.mood;
     this.intimacy = this.initialLog.intimacy;
@@ -113,6 +151,16 @@ export struct DailyRecordSheet {
     this.waterCups = this.initialLog.waterCups;
     this.folicAcidTaken = this.initialLog.folicAcidTaken;
     this.weightKg = this.initialLog.weightKg;
+  }
+
+  private intimacyColor(val: IntimacyType): string {
+    if (val === IntimacyType.UNPROTECTED) {
+      return this.theme.coral;
+    }
+    if (val === IntimacyType.PROTECTED) {
+      return this.theme.sage;
+    }
+    return this.theme.stone;
   }
 
   private toggleSymptom(code: string): void {
@@ -179,30 +227,11 @@ export struct DailyRecordSheet {
       Date.now(),
       this.waterCups,
       this.folicAcidTaken,
-      this.weightKg
+      this.weightKg,
+      this.isPeriodDay ? this.bloodColor : BloodColor.NONE,
+      this.isPeriodDay ? this.bloodTexture : BloodTexture.NONE
     );
     this.onSave(this.isPeriodDay, nextLog);
-  }
-
-  @Builder
-  private SectionTitle(title: string, subtitle: string = '') {
-    Row({ space: 8 }) {
-      Text(title)
-        .fontSize(14)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(AppColors.INK_PRIMARY)
-      if (subtitle.length > 0) {
-        Text(subtitle)
-          .fontSize(11)
-          .fontColor(AppColors.INK_MUTED)
-          .layoutWeight(1)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Bottom)
-    .margin({ top: 14, bottom: 8 })
   }
 
   build() {
@@ -213,21 +242,23 @@ export struct DailyRecordSheet {
           Text(DateUtil.formatShortChinese(this.targetDate) + ' · ' + DateUtil.weekdayLabel(this.targetDate))
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.theme.inkPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(this.targetDate)
             .fontSize(11)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
         }
         .layoutWeight(1)
         .alignItems(HorizontalAlign.Start)
 
         Button('取消')
           .height(34)
+          .padding({ left: 14, right: 14 })
           .fontSize(13)
-          .fontColor(AppColors.INK_SECONDARY)
-          .backgroundColor(AppColors.BG_SOFT)
+          .fontColor(this.theme.inkSecondary)
+          .backgroundColor(this.theme.bgSoft)
+          .border({ width: 1, color: this.theme.borderLight })
           .borderRadius(AppMetrics.RADIUS_PILL)
           .onClick(() => {
             this.onClose();
@@ -235,10 +266,11 @@ export struct DailyRecordSheet {
 
         Button('保存')
           .height(34)
+          .padding({ left: 16, right: 16 })
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
-          .fontColor(AppColors.INK_ON_ACCENT)
-          .backgroundColor(AppColors.CORAL)
+          .fontColor(this.theme.inkOnAccent)
+          .backgroundColor(this.theme.coral)
           .borderRadius(AppMetrics.RADIUS_PILL)
           .onClick(() => {
             this.handleSave();
@@ -246,26 +278,26 @@ export struct DailyRecordSheet {
       }
       .width('100%')
       .padding({ left: 20, right: 20, top: 14, bottom: 12 })
-      .border({ width: { bottom: 1 }, color: AppColors.DIVIDER })
+      .border({ width: { bottom: 1 }, color: this.theme.divider })
 
       Scroll() {
         Column() {
-          // 1. 经期开关与流量
+          // 1. 经期开关、流量、经血颜色与经血性状
           Row({ space: 12 }) {
             Column({ space: 2 }) {
               Text('今日经期中')
                 .fontSize(15)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.INK_PRIMARY)
-              Text(this.isPeriodDay ? '已标记为经期，将参与周期预测' : '开启后自动合并相邻经期日期')
+                .fontColor(this.theme.inkPrimary)
+              Text(this.isPeriodDay ? '已标记为经期，可细化经量与经血特征' : '开启后自动合并相邻经期并记录经血特征')
                 .fontSize(12)
-                .fontColor(AppColors.INK_MUTED)
+                .fontColor(this.theme.inkMuted)
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
 
             Toggle({ type: ToggleType.Switch, isOn: this.isPeriodDay })
-              .selectedColor(AppColors.CORAL)
+              .selectedColor(this.theme.coral)
               .onChange((isOn: boolean) => {
                 this.isPeriodDay = isOn;
                 if (isOn && this.flowLevel === 0) {
@@ -275,13 +307,13 @@ export struct DailyRecordSheet {
           }
           .width('100%')
           .padding(14)
-          .backgroundColor(this.isPeriodDay ? AppColors.CORAL_SOFT : AppColors.BG_CARD)
+          .backgroundColor(this.isPeriodDay ? this.theme.coralSoft : this.theme.bgCard)
           .borderRadius(AppMetrics.RADIUS_MD)
-          .border({ width: 1, color: this.isPeriodDay ? AppColors.CORAL_TINT : AppColors.BORDER_LIGHT })
+          .border({ width: 1, color: this.isPeriodDay ? this.theme.coralTint : this.theme.borderLight })
           .margin({ top: 12 })
 
           if (this.isPeriodDay) {
-            this.SectionTitle('经量记录')
+            SheetSectionTitle({ title: '经量记录' })
             Row({ space: 8 }) {
               ForEach(FLOW_ITEMS, (item: FlowItem) => {
                 Text(item.label)
@@ -290,23 +322,112 @@ export struct DailyRecordSheet {
                   .textAlign(TextAlign.Center)
                   .fontSize(13)
                   .fontWeight(this.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(this.flowLevel === item.level ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                  .backgroundColor(this.flowLevel === item.level ? AppColors.CORAL : AppColors.BG_CARD)
+                  .fontColor(this.flowLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  .backgroundColor(this.flowLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_MD)
-                  .border({ width: 1, color: this.flowLevel === item.level ? AppColors.CORAL : AppColors.BORDER_LIGHT })
+                  .border({ width: 1, color: this.flowLevel === item.level ? this.theme.coral : this.theme.borderLight })
                   .onClick(() => {
                     this.flowLevel = item.level;
                   })
-              }, (item: FlowItem) => `flow_${item.level}`)
+              }, (item: FlowItem) => `flow_${item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
+
+            SheetSectionTitle({ title: '经血颜色', subtitle: '再次点击可取消选中' })
+            Row({ space: 6 }) {
+              ForEach(BLOOD_COLOR_OPTIONS, (opt: BloodColorOption) => {
+                Column({ space: 4 }) {
+                  Row()
+                    .width(14)
+                    .height(14)
+                    .borderRadius(7)
+                    .backgroundColor(opt.swatchHex)
+                    .border({
+                      width: this.bloodColor === opt.value ? 1.5 : 1,
+                      color: this.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.borderStrong
+                    })
+                  Text(opt.label)
+                    .fontSize(11)
+                    .fontWeight(this.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                    .fontColor(this.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                    .maxLines(1)
+                }
+                .layoutWeight(1)
+                .padding({ top: 7, bottom: 7, left: 2, right: 2 })
+                .backgroundColor(this.bloodColor === opt.value ? this.theme.coral : this.theme.bgCard)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .border({
+                  width: 1,
+                  color: this.bloodColor === opt.value ? this.theme.coral : this.theme.borderLight
+                })
+                .alignItems(HorizontalAlign.Center)
+                .onClick(() => {
+                  this.bloodColor = this.bloodColor === opt.value ? BloodColor.NONE : opt.value;
+                })
+              }, (opt: BloodColorOption) => `bcolor_${opt.value}_${this.bloodColor === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+            }
+            .width('100%')
+
+            if (this.bloodColor !== BloodColor.NONE) {
+              Row({ space: 6 }) {
+                Row()
+                  .width(8)
+                  .height(8)
+                  .borderRadius(4)
+                  .backgroundColor(BloodMetaHelper.colorSwatch(this.bloodColor))
+                Text(`${BloodMetaHelper.colorLabel(this.bloodColor)}：${BloodMetaHelper.colorDesc(this.bloodColor)}`)
+                  .fontSize(11)
+                  .fontColor(this.theme.inkSecondary)
+                  .layoutWeight(1)
+                  .lineHeight(16)
+              }
+              .width('100%')
+              .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+              .margin({ top: 8 })
+              .backgroundColor(this.theme.bgSoft)
+              .borderRadius(AppMetrics.RADIUS_SM)
+              .alignItems(VerticalAlign.Center)
+            }
+
+            SheetSectionTitle({ title: '经血性状与血块', subtitle: '辅助自检周期气血状态' })
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
+                Text(opt.label)
+                  .fontSize(12)
+                  .fontWeight(this.bloodTexture === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.bloodTexture === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  .backgroundColor(this.bloodTexture === opt.value ? this.theme.coral : this.theme.bgCard)
+                  .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .border({
+                    width: 1,
+                    color: this.bloodTexture === opt.value ? this.theme.coral : this.theme.borderLight
+                  })
+                  .margin({ right: 8, bottom: 8 })
+                  .onClick(() => {
+                    this.bloodTexture = this.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
+                  })
+              }, (opt: BloodTextureOption) => `btex_${opt.value}_${this.bloodTexture === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+            }
+            .width('100%')
+
+            if (this.bloodTexture !== BloodTexture.NONE) {
+              Text(`${BloodMetaHelper.textureLabel(this.bloodTexture)}：${BloodMetaHelper.textureDesc(this.bloodTexture)}`)
+                .fontSize(11)
+                .fontColor(this.bloodTexture === BloodTexture.LARGE_CLOTS ? this.theme.coralDeep : this.theme.inkSecondary)
+                .width('100%')
+                .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+                .backgroundColor(this.bloodTexture === BloodTexture.LARGE_CLOTS ? this.theme.coralSoft : this.theme.bgSoft)
+                .borderRadius(AppMetrics.RADIUS_SM)
+                .lineHeight(16)
+            }
           }
 
           // 2. 备孕与亲密核心模块
-          this.SectionTitle(
-            '同房记录',
-            this.mode === TrackingMode.CONCEPTION ? '备孕关键指标' : '私密离线保存'
-          )
+          SheetSectionTitle({
+            title: '同房记录',
+            subtitle: this.mode === TrackingMode.CONCEPTION ? '备孕关键指标' : '私密离线保存'
+          })
           Row({ space: 8 }) {
             ForEach(INTIMACY_ITEMS, (item: IntimacyItem) => {
               Text(item.label)
@@ -318,25 +439,30 @@ export struct DailyRecordSheet {
                 .maxFontSize(13)
                 .maxLines(1)
                 .fontWeight(this.intimacy === item.value ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.intimacy === item.value ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                .backgroundColor(this.intimacy === item.value ? item.color : AppColors.BG_CARD)
+                .fontColor(this.intimacy === item.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                .backgroundColor(this.intimacy === item.value ? this.intimacyColor(item.value) : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_MD)
-                .border({ width: 1, color: this.intimacy === item.value ? item.color : AppColors.BORDER_LIGHT })
+                .border({
+                  width: 1,
+                  color: this.intimacy === item.value ? this.intimacyColor(item.value) : this.theme.borderLight
+                })
                 .onClick(() => {
                   this.intimacy = item.value;
                 })
-            }, (item: IntimacyItem) => `intimacy_${item.value}`)
+            }, (item: IntimacyItem) => `intimacy_${item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
-          this.SectionTitle('基础体温 BBT', '晨起静息舌下测量，用于绘制双相升温线')
+          SheetSectionTitle({ title: '基础体温 BBT', subtitle: '晨起静息舌下测量，用于绘制双相升温线' })
           Row({ space: 6 }) {
-            Button('-0.05')
+            Button('−0.05')
               .height(36)
-              .padding({ left: 10, right: 10 })
-              .fontSize(12)
-              .fontColor(AppColors.INK_PRIMARY)
-              .backgroundColor(AppColors.BG_SOFT)
+              .padding({ left: 12, right: 12 })
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
               .onClick(() => {
                 this.adjustBbt(-0.05);
@@ -349,17 +475,19 @@ export struct DailyRecordSheet {
                 .maxFontSize(17)
                 .maxLines(1)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(this.bbtTemp >= 35.0 ? AppColors.SAGE_DEEP : AppColors.INK_MUTED)
+                .fontColor(this.bbtTemp >= 35.0 ? this.theme.sageDeep : this.theme.inkMuted)
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Center)
 
             Button('+0.05')
               .height(36)
-              .padding({ left: 10, right: 10 })
-              .fontSize(12)
-              .fontColor(AppColors.INK_PRIMARY)
-              .backgroundColor(AppColors.BG_SOFT)
+              .padding({ left: 12, right: 12 })
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
               .onClick(() => {
                 this.adjustBbt(0.05);
@@ -370,9 +498,9 @@ export struct DailyRecordSheet {
                 .height(36)
                 .padding({ left: 10, right: 10 })
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
-                .backgroundColor(AppColors.BG_CARD)
-                .border({ width: 1, color: AppColors.BORDER_LIGHT })
+                .fontColor(this.theme.inkSecondary)
+                .backgroundColor(this.theme.bgCard)
+                .border({ width: 1, color: this.theme.borderLight })
                 .borderRadius(AppMetrics.RADIUS_MD)
                 .onClick(() => {
                   this.bbtTemp = 0;
@@ -381,11 +509,11 @@ export struct DailyRecordSheet {
           }
           .width('100%')
           .padding(10)
-          .backgroundColor(AppColors.BG_CARD)
+          .backgroundColor(this.theme.bgCard)
           .borderRadius(AppMetrics.RADIUS_MD)
-          .border({ width: 1, color: AppColors.BORDER_LIGHT })
+          .border({ width: 1, color: this.theme.borderLight })
 
-          this.SectionTitle('排卵试纸 LH', '标记「强阳」将自动校准本周期排卵日')
+          SheetSectionTitle({ title: '排卵试纸 LH', subtitle: '标记「强阳」将自动校准本周期排卵日' })
           Row({ space: 6 }) {
             ForEach(LH_ITEMS, (item: LhItem) => {
               Text(item.label)
@@ -394,20 +522,20 @@ export struct DailyRecordSheet {
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
                 .fontWeight(this.lhResult === item.value ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.lhResult === item.value ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
+                .fontColor(this.lhResult === item.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                 .backgroundColor(this.lhResult === item.value
-                  ? (item.value === LhTestResult.PEAK || item.value === LhTestResult.POSITIVE ? AppColors.AMBER : AppColors.SAGE)
-                  : AppColors.BG_CARD)
+                  ? (item.value === LhTestResult.PEAK || item.value === LhTestResult.POSITIVE ? this.theme.amber : this.theme.sage)
+                  : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
-                .border({ width: 1, color: this.lhResult === item.value ? '#00000000' : AppColors.BORDER_LIGHT })
+                .border({ width: 1, color: this.lhResult === item.value ? '#00000000' : this.theme.borderLight })
                 .onClick(() => {
                   this.lhResult = item.value;
                 })
-            }, (item: LhItem) => `lh_${item.value}`)
+            }, (item: LhItem) => `lh_${item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
-          this.SectionTitle('宫颈黏液观察')
+          SheetSectionTitle({ title: '宫颈黏液观察' })
           Row({ space: 6 }) {
             ForEach(MUCUS_ITEMS, (item: MucusItem) => {
               Text(item.label)
@@ -416,19 +544,19 @@ export struct DailyRecordSheet {
                 .textAlign(TextAlign.Center)
                 .fontSize(11)
                 .fontWeight(this.mucus === item.value ? FontWeight.Bold : FontWeight.Normal)
-                .fontColor(this.mucus === item.value ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                .backgroundColor(this.mucus === item.value ? AppColors.SAGE : AppColors.BG_CARD)
+                .fontColor(this.mucus === item.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                .backgroundColor(this.mucus === item.value ? this.theme.sage : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
-                .border({ width: 1, color: this.mucus === item.value ? AppColors.SAGE : AppColors.BORDER_LIGHT })
+                .border({ width: 1, color: this.mucus === item.value ? this.theme.sage : this.theme.borderLight })
                 .onClick(() => {
                   this.mucus = item.value;
                 })
-            }, (item: MucusItem) => `mucus_${item.value}`)
+            }, (item: MucusItem) => `mucus_${item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
           // 3. 痛经程度与身体症状
-          this.SectionTitle('痛经程度')
+          SheetSectionTitle({ title: '痛经程度' })
           Row({ space: 8 }) {
             ForEach(PAIN_ITEMS, (item: FlowItem) => {
               Text(item.label)
@@ -436,39 +564,39 @@ export struct DailyRecordSheet {
                 .height(34)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
-                .fontColor(this.painLevel === item.level ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                .backgroundColor(this.painLevel === item.level ? AppColors.CORAL : AppColors.BG_CARD)
+                .fontColor(this.painLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                .backgroundColor(this.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
-                .border({ width: 1, color: this.painLevel === item.level ? AppColors.CORAL : AppColors.BORDER_LIGHT })
+                .border({ width: 1, color: this.painLevel === item.level ? this.theme.coral : this.theme.borderLight })
                 .onClick(() => {
                   this.painLevel = item.level;
                 })
-            }, (item: FlowItem) => `pain_${item.level}`)
+            }, (item: FlowItem) => `pain_${item.level}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
-          this.SectionTitle('身体体感', '可多选')
+          SheetSectionTitle({ title: '身体体感', subtitle: '可多选' })
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(SYMPTOM_OPTIONS, (opt: SymptomOption) => {
               Text(opt.label)
                 .fontSize(12)
-                .fontColor(this.hasSymptom(opt.code) ? AppColors.CORAL_DEEP : AppColors.INK_SECONDARY)
-                .backgroundColor(this.hasSymptom(opt.code) ? AppColors.CORAL_SOFT : AppColors.BG_CARD)
+                .fontColor(this.hasSymptom(opt.code) ? this.theme.coralDeep : this.theme.inkSecondary)
+                .backgroundColor(this.hasSymptom(opt.code) ? this.theme.coralSoft : this.theme.bgCard)
                 .padding({ left: 12, right: 12, top: 7, bottom: 7 })
                 .borderRadius(AppMetrics.RADIUS_PILL)
                 .border({
                   width: 1,
-                  color: this.hasSymptom(opt.code) ? AppColors.CORAL : AppColors.BORDER_LIGHT
+                  color: this.hasSymptom(opt.code) ? this.theme.coral : this.theme.borderLight
                 })
                 .margin({ right: 8, bottom: 8 })
                 .onClick(() => {
                   this.toggleSymptom(opt.code);
                 })
-            }, (opt: SymptomOption) => `${opt.code}_${this.hasSymptom(opt.code)}`)
+            }, (opt: SymptomOption) => `${opt.code}_${this.hasSymptom(opt.code)}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
-          this.SectionTitle('今日情绪')
+          SheetSectionTitle({ title: '今日情绪' })
           Row({ space: 8 }) {
             ForEach(MOOD_OPTIONS, (opt: SymptomOption) => {
               Text(opt.label)
@@ -476,35 +604,37 @@ export struct DailyRecordSheet {
                 .height(34)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
-                .fontColor(this.mood === opt.code ? AppColors.SAGE_DEEP : AppColors.INK_SECONDARY)
-                .backgroundColor(this.mood === opt.code ? AppColors.SAGE_SOFT : AppColors.BG_CARD)
+                .fontColor(this.mood === opt.code ? this.theme.sageDeep : this.theme.inkSecondary)
+                .backgroundColor(this.mood === opt.code ? this.theme.sageSoft : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_PILL)
                 .border({
                   width: 1,
-                  color: this.mood === opt.code ? AppColors.SAGE : AppColors.BORDER_LIGHT
+                  color: this.mood === opt.code ? this.theme.sage : this.theme.borderLight
                 })
                 .onClick(() => {
                   this.mood = this.mood === opt.code ? '' : opt.code;
                 })
-            }, (opt: SymptomOption) => `mood_${opt.code}`)
+            }, (opt: SymptomOption) => `mood_${opt.code}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
-          this.SectionTitle('日常健康打卡', '饮水 · 叶酸 · 体重（纯本机保存）')
+          SheetSectionTitle({ title: '日常健康打卡', subtitle: '饮水 · 叶酸 · 体重（纯本机保存）' })
           Column({ space: 10 }) {
             // 饮水杯数
             Row({ space: 8 }) {
               Text('每日饮水')
                 .fontSize(13)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(AppColors.INK_PRIMARY)
+                .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
-              Button('-1')
+              Button('−1')
                 .height(32)
-                .padding({ left: 10, right: 10 })
-                .fontSize(12)
-                .fontColor(AppColors.INK_PRIMARY)
-                .backgroundColor(AppColors.BG_SOFT)
+                .padding({ left: 12, right: 12 })
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+                .backgroundColor(this.theme.bgSoft)
+                .border({ width: 1.2, color: this.theme.borderStrong })
                 .borderRadius(AppMetrics.RADIUS_MD)
                 .onClick(() => {
                   this.waterCups = Math.max(0, this.waterCups - 1);
@@ -512,16 +642,17 @@ export struct DailyRecordSheet {
               Text(`${this.waterCups} / 8 杯`)
                 .fontSize(13)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.SAGE_DEEP)
+                .fontColor(this.theme.sageDeep)
                 .width(64)
                 .textAlign(TextAlign.Center)
                 .maxLines(1)
               Button('+1')
                 .height(32)
-                .padding({ left: 10, right: 10 })
-                .fontSize(12)
-                .fontColor(AppColors.INK_ON_ACCENT)
-                .backgroundColor(AppColors.SAGE)
+                .padding({ left: 12, right: 12 })
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkOnAccent)
+                .backgroundColor(this.theme.sage)
                 .borderRadius(AppMetrics.RADIUS_MD)
                 .onClick(() => {
                   this.waterCups = Math.min(12, this.waterCups + 1);
@@ -529,7 +660,7 @@ export struct DailyRecordSheet {
             }
             .width('100%')
 
-            Divider().color(AppColors.DIVIDER)
+            Divider().color(this.theme.divider)
 
             // 每日叶酸开关
             Row({ space: 12 }) {
@@ -537,32 +668,34 @@ export struct DailyRecordSheet {
                 Text('今日已服叶酸')
                   .fontSize(13)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(AppColors.INK_PRIMARY)
+                  .fontColor(this.theme.inkPrimary)
                 Text('备孕及孕早期建议规律每日补充')
                   .fontSize(11)
-                  .fontColor(AppColors.INK_MUTED)
+                  .fontColor(this.theme.inkMuted)
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Start)
 
               Toggle({ type: ToggleType.Switch, isOn: this.folicAcidTaken })
-                .selectedColor(AppColors.SAGE)
+                .selectedColor(this.theme.sage)
                 .onChange((isOn: boolean) => {
                   this.folicAcidTaken = isOn;
                 })
             }
             .width('100%')
 
-            Divider().color(AppColors.DIVIDER)
+            Divider().color(this.theme.divider)
 
             // 轻体重记录
             Row({ space: 6 }) {
-              Button('-0.1')
+              Button('−0.1')
                 .height(34)
-                .padding({ left: 10, right: 10 })
-                .fontSize(12)
-                .fontColor(AppColors.INK_PRIMARY)
-                .backgroundColor(AppColors.BG_SOFT)
+                .padding({ left: 12, right: 12 })
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+                .backgroundColor(this.theme.bgSoft)
+                .border({ width: 1.2, color: this.theme.borderStrong })
                 .borderRadius(AppMetrics.RADIUS_MD)
                 .onClick(() => {
                   this.adjustWeight(-0.1);
@@ -575,17 +708,19 @@ export struct DailyRecordSheet {
                   .maxFontSize(15)
                   .maxLines(1)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(this.weightKg >= 30.0 ? AppColors.INK_PRIMARY : AppColors.INK_MUTED)
+                  .fontColor(this.weightKg >= 30.0 ? this.theme.inkPrimary : this.theme.inkMuted)
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Center)
 
               Button('+0.1')
                 .height(34)
-                .padding({ left: 10, right: 10 })
-                .fontSize(12)
-                .fontColor(AppColors.INK_PRIMARY)
-                .backgroundColor(AppColors.BG_SOFT)
+                .padding({ left: 12, right: 12 })
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+                .backgroundColor(this.theme.bgSoft)
+                .border({ width: 1.2, color: this.theme.borderStrong })
                 .borderRadius(AppMetrics.RADIUS_MD)
                 .onClick(() => {
                   this.adjustWeight(0.1);
@@ -596,9 +731,9 @@ export struct DailyRecordSheet {
                   .height(34)
                   .padding({ left: 10, right: 10 })
                   .fontSize(12)
-                  .fontColor(AppColors.INK_SECONDARY)
-                  .backgroundColor(AppColors.BG_CARD)
-                  .border({ width: 1, color: AppColors.BORDER_LIGHT })
+                  .fontColor(this.theme.inkSecondary)
+                  .backgroundColor(this.theme.bgCard)
+                  .border({ width: 1, color: this.theme.borderLight })
                   .borderRadius(AppMetrics.RADIUS_MD)
                   .onClick(() => {
                     this.weightKg = 0;
@@ -609,19 +744,20 @@ export struct DailyRecordSheet {
           }
           .width('100%')
           .padding(12)
-          .backgroundColor(AppColors.BG_CARD)
+          .backgroundColor(this.theme.bgCard)
           .borderRadius(AppMetrics.RADIUS_MD)
-          .border({ width: 1, color: AppColors.BORDER_LIGHT })
+          .border({ width: 1, color: this.theme.borderLight })
 
-          this.SectionTitle('私密备注')
-          TextArea({ placeholder: '记录今日感受、饮食或医生建议（仅保存在本机）', text: this.note })
+          SheetSectionTitle({ title: '私密备注' })
+          TextArea({ placeholder: '记录今日感受、经血观察、饮食或医生建议（仅保存在本机）', text: this.note })
             .width('100%')
             .height(78)
             .fontSize(13)
-            .fontColor(AppColors.INK_PRIMARY)
-            .backgroundColor(AppColors.BG_CARD)
+            .fontColor(this.theme.inkPrimary)
+            .placeholderColor(this.theme.inkMuted)
+            .backgroundColor(this.theme.bgCard)
             .borderRadius(AppMetrics.RADIUS_MD)
-            .border({ width: 1, color: AppColors.BORDER_LIGHT })
+            .border({ width: 1, color: this.theme.borderLight })
             .onChange((val: string) => {
               this.note = val;
             })
@@ -635,6 +771,6 @@ export struct DailyRecordSheet {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(AppColors.BG_CANVAS)
+    .backgroundColor(this.theme.bgCanvas)
   }
 }

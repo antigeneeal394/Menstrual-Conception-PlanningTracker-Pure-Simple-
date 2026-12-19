@@ -1,0 +1,12 @@
+{
+  "allowToBackupRestore": true,
+  "includes": [
+    "data/storage/el2/base/haps/entry/files/puremoon_sys_backup/",
+    "data/storage/el2/base/files/puremoon_sys_backup/"
+  ],
+  "excludes": [
+    "data/storage/el2/base/haps/entry/files/puremoon_sys_backup/tmp/",
+    "data/storage/el2/base/files/puremoon_sys_backup/tmp/"
+  ],
+  "fullBackupOnly": true
+}

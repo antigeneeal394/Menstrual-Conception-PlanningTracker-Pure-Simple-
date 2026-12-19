@@ -8,28 +8,33 @@
 ## 核心特性
 
 ### 1. 经期 · 备孕 · 好孕三态纯净闭环
-- **经期守护模式**：一键标记「大姨妈来了 / 走了」，经期中首页直达经量与痛经快捷记录条；日历支持精确标记某日为「这天大姨妈来了 / 走了」及单日切换。
+- **经期守护模式**：一键标记「大姨妈来了 / 走了」，经期中首页直达**经量、痛经、经血颜色（5 种标准色块）与经血性状/血块（5 级质地）**快捷记录条；日历支持精确标记某日为「这天大姨妈来了 / 走了」及单日切换，并自动生成温和的本地经血观察贴士与健康统计。
 - **科学备孕模式**：完整记录**基础体温（BBT）**、**排卵试纸（LH 阴/弱阳/阳/强阳）**、**同房记录（无措施/有防护）**与**宫颈黏液**；自动估算**每日受孕几率百分比（1%~33%）**、易孕窗口与黄体期 **DPO** 倒计时。
 - **好孕守护模式（孕期模式）**：基于末次经期（LMP）按医学标准 280 天推算**孕周（孕 X 周 + Y 天）**、**预产期倒计时**、**胎宝果蔬大小比喻**与孕早/中/晚期离线产检节点提醒。
-- **每日健康打卡与离线暖心贴士**：首页免弹窗一键打卡**每日 8 杯饮水**、**每日叶酸**与**轻体重（kg）**；结合当日体感/试纸/周期阶段离线生成暖心小贴士与提前提醒横幅。
+- **每日健康打卡与离线暖心贴士**：首页免弹窗一键打卡**每日 8 杯饮水**、**每日叶酸**与**轻体重（kg）**；结合当日体感/经血观察/试纸/周期阶段离线生成暖心小贴士与提前提醒横幅。
 - **智能校准预测引擎**：
   - 近 6 个生理周期的近期加权移动平均，自动过滤异常长间隔（<15 天或 >90 天）。
   - 标记 **LH 排卵试纸强阳** 后，自动校准本周期排卵日为次日并联动更新下次经期预测。
   - **基础体温 3-over-6 双相升温法**自动识别排卵升温点并绘制覆盖线（Coverline）。
 
-### 2. 纯净离线与硬件级隐私保护
+### 2. 多套莫兰迪主题配色 + 鸿蒙系统深浅色调自适应
+- **5 套精选温柔配色**：暖月珊瑚 / 樱花浅粉 / 静谧鼠尾草 / 暮云薰衣草 / 奶油蜜桃，每套均独立精调**浅色 + 护眼深色**共 10 套完整令牌，覆盖全部页面、原生 Canvas 图表、状态栏与桌面服务卡片。
+- **跟随鸿蒙系统色调**：接入 `ConfigurationConstant.ColorMode`、`EntryAbility.onConfigurationUpdate` 与 `resources/dark/element/color.json`，支持「跟随系统 / 浅色 / 深色」三态无闪烁实时切换。
+
+### 3. 纯净离线、硬件加密与鸿蒙原生换机备份
 - **零网络权限**：`module.json5` 严格不声明 `ohos.permission.INTERNET`，从系统层杜绝数据上传与广告 SDK。
 - **本地 S2 级加密数据库**：使用 `@kit.ArkData` 的 `relationalStore` 开启 `SecurityLevel.S2` 与 `encrypt: true`，支持增量列平滑迁移。
+- **鸿蒙原生 `BackupExtensionAbility`（手机克隆 + 系统整机云备份）**：注册 `PureMoonBackupAbility` 与 `backup_config.json`（`fullBackupOnly: true`）。在源机 `onBackupEx` 解密导出自动剥离 PIN 锁的可移植快照，在目标机 `onRestoreEx` 校验并重新写入新机硬件加密库，彻底解决 HUKS 硬件加密 `.db` 跨机无法解密的痛点，同时保持应用自身零网络权限。
 - **应用隐私锁**：支持 4 位 PIN 密码（纯本地 1000 轮加盐 SHA-256 校验，不保存明文）+ 鸿蒙原生 `@kit.UserAuthenticationKit` 指纹/面容解锁；切换后台再回到前台自动重锁。
 - **JSON 本地导入/导出备份**：通过 `@kit.CoreFileKit` 系统文件选择器零权限导出/恢复 JSON 备份，且导出时自动剥离本机 PIN 哈希。
 
-### 3. 周期健康自检报告与原生 Canvas 图表
-- **4 维周期健康自检报告**：从周期长度（21~35 天）、经期时长（3~7 天）、周期波动差值（≤7 天）与近 14 日养护习惯给出清晰状态评估与建议。
+### 4. 周期健康自检报告与原生 Canvas 图表
+- **4 维周期健康自检报告 + 经血观察汇总**：从周期长度（21~35 天）、经期时长（3~7 天）、周期波动差值（≤7 天）、近 14 日养护习惯与近期经血观察给出清晰状态评估与建议。
 - **常见体感 Top 5 排行**：自动汇总历史高频症状与出现次数，直观掌握身体节律。
-- **周期趋势柱状图 & BBT 双相曲线**：原生 ArkUI Canvas 绘制近期周期波动、均值参考线、易孕带、双相升温覆盖线、LH 强阳与同房节点。
+- **周期趋势柱状图 & BBT 双相曲线**：原生 ArkUI Canvas 绘制近期周期波动、均值参考线、易孕带、双相升温覆盖线、LH 强阳与同房节点，实时响应主题与深浅模式切换。
 
-### 4. 鸿蒙桌面万能卡片（FormExtensionAbility）
-- 支持 **2×2** 与 **2×4** 两种规格动态卡片，覆盖经期 / 备孕 / 好孕三态，每日凌晨 `00:05` 自动刷新，主应用修改记录时即时同步。
+### 5. 鸿蒙桌面万能卡片（FormExtensionAbility）
+- 支持 **2×2** 与 **2×4** 两种规格动态卡片，覆盖经期 / 备孕 / 好孕三态并实时同步当前主题配色与深浅模式，每日凌晨 `00:05` 自动刷新，主应用修改记录时即时同步。
 - 独创 **桌面卡片隐私脱敏开关**：开启后将「经期/排卵/孕周/预产期」替换为「暖休期/核心节点/安养期/目标节点」等含蓄文案，兼顾便捷与隐私。
 
 ---
@@ -44,17 +49,18 @@
 └── entry/
     └── src/
         ├── main/
-        │   ├── module.json5              # EntryAbility + CycleFormAbility（零网络权限）
-        │   ├── resources/                # 暖白/莫兰迪色板、中文字串、main_pages、form_config
+        │   ├── module.json5              # EntryAbility + CycleFormAbility + PureMoonBackupAbility（零网络权限）
+        │   ├── resources/                # 浅/深色资源、中文字串、main_pages、form_config、backup_config
         │   └── ets/
-        │       ├── entryability/         # EntryAbility（沉浸式状态栏、后台隐私重锁、卡片跳转）
+        │       ├── entryability/         # EntryAbility（沉浸式状态栏、系统色调监听、后台隐私重锁、卡片跳转）
         │       ├── entryformability/     # CycleFormAbility（桌面万能卡片生命周期管理）
-        │       ├── widget/pages/         # CycleWidgetCard（2×2 / 2×4 自适应卡片 UI）
-        │       ├── model/                # 严格 ArkTS 领域模型
+        │       ├── entrybackupability/   # PureMoonBackupAbility（手机克隆 + 系统整机云备份跨机迁移）
+        │       ├── widget/pages/         # CycleWidgetCard（2×2 / 2×4 主题自适应卡片 UI）
+        │       ├── model/                # 严格 ArkTS 领域模型（含经血颜色/性状、主题配色模型）
         │       ├── domain/               # DateUtil / CycleEngine / BackupCodec / PrivacyHash
         │       ├── data/                 # 加密 RDB 数据库 / Preferences / FileBackupService / AppRepository
-        │       ├── service/              # BiometricAuthService / WidgetSyncService
-        │       ├── theme/                # AppTheme 设计令牌
+        │       ├── service/              # ThemeRuntimeService / BiometricAuthService / WidgetSyncService
+        │       ├── theme/                # AppTheme（5 套主题 × 浅/深色动态令牌注册表）
         │       ├── components/           # CycleRingCard / MonthCalendarView / DailyRecordSheet / 图表 / 隐私锁
         │       └── pages/                # Index / TodayTab / CalendarTab / InsightsTab / SettingsTab
         └── ohosTest/ets/test/            # DevEco Studio Hypium 单元测试

@@ -16,6 +16,11 @@ struct CycleWidgetCard {
   @LocalStorageProp('cycleDayText') cycleDayText: string = '本地离线';
   @LocalStorageProp('progressPercent') progressPercent: number = 0;
   @LocalStorageProp('nextMilestoneText') nextMilestoneText: string = '点击进入记录';
+  @LocalStorageProp('cardBgHex') cardBgHex: string = '#FAF7F4';
+  @LocalStorageProp('inkPrimaryHex') inkPrimaryHex: string = '#2F2A28';
+  @LocalStorageProp('inkSecondaryHex') inkSecondaryHex: string = '#786D68';
+  @LocalStorageProp('inkMutedHex') inkMutedHex: string = '#A89E98';
+  @LocalStorageProp('trackHex') trackHex: string = '#EFEAE4';
 
   build() {
     Column() {
@@ -49,14 +54,14 @@ struct CycleWidgetCard {
         .minFontSize(14)
         .maxFontSize(19)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#2F2A28')
+        .fontColor(this.inkPrimaryHex)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
 
       // 下一个关键里程碑
       Text(this.nextMilestoneText)
         .fontSize(11)
-        .fontColor('#786D68')
+        .fontColor(this.inkSecondaryHex)
         .margin({ top: 3 })
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -67,12 +72,12 @@ struct CycleWidgetCard {
           .width('100%')
           .height(5)
           .color(this.accentHex)
-          .backgroundColor('#EFEAE4')
+          .backgroundColor(this.trackHex)
 
         Row() {
           Text(this.cycleDayText)
             .fontSize(10)
-            .fontColor('#A89E98')
+            .fontColor(this.inkMutedHex)
             .maxLines(1)
           Blank()
           Text('记一笔 ›')
@@ -88,7 +93,7 @@ struct CycleWidgetCard {
     .width('100%')
     .height('100%')
     .padding(14)
-    .backgroundColor('#FAF7F4')
+    .backgroundColor(this.cardBgHex)
     .alignItems(HorizontalAlign.Start)
     .onClick(() => {
       postCardAction(this, {

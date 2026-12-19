@@ -1,17 +1,18 @@
 import { formBindingData, FormExtensionAbility, formInfo, formProvider } from '@kit.FormKit';
-import { Want } from '@kit.AbilityKit';
+import { ConfigurationConstant, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppRepository } from '../data/AppRepository';
 import { DateUtil } from '../domain/DateUtil';
-import { WidgetSnapshot } from '../model/CycleModels';
+import { UserSettings, WidgetSnapshot } from '../model/CycleModels';
 import { WidgetSyncService } from '../service/WidgetSyncService';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 const LOG_DOMAIN: number = 0x1024;
 const LOG_TAG: string = 'PureMoonForm';
 
 /**
  * 鸿蒙桌面万能卡片 FormExtensionAbility
- * 支持 2×2 / 2×4 动态卡片生命周期管理、每日凌晨定时刷新与主应用修改即时同步。
+ * 支持 2×2 / 2×4 动态卡片生命周期管理、每日凌晨定时刷新、深浅色与多主题适配及主应用修改即时同步。
  */
 export default class CycleFormAbility extends FormExtensionAbility {
   onAddForm(want: Want): formBindingData.FormBindingData {
@@ -36,18 +37,25 @@ export default class CycleFormAbility extends FormExtensionAbility {
       this.refreshSingleForm(formId, dimension, true);
     }
 
+    const sysDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    const defPalette: ThemePalette = ThemeRegistry.resolve(new UserSettings().themePalette, sysDark);
     const placeholder: WidgetSnapshot = new WidgetSnapshot(
       '素月节律',
       '同步中...',
       '点击打开记录',
-      '#D97C7E',
-      '#FAEAE9',
+      defPalette.coral,
+      defPalette.coralSoft,
       '本地离线',
       'PureMoon',
       0,
       '零联网 · 纯净守护',
       false,
-      DateUtil.todayString()
+      DateUtil.todayString(),
+      defPalette.bgCanvas,
+      defPalette.inkPrimary,
+      defPalette.inkSecondary,
+      defPalette.inkMuted,
+      defPalette.ringTrack
     );
     return WidgetSyncService.createBindingData(placeholder);
   }
@@ -80,10 +88,14 @@ export default class CycleFormAbility extends FormExtensionAbility {
     const repo: AppRepository = AppRepository.getInstance();
     repo.init(this.context).then(async () => {
       await repo.reloadFromStorage();
+      const saved: UserSettings = repo.getSettings();
+      const sysDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const isDark: boolean = ThemeRegistry.resolveEffectiveDark(saved.colorSchemeMode, sysDark);
+      const palette: ThemePalette = ThemeRegistry.resolve(saved.themePalette, isDark);
       if (shouldRegister) {
         await repo.registerWidgetForm(formId, dimension);
       }
-      const snapshot: WidgetSnapshot = repo.getWidgetSnapshot(DateUtil.todayString());
+      const snapshot: WidgetSnapshot = repo.getWidgetSnapshot(DateUtil.todayString(), palette);
       const binding: formBindingData.FormBindingData = WidgetSyncService.createBindingData(snapshot);
       await formProvider.updateForm(formId, binding);
     }).catch((err: Error) => {

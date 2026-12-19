@@ -45,6 +45,7 @@ function copyEtsAsTs(relSrc, relDst) {
 }
 
 const modelTs = copyEtsAsTs('entry/src/main/ets/model/CycleModels.ets', 'model/CycleModels.ts');
+const themeTs = copyEtsAsTs('entry/src/main/ets/theme/AppTheme.ets', 'theme/AppTheme.ts');
 const dateTs = copyEtsAsTs('entry/src/main/ets/domain/DateUtil.ets', 'domain/DateUtil.ts');
 const hashTs = copyEtsAsTs('entry/src/main/ets/domain/PrivacyHash.ets', 'domain/PrivacyHash.ts');
 const engineTs = copyEtsAsTs('entry/src/main/ets/domain/CycleEngine.ets', 'domain/CycleEngine.ts');
@@ -52,6 +53,12 @@ const codecTs = copyEtsAsTs('entry/src/main/ets/domain/BackupCodec.ets', 'domain
 
 const {
   BbtPoint,
+  BLOOD_COLOR_OPTIONS,
+  BLOOD_TEXTURE_OPTIONS,
+  BloodColor,
+  BloodMetaHelper,
+  BloodTexture,
+  ColorSchemeMode,
   CyclePhase,
   DailyLog,
   HealthCheckStatus,
@@ -59,9 +66,11 @@ const {
   LhTestResult,
   MucusType,
   PeriodRecord,
+  ThemePaletteId,
   TrackingMode,
   UserSettings
 } = await import(pathToFileURL(modelTs).href);
+const { THEME_SWATCHES, ThemeRegistry } = await import(pathToFileURL(themeTs).href);
 const { DateUtil } = await import(pathToFileURL(dateTs).href);
 const { PrivacyHash } = await import(pathToFileURL(hashTs).href);
 const { CycleEngine } = await import(pathToFileURL(engineTs).href);
@@ -418,6 +427,91 @@ test('美柚精粹：4 维健康体检报告、高频体感 Top 5 与近 14 日�
   assert.equal(stats.habits.latestWeightKg, 52.5);
 });
 
+test('多配色主题系统：5 套配色 × 浅深双模式（10 组完整令牌）、跟随系统与主题化桌面卡片', () => {
+  assert.equal(THEME_SWATCHES.length, 5);
+  const allIds = [
+    ThemePaletteId.CORAL,
+    ThemePaletteId.SAKURA,
+    ThemePaletteId.SAGE,
+    ThemePaletteId.LAVENDER,
+    ThemePaletteId.PEACH
+  ];
+  const hexRe = /^#[0-9A-Fa-f]{6}$/;
+  for (const id of allIds) {
+    const light = ThemeRegistry.resolve(id, false);
+    const dark = ThemeRegistry.resolve(id, true);
+    assert.equal(light.id, id);
+    assert.equal(light.isDark, false);
+    assert.equal(dark.id, id);
+    assert.equal(dark.isDark, true);
+    assert.notEqual(light.bgCanvas, dark.bgCanvas);
+    assert.notEqual(light.inkPrimary, dark.inkPrimary);
+    for (const token of [light.bgCanvas, light.bgCard, light.borderStrong, light.coral, light.sage, dark.bgCanvas, dark.bgCard, dark.borderStrong, dark.coral, dark.sage]) {
+      assert.ok(hexRe.test(token), `主题令牌非合法 Hex: ${id} -> ${token}`);
+    }
+  }
+  assert.equal(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.SYSTEM, true), true);
+  assert.equal(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.SYSTEM, false), false);
+  assert.equal(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.LIGHT, true), false);
+  assert.equal(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.DARK, false), true);
+
+  // 主题化桌面卡片快照应随当前配色与深浅模式同步色彩
+  const darkSage = ThemeRegistry.resolve(ThemePaletteId.SAGE, true);
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const sum = CycleEngine.computeTodaySummary([new PeriodRecord('p1', '2026-12-18', '2026-12-22')], [], settings, '2026-12-19');
+  const snap = CycleEngine.buildWidgetSnapshot(sum, settings, darkSage);
+  assert.equal(snap.cardBgHex, darkSage.bgCanvas);
+  assert.equal(snap.inkPrimaryHex, darkSage.inkPrimary);
+  assert.equal(snap.accentHex, darkSage.coral);
+  assert.equal(snap.trackHex, darkSage.ringTrack);
+});
+
+test('经血描述与观察闭环：颜色/性状元数据、DailyLog 判定、日历透传、90天统计与温和贴士', () => {
+  assert.equal(BLOOD_COLOR_OPTIONS.length, 5);
+  assert.equal(BLOOD_TEXTURE_OPTIONS.length, 5);
+  for (const opt of BLOOD_COLOR_OPTIONS) {
+    assert.ok(/^#[0-9A-Fa-f]{6}$/.test(BloodMetaHelper.colorSwatch(opt.value)));
+  }
+  assert.equal(BloodMetaHelper.describe(BloodColor.BRIGHT_RED, BloodTexture.SMALL_CLOTS), '鲜红 · 少量血块');
+  assert.equal(BloodMetaHelper.describe(BloodColor.BROWN, BloodTexture.NONE), '褐棕');
+  assert.equal(BloodMetaHelper.describe(BloodColor.NONE, BloodTexture.NONE), '');
+
+  const onlyColor = new DailyLog('2026-12-19', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.DARK_RED, BloodTexture.NONE);
+  const onlyTexture = new DailyLog('2026-12-19', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.NONE, BloodTexture.THICK);
+  assert.equal(onlyColor.hasAnyContent(), true);
+  assert.equal(onlyTexture.hasAnyContent(), true);
+  assert.equal(onlyColor.clone().bloodColor, BloodColor.DARK_RED);
+
+  const periods = [new PeriodRecord('p1', '2026-12-17', '2026-12-21')];
+  const logs = [
+    new DailyLog('2026-08-01', 2, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.DARK_BROWN, BloodTexture.LARGE_CLOTS), // >90天外应忽略
+    new DailyLog('2026-12-17', 2, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.BROWN, BloodTexture.NORMAL),
+    new DailyLog('2026-12-18', 3, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.LIGHT_PINK, BloodTexture.WATERY),
+    new DailyLog('2026-12-19', 3, 1, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.DARK_BROWN, BloodTexture.LARGE_CLOTS)
+  ];
+  const settings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14);
+
+  // 三档温和血色贴士验证
+  const tipBrown = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-17');
+  assert.ok(tipBrown.dailyTipTitle.includes('经血色泽') && tipBrown.dailyTipBody.includes('氧化'), `褐棕应触发色泽氧化小贴士: ${tipBrown.dailyTipTitle}`);
+  const tipPink = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-18');
+  assert.ok(tipPink.dailyTipTitle.includes('经血色泽') && tipPink.dailyTipBody.includes('浅粉'), `浅粉应触发浅粉观察小贴士: ${tipPink.dailyTipTitle}`);
+  const tipDark = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-19');
+  assert.ok(tipDark.dailyTipTitle.includes('经血观察') && tipDark.dailyTipBody.includes('保暖'), `黑褐/多血块应触发保暖提示: ${tipDark.dailyTipTitle}`);
+
+  // 月历格透传经血字段
+  const cells = CycleEngine.buildMonthCalendar(2026, 12, periods, logs, settings, '2026-12-19');
+  const dec19 = cells.find(c => c.date === '2026-12-19');
+  assert.equal(dec19.bloodColor, BloodColor.DARK_BROWN);
+  assert.equal(dec19.bloodTexture, BloodTexture.LARGE_CLOTS);
+
+  // 90 天经血统计（排除 8 月旧记录）
+  const stats = CycleEngine.computeStats(periods, logs, settings, '2026-12-19');
+  assert.equal(stats.bloodDaysLogged, 3);
+  assert.equal(stats.bloodAttentionCount, 1);
+  assert.ok(stats.recentBloodSummary.includes('近 90 天记录 3 天'));
+});
+
 console.log('\n[3/4] 隐私锁 SHA-256 与离线 JSON 备份边界测试...');
 
 test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => {
@@ -440,21 +534,25 @@ test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => 
   assert.equal(PrivacyHash.verifyPin('2026', s1, ''), false);
 });
 
-test('BackupCodec: 完整往返（含打卡/提醒/好孕）、PIN 脱敏剥离、本机锁保留与脏数据清洗', () => {
+test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN 剥离、本机锁保留与脏数据清洗', () => {
   const salt = PrivacyHash.generateSalt();
   const hash = PrivacyHash.hashPin('2026', salt);
   const srcSettings = new UserSettings(
     TrackingMode.PREGNANCY, 30, 6, 13, true, hash, salt, true, true, false,
-    3, false, true, '2026-10-10'
+    3, false, true, '2026-10-10', ThemePaletteId.LAVENDER, ColorSchemeMode.DARK
   );
   const periods = [new PeriodRecord('p1', '2026-11-01', '2026-11-06', true, '正常')];
-  const logs = [new DailyLog('2026-11-15', 0, 1, ['cramps'], 'calm', IntimacyType.UNPROTECTED, 36.45, LhTestResult.PEAK, MucusType.EGGWHITE, '一切顺利', 1700000000, 8, true, 52.4)];
+  const logs = [new DailyLog(
+    '2026-11-15', 3, 1, ['cramps'], 'calm', IntimacyType.UNPROTECTED, 36.45,
+    LhTestResult.PEAK, MucusType.EGGWHITE, '一切顺利', 1700000000, 8, true, 52.4,
+    BloodColor.DARK_RED, BloodTexture.SMALL_CLOTS
+  )];
 
   const exported = BackupCodec.encode(srcSettings, periods, logs, '2026-12-19');
   assert.equal(exported.includes(hash), false);
   assert.equal(exported.includes(salt), false);
 
-  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置，并完整还原新扩展字段
+  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置，并完整还原主题与经血字段
   const targetSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14, true, 'local_hash', 'local_salt', true, false, true);
   const decoded = BackupCodec.decode(exported, targetSettings);
   assert.equal(decoded.ok, true);
@@ -464,22 +562,36 @@ test('BackupCodec: 完整往返（含打卡/提醒/好孕）、PIN 脱敏剥离�
   assert.equal(decoded.payload.settings.periodReminderDays, 3);
   assert.equal(decoded.payload.settings.ovulationReminderEnabled, false);
   assert.equal(decoded.payload.settings.pregnancyLmpDate, '2026-10-10');
+  assert.equal(decoded.payload.settings.themePalette, ThemePaletteId.LAVENDER);
+  assert.equal(decoded.payload.settings.colorSchemeMode, ColorSchemeMode.DARK);
   assert.equal(decoded.payload.dailyLogs[0].bbtTemp, 36.45);
   assert.equal(decoded.payload.dailyLogs[0].waterCups, 8);
   assert.equal(decoded.payload.dailyLogs[0].folicAcidTaken, true);
   assert.equal(decoded.payload.dailyLogs[0].weightKg, 52.4);
+  assert.equal(decoded.payload.dailyLogs[0].bloodColor, BloodColor.DARK_RED);
+  assert.equal(decoded.payload.dailyLogs[0].bloodTexture, BloodTexture.SMALL_CLOTS);
 
-  // 脏数据清洗：重复日期、非法 BBT、非法饮水/体重/提醒越界参数
+  // 脏数据清洗：重复日期、非法 BBT、非法饮水/体重/提醒/主题/经血枚举
   const dirtyJson = JSON.stringify({
     schemaVersion: 1,
     appName: 'PureMoon',
-    settings: { defaultCycleLength: 999, lutealPhaseLength: 3, periodReminderDays: 99, pregnancyLmpDate: '2026-02-30' },
+    settings: {
+      defaultCycleLength: 999,
+      lutealPhaseLength: 3,
+      periodReminderDays: 99,
+      pregnancyLmpDate: '2026-02-30',
+      themePalette: 'neon_unknown',
+      colorSchemeMode: 'ultra_dark'
+    },
     periods: [
       { startDate: '2026-02-29', endDate: '2026-03-03' },
       { startDate: '2026-12-01', endDate: '2026-12-05' }
     ],
     dailyLogs: [
-      { date: '2026-12-01', bbtTemp: 45.2, flowLevel: 99, intimacy: 'hack', lhResult: 'weird', waterCups: 99, weightKg: 999 },
+      {
+        date: '2026-12-01', bbtTemp: 45.2, flowLevel: 99, intimacy: 'hack', lhResult: 'weird',
+        waterCups: 99, weightKg: 999, bloodColor: 'rainbow', bloodTexture: 'alien'
+      },
       { date: '2026-12-01', bbtTemp: 36.5 } // 重复日期应去重
     ]
   });
@@ -492,9 +604,13 @@ test('BackupCodec: 完整往返（含打卡/提醒/好孕）、PIN 脱敏剥离�
   assert.equal(cleaned.payload.dailyLogs[0].intimacy, IntimacyType.NONE);
   assert.equal(cleaned.payload.dailyLogs[0].waterCups, 0);
   assert.equal(cleaned.payload.dailyLogs[0].weightKg, 0);
+  assert.equal(cleaned.payload.dailyLogs[0].bloodColor, BloodColor.NONE);
+  assert.equal(cleaned.payload.dailyLogs[0].bloodTexture, BloodTexture.NONE);
   assert.equal(cleaned.payload.settings.defaultCycleLength, 28);
   assert.equal(cleaned.payload.settings.periodReminderDays, 2);
   assert.equal(cleaned.payload.settings.pregnancyLmpDate, '');
+  assert.equal(cleaned.payload.settings.themePalette, ThemePaletteId.CORAL);
+  assert.equal(cleaned.payload.settings.colorSchemeMode, ColorSchemeMode.SYSTEM);
 
   // 异常拒绝
   assert.equal(BackupCodec.decode('', new UserSettings()).ok, false);
@@ -503,13 +619,13 @@ test('BackupCodec: 完整往返（含打卡/提醒/好孕）、PIN 脱敏剥离�
   assert.equal(BackupCodec.decode('{"appName":"PureMoon","schemaVersion":99}', new UserSettings()).ok, false);
 });
 
-console.log('\n[4/4] 鸿蒙工程配置、隐私红线与 ArkTS/ArkUI 严格规范审计...');
+console.log('\n[4/4] 鸿蒙工程配置、隐私红线、原生备份扩展与 ArkTS/ArkUI 严格规范审计...');
 
 function readJson(relPath) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf8'));
 }
 
-test('全部 JSON / JSON5 配置文件语法正确', () => {
+test('全部 JSON / JSON5 配置文件语法正确（含深色资源与 backup_config）', () => {
   const files = [
     'build-profile.json5',
     'oh-package.json5',
@@ -522,11 +638,13 @@ test('全部 JSON / JSON5 配置文件语法正确', () => {
     'entry/oh-package.json5',
     'entry/src/main/module.json5',
     'entry/src/main/resources/base/element/color.json',
+    'entry/src/main/resources/dark/element/color.json',
     'entry/src/main/resources/base/element/string.json',
     'entry/src/main/resources/base/element/float.json',
     'entry/src/main/resources/zh_CN/element/string.json',
     'entry/src/main/resources/base/profile/main_pages.json',
     'entry/src/main/resources/base/profile/form_config.json',
+    'entry/src/main/resources/base/profile/backup_config.json',
     'entry/src/main/resources/base/media/layered_image.json'
   ];
   for (const f of files) {
@@ -534,7 +652,7 @@ test('全部 JSON / JSON5 配置文件语法正确', () => {
   }
 });
 
-test('隐私红线：零网络权限、加密数据库启用 S2 + encrypt:true', () => {
+test('隐私红线：零网络权限、S2 加密数据库含经血与习惯列增量迁移', () => {
   const mod = readJson('entry/src/main/module.json5');
   const perms = (mod.module.requestPermissions || []).map(p => p.name);
   assert.equal(perms.includes('ohos.permission.INTERNET'), false);
@@ -544,10 +662,37 @@ test('隐私红线：零网络权限、加密数据库启用 S2 + encrypt:true',
   assert.ok(dbCode.includes('SecurityLevel.S2'));
   assert.ok(dbCode.includes('encrypt: true'));
   assert.ok(dbCode.includes('water_cups') && dbCode.includes('folic_acid') && dbCode.includes('weight_kg'));
+  assert.ok(dbCode.includes('blood_color') && dbCode.includes('blood_texture'));
   assert.ok(dbCode.includes('ALTER TABLE daily_logs ADD COLUMN'));
 });
 
-test('资源引用完整性：$string / $color / $media / $profile 全量解析到位', () => {
+test('鸿蒙原生 BackupExtensionAbility（手机克隆 + 系统整机云备份）配置与受限模块防线', () => {
+  const mod = readJson('entry/src/main/module.json5');
+  const backupExt = (mod.module.extensionAbilities || []).find(e => e.type === 'backup');
+  assert.ok(backupExt, 'module.json5 必须注册 type="backup" 的扩展能力');
+  assert.equal(backupExt.name, 'PureMoonBackupAbility');
+  assert.equal(backupExt.exported, false, 'BackupExtensionAbility 应设置 exported: false');
+  const backupMeta = (backupExt.metadata || []).find(m => m.name === 'ohos.extension.backup');
+  assert.ok(backupMeta && backupMeta.resource === '$profile:backup_config');
+
+  const backupCfg = readJson('entry/src/main/resources/base/profile/backup_config.json');
+  assert.equal(backupCfg.allowToBackupRestore, true);
+  assert.equal(backupCfg.fullBackupOnly, true, '必须启用 fullBackupOnly 隔离恢复区以兼容 S2 加密库跨机重加密');
+  assert.ok(Array.isArray(backupCfg.includes) && backupCfg.includes.some(p => p.includes('puremoon_sys_backup')));
+  assert.equal(backupCfg.includes.some(p => p.includes('database')), false, '禁止直接搬运绑定源机 HUKS 的原始加密 database 目录');
+
+  const backupCode = fs.readFileSync(path.join(ROOT, 'entry/src/main', backupExt.srcEntry), 'utf8');
+  assert.ok(backupCode.includes('extends BackupExtensionAbility'));
+  assert.ok(backupCode.includes('async onBackupEx(') && backupCode.includes('async onRestoreEx('));
+  assert.ok(backupCode.includes('BackupCodec.encode') && backupCode.includes('BackupCodec.decode'));
+  // 严格遵守 BackupExtensionAbility 受限模块导入规范，禁止引入 FormKit / ArkUI / UserAuthenticationKit / AppRepository
+  assert.equal(backupCode.includes('@kit.FormKit'), false, 'BackupExtensionAbility 禁止导入 @kit.FormKit');
+  assert.equal(backupCode.includes('@kit.ArkUI'), false, 'BackupExtensionAbility 禁止导入 @kit.ArkUI');
+  assert.equal(backupCode.includes('@kit.UserAuthenticationKit'), false, 'BackupExtensionAbility 禁止导入 @kit.UserAuthenticationKit');
+  assert.equal(backupCode.includes('AppRepository'), false, 'BackupExtensionAbility 不得经由 AppRepository 间接引入受限模块');
+});
+
+test('资源引用完整性：$string / $color（含深色限定词）/ $media / $profile 全量解析到位', () => {
   const appCfg = readJson('AppScope/app.json5');
   const modCfg = readJson('entry/src/main/module.json5');
   const formCfg = readJson('entry/src/main/resources/base/profile/form_config.json');
@@ -555,7 +700,9 @@ test('资源引用完整性：$string / $color / $media / $profile 全量解析�
 
   const appStrings = new Set(readJson('AppScope/resources/base/element/string.json').string.map(s => s.name));
   const entryStrings = new Set(readJson('entry/src/main/resources/base/element/string.json').string.map(s => s.name));
+  const zhStrings = new Set(readJson('entry/src/main/resources/zh_CN/element/string.json').string.map(s => s.name));
   const entryColors = new Set(readJson('entry/src/main/resources/base/element/color.json').color.map(c => c.name));
+  const darkColors = new Set(readJson('entry/src/main/resources/dark/element/color.json').color.map(c => c.name));
 
   assert.ok(appStrings.has(appCfg.app.label.replace('$string:', '')));
   assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/layered_image.json')));
@@ -567,13 +714,23 @@ test('资源引用完整性：$string / $color / $media / $profile 全量解析�
   assert.ok(entryStrings.has(ab.label.replace('$string:', '')));
   assert.ok(entryStrings.has(ab.description.replace('$string:', '')));
   assert.ok(entryColors.has(ab.startWindowBackground.replace('$color:', '')));
+  assert.ok(darkColors.has(ab.startWindowBackground.replace('$color:', '')), 'dark 限定词色表需包含 start_window_background 防止深色冷启白屏');
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ab.srcEntry)));
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main/resources/base/media/startIcon.png')));
 
-  const ext = modCfg.module.extensionAbilities[0];
-  assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ext.srcEntry)));
-  assert.ok(entryStrings.has(ext.label.replace('$string:', '')));
-  assert.ok(entryStrings.has(ext.description.replace('$string:', '')));
+  for (const ext of modCfg.module.extensionAbilities) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ext.srcEntry)), `缺少扩展入口: ${ext.srcEntry}`);
+    const lblKey = ext.label.replace('$string:', '');
+    const descKey = ext.description.replace('$string:', '');
+    assert.ok(entryStrings.has(lblKey) && zhStrings.has(lblKey), `缺少字串: ${lblKey}`);
+    assert.ok(entryStrings.has(descKey) && zhStrings.has(descKey), `缺少字串: ${descKey}`);
+    for (const meta of (ext.metadata || [])) {
+      if (meta.resource && meta.resource.startsWith('$profile:')) {
+        const profName = meta.resource.replace('$profile:', '');
+        assert.ok(fs.existsSync(path.join(ROOT, `entry/src/main/resources/base/profile/${profName}.json`)), `缺少 profile: ${profName}`);
+      }
+    }
+  }
 
   const form = formCfg.forms[0];
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', form.src)));
@@ -637,10 +794,10 @@ test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用�
   assert.deepEqual(issues, [], `发现 ArkTS 规范问题:\n${issues.join('\n')}`);
 });
 
-test('ArkUI 响应性与生命周期最佳实践检查（防 @Builder 值传参失活 / 并发 init 竞态 / 全局 px2vp）', () => {
+test('ArkUI 响应性、系统色调响应与符号防裁切最佳实践检查', () => {
   const issues = [];
 
-  // 检查页面与组件中的动态 @Builder 值传参反模式（仅允许无参或纯静态常量图例）
+  // 检查页面与组件中的动态 @Builder 值传参反模式
   const reactiveTargets = [
     ['entry/src/main/ets/components/DailyRecordSheet.ets', /private\s+ChoiceChip\s*\(/],
     ['entry/src/main/ets/pages/TodayTab.ets', /private\s+QuickCard\s*\(/],
@@ -667,10 +824,27 @@ test('ArkUI 响应性与生命周期最佳实践检查（防 @Builder 值传参�
     issues.push('AppRepository.ets: 应使用 initPromise 防止 EntryAbility 与 Index 并发初始化竞态');
   }
 
-  // 检查 EntryAbility 使用 win.getUIContext().px2vp
+  // 检查 EntryAbility 系统色调监听与安全区读取
   const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
   if (!abilityCode.includes('getUIContext().px2vp')) {
     issues.push('EntryAbility.ets: 应在 loadContent 后通过 win.getUIContext().px2vp 读取安全区');
+  }
+  if (!abilityCode.includes('onConfigurationUpdate(') || !abilityCode.includes('ThemeRuntimeService')) {
+    issues.push('EntryAbility.ets: 应实现 onConfigurationUpdate 并接入 ThemeRuntimeService 以实时跟随系统深浅色');
+  }
+
+  // 检查圆形符号按钮防裁切（显式 .padding(0) + borderStrong 高对比描边）
+  const symbolButtonFiles = [
+    'entry/src/main/ets/pages/SettingsTab.ets',
+    'entry/src/main/ets/pages/TodayTab.ets',
+    'entry/src/main/ets/components/MonthCalendarView.ets',
+    'entry/src/main/ets/components/PrivacyLockOverlay.ets'
+  ];
+  for (const rel of symbolButtonFiles) {
+    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (!code.includes('.padding(0)') || !code.includes('borderStrong')) {
+      issues.push(`${rel}: 圆形符号/步进按钮须配置 .padding(0) 与 theme.borderStrong 防止真机符号不可见`);
+    }
   }
 
   // 检查 CycleWidgetCard.ets 严禁导入外部模块或定时器

@@ -1,5 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import {
+  BloodColor,
+  BloodTexture,
   CycleStats,
   CycleSummary,
   DailyLog,
@@ -16,6 +18,7 @@ import { BackupCodec, BackupDecodeResult } from '../domain/BackupCodec';
 import { CycleEngine } from '../domain/CycleEngine';
 import { DateUtil } from '../domain/DateUtil';
 import { PrivacyHash } from '../domain/PrivacyHash';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 import { CycleDatabase } from './CycleDatabase';
 import { BackupExportResult, BackupImportReadResult, FileBackupService } from './FileBackupService';
 import { SettingsStore } from './SettingsStore';
@@ -133,9 +136,22 @@ export class AppRepository {
     return CycleEngine.computeStats(this.periods, this.logs, this.settings, today);
   }
 
-  getWidgetSnapshot(today: string = DateUtil.todayString()): WidgetSnapshot {
+  private resolveCurrentPalette(explicitPalette?: ThemePalette): ThemePalette {
+    if (explicitPalette !== undefined) {
+      return explicitPalette;
+    }
+    const stored: ThemePalette | undefined = AppStorage.get<ThemePalette>('activeTheme');
+    if (stored !== undefined) {
+      return stored;
+    }
+    const sysDark: boolean = AppStorage.get<boolean>('systemIsDark') ?? false;
+    const isDark: boolean = ThemeRegistry.resolveEffectiveDark(this.settings.colorSchemeMode, sysDark);
+    return ThemeRegistry.resolve(this.settings.themePalette, isDark);
+  }
+
+  getWidgetSnapshot(today: string = DateUtil.todayString(), palette?: ThemePalette): WidgetSnapshot {
     const summary: CycleSummary = this.getTodaySummary(today);
-    return CycleEngine.buildWidgetSnapshot(summary, this.settings);
+    return CycleEngine.buildWidgetSnapshot(summary, this.settings, this.resolveCurrentPalette(palette));
   }
 
   async startPeriod(date: string): Promise<void> {
@@ -205,6 +221,14 @@ export class AppRepository {
     if (painLevel >= 0 && painLevel <= 3) {
       log.painLevel = painLevel;
     }
+    await this.saveDailyLog(log);
+    return log;
+  }
+
+  async quickUpdateBlood(date: string, bloodColor: BloodColor, bloodTexture: BloodTexture): Promise<DailyLog> {
+    const log: DailyLog = this.getLogForDate(date);
+    log.bloodColor = bloodColor;
+    log.bloodTexture = bloodTexture;
     await this.saveDailyLog(log);
     return log;
   }
@@ -280,7 +304,7 @@ export class AppRepository {
   }
 
   /**
-   * 写入本地示例数据，方便首次体验日历、备孕体温曲线、健康自检报告与打卡（可随时一键清空）
+   * 写入本地示例数据，方便首次体验日历、经血记录、备孕体温曲线、健康自检报告与打卡（可随时一键清空）
    */
   async loadDemoData(today: string = DateUtil.todayString()): Promise<void> {
     // 构造最近 4 个真实感较强的经期周期（假设当前处于第 13 天易孕期窗口）
@@ -297,16 +321,39 @@ export class AppRepository {
     ];
 
     const demoLogs: DailyLog[] = [];
-    // 上一周期补两条典型体感日志，让高频症状报告更有层次
-    demoLogs.push(new DailyLog(p3Start, 3, 2, ['cramps', 'backache'], 'tired', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', Date.now(), 6, true, 52.8));
-    demoLogs.push(new DailyLog(DateUtil.addDays(p3Start, 1), 3, 1, ['cramps', 'fatigue'], 'calm', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', Date.now(), 7, true, 52.6));
+    // 上一周期补两条典型体感与经血日志，让高频症状与经血观察更有层次
+    demoLogs.push(new DailyLog(
+      p3Start, 3, 2, ['cramps', 'backache'], 'tired', IntimacyType.NONE, 0,
+      LhTestResult.NONE, MucusType.NONE, '', Date.now(), 6, true, 52.8,
+      BloodColor.DARK_RED, BloodTexture.SMALL_CLOTS
+    ));
+    demoLogs.push(new DailyLog(
+      DateUtil.addDays(p3Start, 1), 3, 1, ['cramps', 'fatigue'], 'calm', IntimacyType.NONE, 0,
+      LhTestResult.NONE, MucusType.NONE, '', Date.now(), 7, true, 52.6,
+      BloodColor.BRIGHT_RED, BloodTexture.NORMAL
+    ));
 
-    // 为当前周期写入前 13 天基础体温 + 排卵试纸 + 同房 + 饮水/叶酸/体重打卡
+    // 为当前周期写入前 13 天基础体温 + 经血描述 + 排卵试纸 + 同房 + 饮水/叶酸/体重打卡
     const temps: number[] = [
       36.38, 36.35, 36.32, 36.36, 36.31,
       36.28, 36.33, 36.29, 36.26, 36.30,
       36.24, 36.21, 36.27
     ];
+    const demoBloodColors: BloodColor[] = [
+      BloodColor.LIGHT_PINK,
+      BloodColor.BRIGHT_RED,
+      BloodColor.BRIGHT_RED,
+      BloodColor.DARK_RED,
+      BloodColor.BROWN
+    ];
+    const demoBloodTextures: BloodTexture[] = [
+      BloodTexture.WATERY,
+      BloodTexture.NORMAL,
+      BloodTexture.SMALL_CLOTS,
+      BloodTexture.NORMAL,
+      BloodTexture.WATERY
+    ];
+
     for (let i = 0; i < temps.length; i++) {
       const d: string = DateUtil.addDays(p4Start, i);
       const flow: number = i < 5 ? (i === 1 || i === 2 ? 3 : (i === 0 ? 2 : 1)) : 0;
@@ -332,12 +379,14 @@ export class AppRepository {
       const mucus: MucusType = i >= 10 ? MucusType.EGGWHITE : (i >= 6 ? MucusType.CREAMY : MucusType.NONE);
       const note: string = i === 12 ? '排卵试纸测到强阳，晚间安排备孕' : '';
       const waterCups: number = i === 12 ? 5 : (6 + (i % 3));
-      const folicTaken: boolean = i < 12 ? true : true;
+      const folicTaken: boolean = true;
       const weightKg: number = i === 12 ? 52.3 : (i % 4 === 0 ? Math.round((52.6 - i * 0.02) * 10) / 10 : 0);
+      const bColor: BloodColor = i < 5 ? demoBloodColors[i] : BloodColor.NONE;
+      const bTexture: BloodTexture = i < 5 ? demoBloodTextures[i] : BloodTexture.NONE;
 
       demoLogs.push(new DailyLog(
         d, flow, pain, symptoms, mood, intimacy, temps[i], lh, mucus, note, Date.now(),
-        waterCups, folicTaken, weightKg
+        waterCups, folicTaken, weightKg, bColor, bTexture
       ));
     }
 
@@ -363,8 +412,8 @@ export class AppRepository {
     await this.db.removeFormId(formId);
   }
 
-  async syncWidgets(): Promise<void> {
-    const snapshot: WidgetSnapshot = this.getWidgetSnapshot(DateUtil.todayString());
+  async syncWidgets(palette?: ThemePalette): Promise<void> {
+    const snapshot: WidgetSnapshot = this.getWidgetSnapshot(DateUtil.todayString(), palette);
     await this.settingsStore.saveWidgetSnapshot(snapshot);
     const formIds: string[] = await this.db.loadAllFormIds();
     await WidgetSyncService.pushToForms(formIds, snapshot);

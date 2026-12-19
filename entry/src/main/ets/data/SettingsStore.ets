@@ -1,6 +1,6 @@
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { TrackingMode, UserSettings, WidgetSnapshot } from '../model/CycleModels';
+import { ColorSchemeMode, ThemePaletteId, TrackingMode, UserSettings, WidgetSnapshot } from '../model/CycleModels';
 
 const PREFS_NAME: string = 'puremoon_settings_v1';
 const KEY_MODE: string = 'mode';
@@ -17,6 +17,8 @@ const KEY_PERIOD_REMIND_DAYS: string = 'period_reminder_days';
 const KEY_OVUL_REMIND: string = 'ovulation_reminder_enabled';
 const KEY_FOLIC_REMIND: string = 'folic_reminder_enabled';
 const KEY_PREG_LMP: string = 'pregnancy_lmp_date';
+const KEY_THEME_PALETTE: string = 'theme_palette';
+const KEY_COLOR_SCHEME_MODE: string = 'color_scheme_mode';
 const KEY_WIDGET_SNAPSHOT: string = 'widget_snapshot_json';
 
 /**
@@ -52,6 +54,31 @@ export class SettingsStore {
     return this.prefs;
   }
 
+  private parsePalette(raw: string): ThemePaletteId {
+    switch (raw) {
+      case ThemePaletteId.SAKURA:
+        return ThemePaletteId.SAKURA;
+      case ThemePaletteId.SAGE:
+        return ThemePaletteId.SAGE;
+      case ThemePaletteId.LAVENDER:
+        return ThemePaletteId.LAVENDER;
+      case ThemePaletteId.PEACH:
+        return ThemePaletteId.PEACH;
+      default:
+        return ThemePaletteId.CORAL;
+    }
+  }
+
+  private parseColorScheme(raw: string): ColorSchemeMode {
+    if (raw === ColorSchemeMode.LIGHT) {
+      return ColorSchemeMode.LIGHT;
+    }
+    if (raw === ColorSchemeMode.DARK) {
+      return ColorSchemeMode.DARK;
+    }
+    return ColorSchemeMode.SYSTEM;
+  }
+
   async loadSettings(): Promise<UserSettings> {
     const p: preferences.Preferences = this.requirePrefs();
     const modeVal: string = (await p.get(KEY_MODE, TrackingMode.PERIOD)) as string;
@@ -74,6 +101,8 @@ export class SettingsStore {
     const ovulRemind: boolean = (await p.get(KEY_OVUL_REMIND, true)) as boolean;
     const folicRemind: boolean = (await p.get(KEY_FOLIC_REMIND, true)) as boolean;
     const pregLmp: string = (await p.get(KEY_PREG_LMP, '')) as string;
+    const paletteRaw: string = (await p.get(KEY_THEME_PALETTE, ThemePaletteId.CORAL)) as string;
+    const schemeRaw: string = (await p.get(KEY_COLOR_SCHEME_MODE, ColorSchemeMode.SYSTEM)) as string;
 
     return new UserSettings(
       mode,
@@ -89,7 +118,9 @@ export class SettingsStore {
       periodRemindDays,
       ovulRemind,
       folicRemind,
-      pregLmp
+      pregLmp,
+      this.parsePalette(paletteRaw),
+      this.parseColorScheme(schemeRaw)
     );
   }
 
@@ -109,6 +140,8 @@ export class SettingsStore {
     await p.put(KEY_OVUL_REMIND, settings.ovulationReminderEnabled);
     await p.put(KEY_FOLIC_REMIND, settings.folicReminderEnabled);
     await p.put(KEY_PREG_LMP, settings.pregnancyLmpDate);
+    await p.put(KEY_THEME_PALETTE, settings.themePalette);
+    await p.put(KEY_COLOR_SCHEME_MODE, settings.colorSchemeMode);
     await p.flush();
   }
 

@@ -1,12 +1,13 @@
 import { CyclePhase, CycleSummary, TrackingMode } from '../model/CycleModels';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 /**
  * 首页核心周期圆环卡片
- * 使用 ArkUI Canvas 绘制莫兰迪配色周期环（经期弧 / 易孕弧 / 排卵节点 / 今日光点）
+ * 使用 ArkUI Canvas 绘制莫兰迪配色周期环（经期弧 / 易孕弧 / 排卵节点 / 今日光点），支持多配色与深浅色实时重绘。
  */
 @Component
 export struct CycleRingCard {
+  @StorageProp('activeTheme') @Watch('onSummaryChanged') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop @Watch('onSummaryChanged') summary: CycleSummary = new CycleSummary('');
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
   @Prop @Watch('onSummaryChanged') lutealLength: number = 14;
@@ -25,6 +26,14 @@ export struct CycleRingCard {
     }
   }
 
+  private phaseAccent(): string {
+    return ThemeRegistry.accentForPhase(this.summary.phase, this.theme);
+  }
+
+  private getPhaseBadgeBg(): string {
+    return ThemeRegistry.softBgForPhase(this.summary.phase, this.theme);
+  }
+
   private drawRing(): void {
     const size: number = 224;
     const cx: number = size / 2;
@@ -38,7 +47,7 @@ export struct CycleRingCard {
     // 1. 柔和底环
     this.ctx.beginPath();
     this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    this.ctx.strokeStyle = '#F0EAE3';
+    this.ctx.strokeStyle = this.theme.ringTrack;
     this.ctx.lineWidth = lineWidth;
     this.ctx.lineCap = 'round';
     this.ctx.stroke();
@@ -47,11 +56,11 @@ export struct CycleRingCard {
     const periodLen: number = Math.max(2, Math.min(10, this.summary.periodLength));
 
     if (this.summary.phase === CyclePhase.PREGNANCY) {
-      // 孕期进度弧（莫兰迪鼠尾草绿）
+      // 孕期进度弧
       const endAngle: number = startBase + Math.PI * 2 * Math.max(0.04, Math.min(1.0, this.summary.ringProgress));
       this.ctx.beginPath();
       this.ctx.arc(cx, cy, radius, startBase, endAngle);
-      this.ctx.strokeStyle = AppColors.SAGE;
+      this.ctx.strokeStyle = this.theme.sage;
       this.ctx.lineWidth = lineWidth;
       this.ctx.lineCap = 'round';
       this.ctx.stroke();
@@ -60,19 +69,19 @@ export struct CycleRingCard {
       const ty: number = cy + Math.sin(endAngle) * radius;
       this.ctx.beginPath();
       this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fillStyle = this.theme.bgCard;
       this.ctx.fill();
 
       this.ctx.beginPath();
       this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
-      this.ctx.fillStyle = AppColors.SAGE;
+      this.ctx.fillStyle = this.theme.sage;
       this.ctx.fill();
     } else if (this.summary.phase !== CyclePhase.EMPTY) {
-      // 2. 经期弧段（莫兰迪珊瑚粉）
+      // 2. 经期弧段
       const periodRatio: number = periodLen / cycleLen;
       this.ctx.beginPath();
       this.ctx.arc(cx, cy, radius, startBase, startBase + Math.PI * 2 * periodRatio);
-      this.ctx.strokeStyle = AppColors.CORAL;
+      this.ctx.strokeStyle = this.theme.coral;
       this.ctx.lineWidth = lineWidth;
       this.ctx.lineCap = 'round';
       this.ctx.stroke();
@@ -89,7 +98,7 @@ export struct CycleRingCard {
 
       this.ctx.beginPath();
       this.ctx.arc(cx, cy, radius, fertileStartAngle, fertileEndAngle);
-      this.ctx.strokeStyle = AppColors.SAGE;
+      this.ctx.strokeStyle = this.theme.sage;
       this.ctx.lineWidth = lineWidth;
       this.ctx.lineCap = 'round';
       this.ctx.stroke();
@@ -100,7 +109,7 @@ export struct CycleRingCard {
       const oy: number = cy + Math.sin(ovulAngle) * radius;
       this.ctx.beginPath();
       this.ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
-      this.ctx.fillStyle = AppColors.AMBER;
+      this.ctx.fillStyle = this.theme.amber;
       this.ctx.fill();
 
       // 5. 今日指示光点
@@ -112,27 +121,14 @@ export struct CycleRingCard {
       // 柔和外圈
       this.ctx.beginPath();
       this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fillStyle = this.theme.bgCard;
       this.ctx.fill();
 
       this.ctx.beginPath();
       this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
-      this.ctx.fillStyle = this.summary.accentHex;
+      this.ctx.fillStyle = this.phaseAccent();
       this.ctx.fill();
     }
-  }
-
-  private getPhaseBadgeBg(): string {
-    if (this.summary.phase === CyclePhase.PERIOD || this.summary.phase === CyclePhase.DELAYED) {
-      return AppColors.CORAL_SOFT;
-    }
-    if (this.summary.phase === CyclePhase.FERTILE || this.summary.phase === CyclePhase.PREGNANCY) {
-      return AppColors.SAGE_SOFT;
-    }
-    if (this.summary.phase === CyclePhase.OVULATION) {
-      return AppColors.AMBER_SOFT;
-    }
-    return AppColors.STONE_SOFT;
   }
 
   build() {
@@ -150,7 +146,7 @@ export struct CycleRingCard {
           Text(this.summary.phaseLabel)
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.summary.accentHex)
+            .fontColor(this.phaseAccent())
             .backgroundColor(this.getPhaseBadgeBg())
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(AppMetrics.RADIUS_PILL)
@@ -162,7 +158,7 @@ export struct CycleRingCard {
             .minFontSize(16)
             .maxFontSize(25)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.theme.inkPrimary)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
@@ -171,16 +167,16 @@ export struct CycleRingCard {
               ? `距预产期 ${this.summary.daysUntilDue} 天`
               : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
               .fontSize(12)
-              .fontColor(AppColors.SAGE_DEEP)
+              .fontColor(this.theme.sageDeep)
               .maxLines(1)
           } else if (this.summary.cycleDay > 0) {
             Text(`周期第 ${this.summary.cycleDay} / ${this.summary.cycleLength} 天`)
               .fontSize(12)
-              .fontColor(AppColors.INK_SECONDARY)
+              .fontColor(this.theme.inkSecondary)
           } else {
             Text('零联网 · 纯本地加密')
               .fontSize(12)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
           }
 
           if (this.summary.phase !== CyclePhase.EMPTY && this.summary.phase !== CyclePhase.PREGNANCY && this.summary.conceptionRatePercent > 0) {
@@ -189,7 +185,7 @@ export struct CycleRingCard {
               : `估算受孕几率 ${this.summary.conceptionRatePercent}%`)
               .fontSize(11)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.summary.conceptionRatePercent >= 15 ? AppColors.SAGE_DEEP : AppColors.INK_MUTED)
+              .fontColor(this.summary.conceptionRatePercent >= 15 ? this.theme.sageDeep : this.theme.inkMuted)
               .maxLines(1)
               .margin({ top: 1 })
           }
@@ -202,7 +198,7 @@ export struct CycleRingCard {
 
       Text(this.summary.subline)
         .fontSize(13)
-        .fontColor(AppColors.INK_SECONDARY)
+        .fontColor(this.theme.inkSecondary)
         .textAlign(TextAlign.Center)
         .lineHeight(19)
         .padding({ left: 12, right: 12 })
@@ -214,8 +210,8 @@ export struct CycleRingCard {
           .height(44)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
-          .fontColor(AppColors.INK_ON_ACCENT)
-          .backgroundColor(AppColors.SAGE)
+          .fontColor(this.theme.inkOnAccent)
+          .backgroundColor(this.theme.sage)
           .borderRadius(AppMetrics.RADIUS_PILL)
           .margin({ top: 4 })
           .onClick(() => {
@@ -228,8 +224,8 @@ export struct CycleRingCard {
             .height(44)
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
-            .fontColor(AppColors.INK_ON_ACCENT)
-            .backgroundColor(this.summary.isInPeriod ? AppColors.SAGE : AppColors.CORAL)
+            .fontColor(this.theme.inkOnAccent)
+            .backgroundColor(this.summary.isInPeriod ? this.theme.sage : this.theme.coral)
             .borderRadius(AppMetrics.RADIUS_PILL)
             .onClick(() => {
               this.onPeriodAction();
@@ -240,8 +236,9 @@ export struct CycleRingCard {
             .height(44)
             .fontSize(15)
             .fontWeight(FontWeight.Medium)
-            .fontColor(AppColors.INK_PRIMARY)
-            .backgroundColor(AppColors.BG_SOFT)
+            .fontColor(this.theme.inkPrimary)
+            .backgroundColor(this.theme.bgSoft)
+            .border({ width: 1, color: this.theme.borderLight })
             .borderRadius(AppMetrics.RADIUS_PILL)
             .onClick(() => {
               this.onQuickLog();
@@ -254,7 +251,7 @@ export struct CycleRingCard {
       if (this.summary.phase === CyclePhase.EMPTY) {
         Text('初次体验？点此载入示例周期数据（可随时清空）')
           .fontSize(12)
-          .fontColor(AppColors.SAGE_DEEP)
+          .fontColor(this.theme.sageDeep)
           .padding({ top: 2, bottom: 2 })
           .onClick(() => {
             this.onLoadDemo();
@@ -263,9 +260,9 @@ export struct CycleRingCard {
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 20, bottom: 18 })
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_XL)
-    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+    .border({ width: 1, color: this.theme.borderLight })
     .alignItems(HorizontalAlign.Center)
   }
 }

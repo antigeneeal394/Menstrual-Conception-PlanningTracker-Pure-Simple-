@@ -1,5 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import {
+  BloodColor,
+  BloodTexture,
   CycleStats,
   CycleSummary,
   DailyLog,
@@ -12,13 +14,14 @@ import { DateParts, DateUtil, YearMonth } from '../domain/DateUtil';
 import { AppRepository, ImportOutcome } from '../data/AppRepository';
 import { BackupExportResult } from '../data/FileBackupService';
 import { BiometricAuthService } from '../service/BiometricAuthService';
+import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
 import { DailyRecordSheet } from '../components/DailyRecordSheet';
 import { PinOverlayMode, PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
 import { TodayTab } from './TodayTab';
 import { CalendarTab } from './CalendarTab';
 import { InsightsTab } from './InsightsTab';
 import { SettingsTab } from './SettingsTab';
-import { AppColors } from '../theme/AppTheme';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 interface TabNavMeta {
   index: number;
@@ -39,6 +42,7 @@ const TAB_ITEMS: TabNavMeta[] = [
 @Entry
 @Component
 struct Index {
+  @StorageProp('activeTheme') @Watch('onActiveThemeChanged') theme: ThemePalette = ThemeRegistry.defaultLight();
   @StorageLink('appLocked') @Watch('onAppLockedChanged') appLocked: boolean = false;
   @StorageLink('pendingTab') @Watch('onPendingTabChanged') pendingTab: number = -1;
   @StorageProp('topSafeAreaHeight') topSafeAreaHeight: number = 36;
@@ -79,6 +83,12 @@ struct Index {
   private repo: AppRepository = AppRepository.getInstance();
   private tabsController: TabsController = new TabsController();
 
+  onActiveThemeChanged(): void {
+    if (this.repo.isInitialized()) {
+      this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today, this.theme);
+    }
+  }
+
   onAppLockedChanged(): void {
     if (this.appLocked) {
       // 锁屏时立即关闭底部模态抽屉，避免 bindSheet 层级高于页面 Stack 导致隐私泄露
@@ -95,11 +105,12 @@ struct Index {
     this.selectedDate = this.today;
     this.biometricAvailable = BiometricAuthService.isBiometricAvailable();
 
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
     if (!this.repo.isInitialized()) {
-      const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
       await this.repo.init(ctx);
     }
 
+    ThemeRuntimeService.applySettings(ctx, this.repo.getSettings());
     this.refreshViewState();
     if (this.settings.privacyLockEnabled) {
       this.appLocked = true;
@@ -221,7 +232,19 @@ struct Index {
     this.showToast('已更新今日经期状态');
   }
 
+  private async handleQuickBlood(bloodColor: BloodColor, bloodTexture: BloodTexture): Promise<void> {
+    await this.repo.quickUpdateBlood(this.today, bloodColor, bloodTexture);
+    this.refreshViewState();
+    this.showToast('已更新今日经血记录');
+  }
+
   private async handleUpdateSettings(next: UserSettings): Promise<void> {
+    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
+      next.colorSchemeMode !== this.settings.colorSchemeMode;
+    if (themeChanged) {
+      ThemeRuntimeService.applySettings(ctx, next);
+    }
     await this.repo.updateSettings(next);
     this.refreshViewState();
   }
@@ -253,6 +276,7 @@ struct Index {
     const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const outcome: ImportOutcome = await this.repo.importBackup(ctx);
     if (outcome.ok) {
+      ThemeRuntimeService.applySettings(ctx, this.repo.getSettings());
       this.refreshViewState();
     }
     if (!outcome.cancelled) {
@@ -263,7 +287,7 @@ struct Index {
   private async handleLoadDemo(): Promise<void> {
     await this.repo.loadDemoData(this.today);
     this.refreshViewState();
-    this.showToast('已载入示例经期、备孕体温与健康打卡数据');
+    this.showToast('已载入示例经期、经血观察、备孕体温与打卡数据');
   }
 
   private confirmClearAllData(): void {
@@ -274,12 +298,12 @@ struct Index {
       alignment: DialogAlignment.Center,
       primaryButton: {
         value: '取消',
-        fontColor: AppColors.INK_SECONDARY,
+        fontColor: this.theme.inkSecondary,
         action: () => {}
       },
       secondaryButton: {
         value: '确认清空',
-        fontColor: AppColors.DANGER,
+        fontColor: this.theme.danger,
         action: () => {
           this.repo.clearAllData().then(() => {
             this.refreshViewState();
@@ -298,12 +322,12 @@ struct Index {
       alignment: DialogAlignment.Center,
       primaryButton: {
         value: '取消',
-        fontColor: AppColors.INK_SECONDARY,
+        fontColor: this.theme.inkSecondary,
         action: () => {}
       },
       secondaryButton: {
         value: '删除',
-        fontColor: AppColors.DANGER,
+        fontColor: this.theme.danger,
         action: () => {
           this.repo.deletePeriodById(periodId).then(() => {
             this.refreshViewState();
@@ -335,11 +359,11 @@ struct Index {
     Column({ space: 3 }) {
       Text(item.icon)
         .fontSize(18)
-        .fontColor(this.currentTab === item.index ? AppColors.CORAL : AppColors.INK_MUTED)
+        .fontColor(this.currentTab === item.index ? this.theme.coral : this.theme.inkMuted)
       Text(item.label)
         .fontSize(11)
         .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Normal)
-        .fontColor(this.currentTab === item.index ? AppColors.CORAL_DEEP : AppColors.INK_MUTED)
+        .fontColor(this.currentTab === item.index ? this.theme.coralDeep : this.theme.inkMuted)
     }
     .width('100%')
     .height(54)
@@ -376,6 +400,9 @@ struct Index {
               },
               onQuickFlowPain: (flowLevel: number, painLevel: number) => {
                 this.handleQuickFlowPain(flowLevel, painLevel);
+              },
+              onQuickBlood: (bloodColor: BloodColor, bloodTexture: BloodTexture) => {
+                this.handleQuickBlood(bloodColor, bloodTexture);
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[0]))
@@ -473,7 +500,7 @@ struct Index {
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[3]))
         }
-        .barBackgroundColor(AppColors.BG_CARD)
+        .barBackgroundColor(this.theme.bgCard)
         .barHeight(56)
         .scrollable(false)
         .onChange((index: number) => {
@@ -485,11 +512,11 @@ struct Index {
       .width('100%')
       .height('100%')
       .padding({ top: this.topSafeAreaHeight, bottom: this.bottomSafeAreaHeight })
-      .backgroundColor(AppColors.BG_CANVAS)
+      .backgroundColor(this.theme.bgCanvas)
       .bindSheet($$this.showRecordSheet, this.RecordSheetBuilder(), {
         height: SheetSize.LARGE,
         dragBar: true,
-        backgroundColor: AppColors.BG_CANVAS,
+        backgroundColor: this.theme.bgCanvas,
         onDisappear: () => {
           this.showRecordSheet = false;
         }
@@ -536,6 +563,6 @@ struct Index {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(AppColors.BG_CANVAS)
+    .backgroundColor(this.theme.bgCanvas)
   }
 }

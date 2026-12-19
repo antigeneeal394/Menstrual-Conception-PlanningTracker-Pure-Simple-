@@ -1,12 +1,13 @@
 import { WidgetSnapshot } from '../model/CycleModels';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 /**
  * 鸿蒙桌面万能卡片应用内实时预览组件（2×2 与 2×4）
- * 切换「卡片隐私脱敏」时可即时预览桌面卡片实际呈现文案。
+ * 切换主题配色、深浅色或「卡片隐私脱敏」时可即时预览桌面卡片实际呈现效果。
  */
 @Component
 export struct WidgetPreviewCard {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop snapshot: WidgetSnapshot = new WidgetSnapshot(
     '准备就绪', '记录首次经期', '纯本地离线', '#D97C7E', '#FAEAE9',
     '经期守护', '本地离线', 0, '点击记录开启预测', false, ''
@@ -42,13 +43,13 @@ export struct WidgetPreviewCard {
             .minFontSize(13)
             .maxFontSize(16)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.snapshot.inkPrimaryHex)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
           Text(this.snapshot.cycleDayText)
             .fontSize(10)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.snapshot.inkSecondaryHex)
             .margin({ top: 3 })
             .maxLines(1)
 
@@ -56,15 +57,15 @@ export struct WidgetPreviewCard {
             .width('100%')
             .height(5)
             .color(this.snapshot.accentHex)
-            .backgroundColor('#EFEAE4')
+            .backgroundColor(this.snapshot.trackHex)
             .margin({ top: 8 })
         }
         .layoutWeight(5)
         .height(128)
         .padding(12)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.snapshot.cardBgHex)
         .borderRadius(18)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
         .alignItems(HorizontalAlign.Start)
 
         // 2x4 宽卡预览
@@ -72,7 +73,7 @@ export struct WidgetPreviewCard {
           Row({ space: 6 }) {
             Text(this.snapshot.modeTag)
               .fontSize(10)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.snapshot.inkMutedHex)
               .maxLines(1)
             Blank()
             Text(this.snapshot.phaseTitle)
@@ -95,13 +96,13 @@ export struct WidgetPreviewCard {
             .minFontSize(14)
             .maxFontSize(18)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.snapshot.inkPrimaryHex)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
           Text(this.snapshot.nextMilestoneText)
             .fontSize(11)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.snapshot.inkSecondaryHex)
             .margin({ top: 3 })
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -110,22 +111,22 @@ export struct WidgetPreviewCard {
             .width('100%')
             .height(5)
             .color(this.snapshot.accentHex)
-            .backgroundColor('#EFEAE4')
+            .backgroundColor(this.snapshot.trackHex)
             .margin({ top: 8 })
         }
         .layoutWeight(7)
         .height(128)
         .padding(12)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.snapshot.cardBgHex)
         .borderRadius(18)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
         .alignItems(HorizontalAlign.Start)
       }
       .width('100%')
 
       Text('在鸿蒙桌面双指捏合 → 服务卡片 → 搜索「素月」，即可添加 2×2 或 2×4 桌面卡片。')
         .fontSize(11)
-        .fontColor(AppColors.INK_MUTED)
+        .fontColor(this.theme.inkMuted)
         .lineHeight(16)
     }
     .width('100%')

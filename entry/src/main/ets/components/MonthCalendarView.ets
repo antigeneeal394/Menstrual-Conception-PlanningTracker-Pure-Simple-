@@ -1,15 +1,42 @@
-import { DayCalendarInfo, IntimacyType, LhTestResult } from '../model/CycleModels';
+import { BloodColor, BloodMetaHelper, DayCalendarInfo, IntimacyType, LhTestResult } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 const WEEKDAY_HEADERS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
 
+@Component
+struct CalendarLegendDot {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
+  @Prop colorHex: string = '';
+  @Prop label: string = '';
+  @Prop isDashed: boolean = false;
+
+  build() {
+    Row({ space: 4 }) {
+      Row()
+        .width(9)
+        .height(9)
+        .borderRadius(5)
+        .backgroundColor(this.isDashed ? this.theme.coralSoft : this.colorHex)
+        .border(this.isDashed
+          ? { width: 1, color: this.theme.coralPredictBorder, style: BorderStyle.Dashed }
+          : { width: 0 })
+      Text(this.label)
+        .fontSize(11)
+        .fontColor(this.theme.inkSecondary)
+    }
+    .alignItems(VerticalAlign.Center)
+    .margin({ right: 8, bottom: 4 })
+  }
+}
+
 /**
  * 交互式经期与备孕月视图日历
- * 支持展示已记录经期、预测经期、易孕期、排卵日，以及同房/基础体温/排卵试纸标记点。
+ * 支持展示已记录经期、预测经期、易孕期、排卵日，以及经血色点/同房/基础体温/排卵试纸标记点。
  */
 @Component
 export struct MonthCalendarView {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop year: number = 2026;
   @Prop month: number = 12;
   @Prop selectedDate: string = '';
@@ -22,51 +49,51 @@ export struct MonthCalendarView {
 
   private cellBgColor(cell: DayCalendarInfo): string {
     if (cell.isRecordedPeriod) {
-      return AppColors.CORAL;
+      return this.theme.coral;
     }
     if (cell.isPredictedPeriod) {
-      return AppColors.CORAL_SOFT;
+      return this.theme.coralSoft;
     }
     if (cell.isOvulation) {
-      return AppColors.SAGE_TINT;
+      return this.theme.sageTint;
     }
     if (cell.isFertile) {
-      return AppColors.SAGE_SOFT;
+      return this.theme.sageSoft;
     }
     return '#00000000';
   }
 
   private cellTextColor(cell: DayCalendarInfo): string {
     if (!cell.inCurrentMonth) {
-      return '#CFC7C1';
+      return this.theme.inkDisabled;
     }
     if (cell.isRecordedPeriod) {
-      return AppColors.INK_ON_ACCENT;
+      return this.theme.inkOnAccent;
     }
     if (cell.isPredictedPeriod) {
-      return AppColors.CORAL_DEEP;
+      return this.theme.coralDeep;
     }
     if (cell.isOvulation) {
-      return AppColors.SAGE_DEEP;
+      return this.theme.sageDeep;
     }
     if (cell.isFertile) {
-      return AppColors.SAGE_DEEP;
+      return this.theme.sageDeep;
     }
-    return AppColors.INK_PRIMARY;
+    return this.theme.inkPrimary;
   }
 
   private cellBorderColor(cell: DayCalendarInfo): string {
     if (cell.date === this.selectedDate) {
-      return AppColors.INK_PRIMARY;
+      return this.theme.inkPrimary;
     }
     if (cell.isOvulation) {
-      return AppColors.AMBER;
+      return this.theme.amber;
     }
     if (cell.isPredictedPeriod) {
-      return AppColors.CORAL_PREDICT_BORDER;
+      return this.theme.coralPredictBorder;
     }
     if (cell.isToday) {
-      return AppColors.CORAL;
+      return this.theme.coral;
     }
     return '#00000000';
   }
@@ -88,55 +115,46 @@ export struct MonthCalendarView {
     return BorderStyle.Solid;
   }
 
-  @Builder
-  private LegendDot(colorHex: string, label: string, isDashed: boolean = false) {
-    Row({ space: 4 }) {
-      Row()
-        .width(9)
-        .height(9)
-        .borderRadius(5)
-        .backgroundColor(isDashed ? AppColors.CORAL_SOFT : colorHex)
-        .border(isDashed ? { width: 1, color: AppColors.CORAL_PREDICT_BORDER, style: BorderStyle.Dashed } : { width: 0 })
-      Text(label)
-        .fontSize(11)
-        .fontColor(AppColors.INK_SECONDARY)
-    }
-    .alignItems(VerticalAlign.Center)
-    .margin({ right: 8, bottom: 4 })
-  }
-
   build() {
     Column({ space: 12 }) {
-      // 月份导航栏
+      // 月份导航栏（圆形符号按钮显式 padding(0) + 子 Text 居中 + 清晰描边，杜绝鸿蒙默认内边距裁切）
       Row() {
         Row({ space: 6 }) {
-          Button('‹')
-            .width(34)
-            .height(34)
-            .fontSize(20)
-            .fontColor(AppColors.INK_PRIMARY)
-            .backgroundColor(AppColors.BG_SOFT)
-            .borderRadius(17)
-            .onClick(() => {
-              this.onPrevMonth();
-            })
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            Text('‹')
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+          }
+          .width(36)
+          .height(36)
+          .padding(0)
+          .backgroundColor(this.theme.bgSoft)
+          .border({ width: 1.2, color: this.theme.borderStrong })
+          .onClick(() => {
+            this.onPrevMonth();
+          })
 
           Text(DateUtil.formatMonthTitle(this.year, this.month))
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.theme.inkPrimary)
             .margin({ left: 6, right: 6 })
 
-          Button('›')
-            .width(34)
-            .height(34)
-            .fontSize(20)
-            .fontColor(AppColors.INK_PRIMARY)
-            .backgroundColor(AppColors.BG_SOFT)
-            .borderRadius(17)
-            .onClick(() => {
-              this.onNextMonth();
-            })
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            Text('›')
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+          }
+          .width(36)
+          .height(36)
+          .padding(0)
+          .backgroundColor(this.theme.bgSoft)
+          .border({ width: 1.2, color: this.theme.borderStrong })
+          .onClick(() => {
+            this.onNextMonth();
+          })
         }
         .alignItems(VerticalAlign.Center)
 
@@ -145,8 +163,8 @@ export struct MonthCalendarView {
         Text('回今天')
           .fontSize(12)
           .fontWeight(FontWeight.Medium)
-          .fontColor(AppColors.CORAL_DEEP)
-          .backgroundColor(AppColors.CORAL_SOFT)
+          .fontColor(this.theme.coralDeep)
+          .backgroundColor(this.theme.coralSoft)
           .padding({ left: 11, right: 11, top: 6, bottom: 6 })
           .borderRadius(AppMetrics.RADIUS_PILL)
           .onClick(() => {
@@ -163,7 +181,7 @@ export struct MonthCalendarView {
             .layoutWeight(1)
             .textAlign(TextAlign.Center)
             .fontSize(12)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
         }, (wk: string) => wk)
       }
       .width('100%')
@@ -195,7 +213,7 @@ export struct MonthCalendarView {
                 if (cell.isOvulation && cell.inCurrentMonth) {
                   Text('✦')
                     .fontSize(8)
-                    .fontColor(AppColors.AMBER)
+                    .fontColor(this.theme.amber)
                     .position({ x: 24, y: 1 })
                     .hitTestBehavior(HitTestMode.None)
                 }
@@ -203,20 +221,28 @@ export struct MonthCalendarView {
               .width(36)
               .height(36)
 
-              // 底部状态微点（同房 / 体温 / 排卵试纸）
+              // 底部状态微点（经血色点 / 同房 / 体温 / 排卵试纸）
               Row({ space: 3 }) {
+                if (cell.bloodColor !== BloodColor.NONE) {
+                  Row()
+                    .width(5)
+                    .height(5)
+                    .borderRadius(3)
+                    .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
+                }
+
                 if (cell.intimacy === IntimacyType.UNPROTECTED) {
                   Row()
                     .width(4.5)
                     .height(4.5)
                     .borderRadius(3)
-                    .backgroundColor(AppColors.CORAL)
+                    .backgroundColor(this.theme.coral)
                 } else if (cell.intimacy === IntimacyType.PROTECTED) {
                   Row()
                     .width(4.5)
                     .height(4.5)
                     .borderRadius(3)
-                    .border({ width: 1, color: AppColors.STONE })
+                    .border({ width: 1, color: this.theme.stone })
                 }
 
                 if (cell.hasBbt) {
@@ -224,7 +250,7 @@ export struct MonthCalendarView {
                     .width(4.5)
                     .height(4.5)
                     .borderRadius(3)
-                    .backgroundColor(AppColors.SAGE)
+                    .backgroundColor(this.theme.sage)
                 }
 
                 if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
@@ -232,7 +258,7 @@ export struct MonthCalendarView {
                     .width(4.5)
                     .height(4.5)
                     .borderRadius(3)
-                    .backgroundColor(AppColors.AMBER)
+                    .backgroundColor(this.theme.amber)
                 }
               }
               .height(6)
@@ -247,7 +273,7 @@ export struct MonthCalendarView {
             })
           }
         }, (cell: DayCalendarInfo) =>
-          `${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${this.selectedDate === cell.date}`
+          `${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
         )
       }
       .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
@@ -259,20 +285,20 @@ export struct MonthCalendarView {
 
       // 图例行
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
-        this.LegendDot(AppColors.CORAL, '经期')
-        this.LegendDot(AppColors.CORAL_SOFT, '预测经期', true)
-        this.LegendDot(AppColors.SAGE, '易孕期')
-        this.LegendDot(AppColors.AMBER, '排卵/强阳')
-        this.LegendDot(AppColors.CORAL_DEEP, '同房点')
+        CalendarLegendDot({ colorHex: this.theme.coral, label: '经期' })
+        CalendarLegendDot({ colorHex: this.theme.coralSoft, label: '预测经期', isDashed: true })
+        CalendarLegendDot({ colorHex: this.theme.sage, label: '易孕期' })
+        CalendarLegendDot({ colorHex: this.theme.amber, label: '排卵/强阳' })
+        CalendarLegendDot({ colorHex: '#C93B3B', label: '血色/同房' })
       }
       .width('100%')
       .padding({ top: 8, left: 4, right: 4 })
-      .border({ width: { top: 1 }, color: AppColors.DIVIDER })
+      .border({ width: { top: 1 }, color: this.theme.divider })
     }
     .width('100%')
     .padding(16)
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_LG)
-    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+    .border({ width: 1, color: this.theme.borderLight })
   }
 }

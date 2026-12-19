@@ -1,7 +1,10 @@
-import { AbilityConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { AppRepository } from '../data/AppRepository';
+import { UserSettings } from '../model/CycleModels';
+import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
+import { ThemePalette } from '../theme/AppTheme';
 
 const LOG_DOMAIN: number = 0x1024;
 const LOG_TAG: string = 'PureMoonAbility';
@@ -12,7 +15,7 @@ interface CardRouteParams {
 
 /**
  * 素月主 UIAbility
- * 负责沉浸式状态栏适配、加密数据库初始化、后台返回自动触发隐私锁及桌面卡片路由跳转。
+ * 负责沉浸式状态栏适配、系统深浅色调自动切换、加密数据库初始化、后台返回自动触发隐私锁及桌面卡片路由跳转。
  */
 export default class EntryAbility extends UIAbility {
   private hasEnteredBackground: boolean = false;
@@ -24,17 +27,35 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('topSafeAreaHeight', 36);
     AppStorage.setOrCreate('bottomSafeAreaHeight', 16);
 
+    // 首发读取系统深浅色调并发布默认主题，避免冷启动闪烁
+    ThemeRuntimeService.updateSystemColorMode(this.context.config.colorMode, new UserSettings());
+
     this.handleIncomingWant(want);
 
     const repo: AppRepository = AppRepository.getInstance();
     repo.init(this.context).then(() => {
-      if (repo.getSettings().privacyLockEnabled) {
+      const savedSettings: UserSettings = repo.getSettings();
+      const activePalette: ThemePalette = ThemeRuntimeService.applySettings(this.context, savedSettings);
+      if (savedSettings.privacyLockEnabled) {
         AppStorage.setOrCreate('appLocked', true);
       }
-      repo.syncWidgets();
+      repo.syncWidgets(activePalette);
     }).catch((err: Error) => {
       hilog.error(LOG_DOMAIN, LOG_TAG, 'Repository init failed: %{public}s', err.message);
     });
+  }
+
+  onConfigurationUpdate(newConfig: Configuration): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onConfigurationUpdate colorMode=%{public}d',
+      newConfig.colorMode !== undefined ? Number(newConfig.colorMode) : -1);
+    if (newConfig.colorMode !== undefined) {
+      const repo: AppRepository = AppRepository.getInstance();
+      const currentSettings: UserSettings = repo.isInitialized() ? repo.getSettings() : new UserSettings();
+      const palette: ThemePalette = ThemeRuntimeService.updateSystemColorMode(newConfig.colorMode, currentSettings);
+      if (repo.isInitialized()) {
+        repo.syncWidgets(palette);
+      }
+    }
   }
 
   onNewWant(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
@@ -76,6 +97,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   private setupImmersiveWindow(win: window.Window): void {
+    ThemeRuntimeService.attachWindow(win);
     win.setWindowLayoutFullScreen(true).then(() => {
       const sysArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
@@ -85,15 +107,6 @@ export default class EntryAbility extends UIAbility {
       AppStorage.setOrCreate('bottomSafeAreaHeight', bottomVp);
     }).catch(() => {
       // fallback to default safe area heights
-    });
-
-    win.setWindowSystemBarProperties({
-      statusBarColor: '#00000000',
-      statusBarContentColor: '#2F2A28',
-      navigationBarColor: '#FAF7F4',
-      navigationBarContentColor: '#2F2A28'
-    }).catch(() => {
-      // ignore system bar property error on unsupported devices
     });
   }
 

@@ -1,4 +1,11 @@
 import {
+  BLOOD_COLOR_OPTIONS,
+  BLOOD_TEXTURE_OPTIONS,
+  BloodColor,
+  BloodColorOption,
+  BloodMetaHelper,
+  BloodTexture,
+  BloodTextureOption,
   CyclePhase,
   CycleSummary,
   DailyLog,
@@ -9,7 +16,7 @@ import {
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
 import { CycleRingCard } from '../components/CycleRingCard';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 interface QuickChoiceItem {
   level: number;
@@ -34,9 +41,10 @@ const WATER_SLOTS: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 @Component
 struct QuickMetricCard {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop title: string = '';
   @Prop value: string = '';
-  @Prop accentHex: string = AppColors.STONE;
+  @Prop accentHex: string = '#9B8F89';
   @Prop hasValue: boolean = false;
   onCardTap: () => void = () => {};
 
@@ -50,7 +58,7 @@ struct QuickMetricCard {
           .backgroundColor(this.accentHex)
         Text(this.title)
           .fontSize(12)
-          .fontColor(AppColors.INK_SECONDARY)
+          .fontColor(this.theme.inkSecondary)
           .margin({ left: 6 })
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -60,15 +68,15 @@ struct QuickMetricCard {
       Text(this.value)
         .fontSize(15)
         .fontWeight(this.hasValue ? FontWeight.Bold : FontWeight.Medium)
-        .fontColor(this.hasValue ? AppColors.INK_PRIMARY : AppColors.INK_MUTED)
+        .fontColor(this.hasValue ? this.theme.inkPrimary : this.theme.inkMuted)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .layoutWeight(1)
     .padding(14)
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_MD)
-    .border({ width: 1, color: this.hasValue ? this.accentHex : AppColors.BORDER_LIGHT })
+    .border({ width: 1, color: this.hasValue ? this.accentHex : this.theme.borderLight })
     .alignItems(HorizontalAlign.Start)
     .onClick(() => {
       this.onCardTap();
@@ -81,6 +89,7 @@ struct QuickMetricCard {
  */
 @Component
 export struct TodayTab {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop summary: CycleSummary = new CycleSummary('');
   @Prop todayLog: DailyLog = new DailyLog('');
   @Prop settings: UserSettings = new UserSettings();
@@ -92,6 +101,7 @@ export struct TodayTab {
   onAdjustWater: (delta: number) => void = (_delta: number) => {};
   onToggleFolic: () => void = () => {};
   onQuickFlowPain: (flowLevel: number, painLevel: number) => void = (_f: number, _p: number) => {};
+  onQuickBlood: (bloodColor: BloodColor, bloodTexture: BloodTexture) => void = (_c: BloodColor, _t: BloodTexture) => {};
 
   private lhLabel(lh: LhTestResult): string {
     switch (lh) {
@@ -124,13 +134,28 @@ export struct TodayTab {
       const flows: string[] = ['', '点滴', '偏少', '适中', '偏多'];
       parts.push(`经量${flows[this.todayLog.flowLevel]}`);
     }
+    const bloodDesc: string = BloodMetaHelper.describe(this.todayLog.bloodColor, this.todayLog.bloodTexture);
+    if (bloodDesc.length > 0) {
+      parts.push(bloodDesc);
+    }
     if (this.todayLog.symptoms.length > 0) {
       parts.push(`${this.todayLog.symptoms.length}项体感`);
     }
     if (this.todayLog.note.length > 0) {
       parts.push('有备注');
     }
-    return parts.length > 0 ? parts.join(' · ') : '流量 / 症状 / 备注';
+    return parts.length > 0 ? parts.join(' · ') : '流量 / 经血 / 症状';
+  }
+
+  private bloodHintLine(): string {
+    const hints: string[] = [];
+    if (this.todayLog.bloodColor !== BloodColor.NONE) {
+      hints.push(`${BloodMetaHelper.colorLabel(this.todayLog.bloodColor)}：${BloodMetaHelper.colorDesc(this.todayLog.bloodColor)}`);
+    }
+    if (this.todayLog.bloodTexture !== BloodTexture.NONE) {
+      hints.push(`${BloodMetaHelper.textureLabel(this.todayLog.bloodTexture)}：${BloodMetaHelper.textureDesc(this.todayLog.bloodTexture)}`);
+    }
+    return hints.join('；');
   }
 
   build() {
@@ -142,10 +167,10 @@ export struct TodayTab {
             Text('素月')
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
-              .fontColor(AppColors.INK_PRIMARY)
+              .fontColor(this.theme.inkPrimary)
             Text(DateUtil.formatShortChinese(this.summary.today) + ' · ' + DateUtil.weekdayLabel(this.summary.today))
               .fontSize(12)
-              .fontColor(AppColors.INK_SECONDARY)
+              .fontColor(this.theme.inkSecondary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
@@ -156,8 +181,8 @@ export struct TodayTab {
             Text('经期')
               .fontSize(12)
               .fontWeight(this.settings.mode === TrackingMode.PERIOD ? FontWeight.Bold : FontWeight.Normal)
-              .fontColor(this.settings.mode === TrackingMode.PERIOD ? AppColors.INK_ON_ACCENT : AppColors.INK_SECONDARY)
-              .backgroundColor(this.settings.mode === TrackingMode.PERIOD ? AppColors.CORAL : '#00000000')
+              .fontColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.inkOnAccent : this.theme.inkSecondary)
+              .backgroundColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.coral : '#00000000')
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -167,8 +192,8 @@ export struct TodayTab {
             Text('备孕')
               .fontSize(12)
               .fontWeight(this.settings.mode === TrackingMode.CONCEPTION ? FontWeight.Bold : FontWeight.Normal)
-              .fontColor(this.settings.mode === TrackingMode.CONCEPTION ? AppColors.INK_ON_ACCENT : AppColors.INK_SECONDARY)
-              .backgroundColor(this.settings.mode === TrackingMode.CONCEPTION ? AppColors.SAGE : '#00000000')
+              .fontColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.inkOnAccent : this.theme.inkSecondary)
+              .backgroundColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.sage : '#00000000')
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -178,8 +203,8 @@ export struct TodayTab {
             Text('好孕')
               .fontSize(12)
               .fontWeight(this.settings.mode === TrackingMode.PREGNANCY ? FontWeight.Bold : FontWeight.Normal)
-              .fontColor(this.settings.mode === TrackingMode.PREGNANCY ? AppColors.INK_ON_ACCENT : AppColors.INK_SECONDARY)
-              .backgroundColor(this.settings.mode === TrackingMode.PREGNANCY ? AppColors.AMBER : '#00000000')
+              .fontColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.inkOnAccent : this.theme.inkSecondary)
+              .backgroundColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.amber : '#00000000')
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -187,7 +212,7 @@ export struct TodayTab {
               })
           }
           .padding(3)
-          .backgroundColor(AppColors.BG_SOFT)
+          .backgroundColor(this.theme.bgSoft)
           .borderRadius(AppMetrics.RADIUS_PILL)
         }
         .width('100%')
@@ -199,19 +224,19 @@ export struct TodayTab {
             Text('提醒')
               .fontSize(10)
               .fontWeight(FontWeight.Bold)
-              .fontColor(AppColors.INK_ON_ACCENT)
-              .backgroundColor(this.summary.accentHex)
+              .fontColor(this.theme.inkOnAccent)
+              .backgroundColor(ThemeRegistry.accentForPhase(this.summary.phase, this.theme))
               .padding({ left: 7, right: 7, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)
             Text(this.summary.reminderBannerText)
               .fontSize(12)
-              .fontColor(AppColors.INK_PRIMARY)
+              .fontColor(this.theme.inkPrimary)
               .layoutWeight(1)
               .lineHeight(17)
           }
           .width('100%')
           .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-          .backgroundColor(AppColors.AMBER_SOFT)
+          .backgroundColor(this.theme.amberSoft)
           .borderRadius(AppMetrics.RADIUS_MD)
           .alignItems(VerticalAlign.Center)
         }
@@ -226,25 +251,25 @@ export struct TodayTab {
           onLoadDemo: this.onLoadDemo
         })
 
-        // 经期中一键快捷经量/痛经记录条（免弹窗直达）
+        // 经期中一键快捷经量 / 痛经 / 经血颜色 / 经血性状记录条（免弹窗直达）
         if (this.summary.isInPeriod && this.settings.mode !== TrackingMode.PREGNANCY) {
           Column({ space: 10 }) {
             Row() {
               Text('经期快捷记录')
                 .fontSize(14)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.CORAL_DEEP)
+                .fontColor(this.theme.coralDeep)
               Blank()
               Text('轻点即存')
                 .fontSize(11)
-                .fontColor(AppColors.INK_MUTED)
+                .fontColor(this.theme.inkMuted)
             }
             .width('100%')
 
             Row({ space: 6 }) {
               Text('经量')
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
                 .width(34)
               ForEach(INLINE_FLOW_ITEMS, (item: QuickChoiceItem) => {
                 Text(item.label)
@@ -253,21 +278,21 @@ export struct TodayTab {
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(this.todayLog.flowLevel === item.level ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                  .backgroundColor(this.todayLog.flowLevel === item.level ? AppColors.CORAL : AppColors.BG_CARD)
+                  .fontColor(this.todayLog.flowLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  .backgroundColor(this.todayLog.flowLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_PILL)
-                  .border({ width: 1, color: this.todayLog.flowLevel === item.level ? AppColors.CORAL : AppColors.CORAL_TINT })
+                  .border({ width: 1, color: this.todayLog.flowLevel === item.level ? this.theme.coral : this.theme.coralTint })
                   .onClick(() => {
                     this.onQuickFlowPain(item.level, this.todayLog.painLevel);
                   })
-              }, (item: QuickChoiceItem) => `inline_flow_${item.level}`)
+              }, (item: QuickChoiceItem) => `inline_flow_${item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
             Row({ space: 6 }) {
               Text('痛经')
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
                 .width(34)
               ForEach(INLINE_PAIN_ITEMS, (item: QuickChoiceItem) => {
                 Text(item.label)
@@ -276,20 +301,103 @@ export struct TodayTab {
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.painLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(this.todayLog.painLevel === item.level ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
-                  .backgroundColor(this.todayLog.painLevel === item.level ? AppColors.CORAL : AppColors.BG_CARD)
+                  .fontColor(this.todayLog.painLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  .backgroundColor(this.todayLog.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_PILL)
-                  .border({ width: 1, color: this.todayLog.painLevel === item.level ? AppColors.CORAL : AppColors.CORAL_TINT })
+                  .border({ width: 1, color: this.todayLog.painLevel === item.level ? this.theme.coral : this.theme.coralTint })
                   .onClick(() => {
                     this.onQuickFlowPain(this.todayLog.flowLevel, item.level);
                   })
-              }, (item: QuickChoiceItem) => `inline_pain_${item.level}`)
+              }, (item: QuickChoiceItem) => `inline_pain_${item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
+
+            // 经血颜色快捷行（带真实色点）
+            Row({ space: 5 }) {
+              Text('血色')
+                .fontSize(12)
+                .fontColor(this.theme.inkSecondary)
+                .width(34)
+              ForEach(BLOOD_COLOR_OPTIONS, (opt: BloodColorOption) => {
+                Row({ space: 3 }) {
+                  Row()
+                    .width(8)
+                    .height(8)
+                    .borderRadius(4)
+                    .backgroundColor(opt.swatchHex)
+                    .border({
+                      width: this.todayLog.bloodColor === opt.value ? 1 : 0,
+                      color: this.theme.inkOnAccent
+                    })
+                  Text(opt.label)
+                    .fontSize(11)
+                    .minFontSize(9)
+                    .maxFontSize(11)
+                    .maxLines(1)
+                    .fontWeight(this.todayLog.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                    .fontColor(this.todayLog.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                }
+                .layoutWeight(1)
+                .height(32)
+                .justifyContent(FlexAlign.Center)
+                .alignItems(VerticalAlign.Center)
+                .backgroundColor(this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.bgCard)
+                .borderRadius(AppMetrics.RADIUS_PILL)
+                .border({
+                  width: 1,
+                  color: this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.coralTint
+                })
+                .onClick(() => {
+                  const nextColor: BloodColor = this.todayLog.bloodColor === opt.value ? BloodColor.NONE : opt.value;
+                  this.onQuickBlood(nextColor, this.todayLog.bloodTexture);
+                })
+              }, (opt: BloodColorOption) => `inline_bcolor_${opt.value}_${this.todayLog.bloodColor === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+            }
+            .width('100%')
+
+            // 经血性状/血块快捷行
+            Row({ space: 5 }) {
+              Text('性状')
+                .fontSize(12)
+                .fontColor(this.theme.inkSecondary)
+                .width(34)
+              ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
+                Text(opt.shortLabel)
+                  .layoutWeight(1)
+                  .height(32)
+                  .textAlign(TextAlign.Center)
+                  .fontSize(11)
+                  .minFontSize(9)
+                  .maxFontSize(11)
+                  .maxLines(1)
+                  .fontWeight(this.todayLog.bloodTexture === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.todayLog.bloodTexture === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  .backgroundColor(this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.bgCard)
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .border({
+                    width: 1,
+                    color: this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.coralTint
+                  })
+                  .onClick(() => {
+                    const nextTex: BloodTexture = this.todayLog.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
+                    this.onQuickBlood(this.todayLog.bloodColor, nextTex);
+                  })
+              }, (opt: BloodTextureOption) => `inline_btex_${opt.value}_${this.todayLog.bloodTexture === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+            }
+            .width('100%')
+
+            if (this.bloodHintLine().length > 0) {
+              Text(this.bloodHintLine())
+                .fontSize(11)
+                .fontColor(this.theme.inkSecondary)
+                .lineHeight(16)
+                .width('100%')
+                .padding({ top: 2 })
+            }
           }
           .width('100%')
           .padding(14)
-          .backgroundColor(AppColors.CORAL_SOFT)
+          .backgroundColor(this.theme.coralSoft)
           .borderRadius(AppMetrics.RADIUS_LG)
         }
 
@@ -299,37 +407,37 @@ export struct TodayTab {
             Column({ space: 4 }) {
               Text('预计预产期')
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
               Text(DateUtil.formatShortChinese(this.summary.dueDate))
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.SAGE_DEEP)
+                .fontColor(this.theme.sageDeep)
                 .maxLines(1)
               Text(this.summary.daysUntilDue > 0 ? `距离还有 ${this.summary.daysUntilDue} 天` : '已临近预产期')
                 .fontSize(11)
-                .fontColor(AppColors.INK_MUTED)
+                .fontColor(this.theme.inkMuted)
                 .maxLines(1)
             }
             .layoutWeight(1)
             .padding(14)
-            .backgroundColor(AppColors.SAGE_SOFT)
+            .backgroundColor(this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
 
             Column({ space: 4 }) {
               Text(this.summary.trimesterLabel)
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
               Text(this.summary.babySizeText)
                 .fontSize(14)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.CORAL_DEEP)
+                .fontColor(this.theme.coralDeep)
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
             .padding(14)
-            .backgroundColor(AppColors.CORAL_SOFT)
+            .backgroundColor(this.theme.coralSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
           }
@@ -339,18 +447,18 @@ export struct TodayTab {
             Column({ space: 4 }) {
               Text('预计下次经期')
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
               Text(DateUtil.formatShortChinese(this.summary.nextPeriodDate))
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.CORAL_DEEP)
+                .fontColor(this.theme.coralDeep)
               Text(`参考周期 ${this.summary.cycleLength} 天`)
                 .fontSize(11)
-                .fontColor(AppColors.INK_MUTED)
+                .fontColor(this.theme.inkMuted)
             }
             .layoutWeight(1)
             .padding(14)
-            .backgroundColor(AppColors.CORAL_SOFT)
+            .backgroundColor(this.theme.coralSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
 
@@ -359,24 +467,24 @@ export struct TodayTab {
                 ? '排卵日 · 试纸校准'
                 : (this.summary.calibratedByBbt ? '排卵日 · 体温校准' : '预计排卵日'))
                 .fontSize(12)
-                .fontColor(AppColors.INK_SECONDARY)
+                .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(DateUtil.formatShortChinese(this.summary.nextOvulationDate))
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.SAGE_DEEP)
+                .fontColor(this.theme.sageDeep)
               Text(this.summary.dpo > 0
                 ? `当前排卵后 DPO ${this.summary.dpo}`
                 : (this.summary.daysUntilOvulation >= 0 ? `距离还有 ${this.summary.daysUntilOvulation} 天` : '本周期已过排卵'))
                 .fontSize(11)
-                .fontColor(AppColors.INK_MUTED)
+                .fontColor(this.theme.inkMuted)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
             .padding(14)
-            .backgroundColor(AppColors.SAGE_SOFT)
+            .backgroundColor(this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
           }
@@ -389,14 +497,14 @@ export struct TodayTab {
             Text(this.summary.dailyTipTitle)
               .fontSize(14)
               .fontWeight(FontWeight.Bold)
-              .fontColor(AppColors.INK_PRIMARY)
+              .fontColor(this.theme.inkPrimary)
               .layoutWeight(1)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
             Text('纯离线贴士')
               .fontSize(10)
-              .fontColor(AppColors.SAGE_DEEP)
-              .backgroundColor(AppColors.SAGE_SOFT)
+              .fontColor(this.theme.sageDeep)
+              .backgroundColor(this.theme.sageSoft)
               .padding({ left: 8, right: 8, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)
           }
@@ -404,15 +512,15 @@ export struct TodayTab {
 
           Text(this.summary.dailyTipBody)
             .fontSize(12)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.theme.inkSecondary)
             .lineHeight(18)
             .width('100%')
         }
         .width('100%')
         .padding(14)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.theme.bgCard)
         .borderRadius(AppMetrics.RADIUS_LG)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
 
         // 美柚风格轻量每日健康打卡（饮水 / 叶酸 / 体重）
         Column({ space: 10 }) {
@@ -421,32 +529,36 @@ export struct TodayTab {
               Text('每日健康打卡')
                 .fontSize(14)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.INK_PRIMARY)
+                .fontColor(this.theme.inkPrimary)
               Text(`今日饮水 ${this.todayLog.waterCups} / 8 杯`)
                 .fontSize(11)
-                .fontColor(AppColors.SAGE_DEEP)
+                .fontColor(this.theme.sageDeep)
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
 
-            Button('-')
-              .width(32)
-              .height(32)
-              .fontSize(15)
-              .fontColor(AppColors.INK_PRIMARY)
-              .backgroundColor(AppColors.BG_SOFT)
-              .borderRadius(16)
-              .onClick(() => {
-                this.onAdjustWater(-1);
-              })
+            Button({ type: ButtonType.Circle, stateEffect: true }) {
+              Text('−')
+                .fontSize(19)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+            }
+            .width(34)
+            .height(34)
+            .padding(0)
+            .backgroundColor(this.theme.bgSoft)
+            .border({ width: 1.2, color: this.theme.borderStrong })
+            .onClick(() => {
+              this.onAdjustWater(-1);
+            })
 
             Button('+1 杯')
-              .height(32)
+              .height(34)
               .padding({ left: 12, right: 12 })
               .fontSize(12)
               .fontWeight(FontWeight.Medium)
-              .fontColor(AppColors.INK_ON_ACCENT)
-              .backgroundColor(AppColors.SAGE)
+              .fontColor(this.theme.inkOnAccent)
+              .backgroundColor(this.theme.sage)
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
                 this.onAdjustWater(1);
@@ -461,8 +573,8 @@ export struct TodayTab {
                 .layoutWeight(1)
                 .height(6)
                 .borderRadius(3)
-                .backgroundColor(this.todayLog.waterCups >= slot ? AppColors.SAGE : AppColors.BG_SOFT)
-            }, (slot: number) => `water_slot_${slot}`)
+                .backgroundColor(this.todayLog.waterCups >= slot ? this.theme.sage : this.theme.bgSoft)
+            }, (slot: number) => `water_slot_${slot}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
@@ -471,7 +583,7 @@ export struct TodayTab {
               Text(this.todayLog.folicAcidTaken ? '✓ 今日已服叶酸' : '+ 每日叶酸打卡')
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(this.todayLog.folicAcidTaken ? AppColors.INK_ON_ACCENT : AppColors.SAGE_DEEP)
+                .fontColor(this.todayLog.folicAcidTaken ? this.theme.inkOnAccent : this.theme.sageDeep)
                 .maxLines(1)
                 .minFontSize(10)
                 .maxFontSize(12)
@@ -479,7 +591,7 @@ export struct TodayTab {
             .layoutWeight(1)
             .height(38)
             .justifyContent(FlexAlign.Center)
-            .backgroundColor(this.todayLog.folicAcidTaken ? AppColors.SAGE : AppColors.SAGE_SOFT)
+            .backgroundColor(this.todayLog.folicAcidTaken ? this.theme.sage : this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .onClick(() => {
               this.onToggleFolic();
@@ -491,7 +603,7 @@ export struct TodayTab {
                 : '记录今日体重 ›')
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
-                .fontColor(this.todayLog.weightKg >= 30.0 ? AppColors.INK_PRIMARY : AppColors.INK_SECONDARY)
+                .fontColor(this.todayLog.weightKg >= 30.0 ? this.theme.inkPrimary : this.theme.inkSecondary)
                 .maxLines(1)
                 .minFontSize(10)
                 .maxFontSize(12)
@@ -499,7 +611,8 @@ export struct TodayTab {
             .layoutWeight(1)
             .height(38)
             .justifyContent(FlexAlign.Center)
-            .backgroundColor(AppColors.BG_SOFT)
+            .backgroundColor(this.theme.bgSoft)
+            .border({ width: 1, color: this.theme.borderLight })
             .borderRadius(AppMetrics.RADIUS_MD)
             .onClick(() => {
               this.onOpenTodaySheet();
@@ -509,20 +622,20 @@ export struct TodayTab {
         }
         .width('100%')
         .padding(14)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.theme.bgCard)
         .borderRadius(AppMetrics.RADIUS_LG)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
 
         // 今日快捷记录网格
         Row() {
           Text('今日记录')
             .fontSize(15)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.theme.inkPrimary)
           Blank()
           Text('点击任意项补记 ›')
             .fontSize(12)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
             .padding({ left: 10, top: 6, bottom: 6 })
             .onClick(() => {
               this.onOpenTodaySheet();
@@ -535,14 +648,14 @@ export struct TodayTab {
           QuickMetricCard({
             title: '基础体温 BBT',
             value: this.todayLog.bbtTemp >= 35.0 ? `${this.todayLog.bbtTemp.toFixed(2)} ℃` : '点击记录',
-            accentHex: AppColors.SAGE,
+            accentHex: this.theme.sage,
             hasValue: this.todayLog.bbtTemp >= 35.0,
             onCardTap: this.onOpenTodaySheet
           })
           QuickMetricCard({
             title: '排卵试纸 LH',
             value: this.lhLabel(this.todayLog.lhResult),
-            accentHex: AppColors.AMBER,
+            accentHex: this.theme.amber,
             hasValue: this.todayLog.lhResult !== LhTestResult.NONE,
             onCardTap: this.onOpenTodaySheet
           })
@@ -553,15 +666,21 @@ export struct TodayTab {
           QuickMetricCard({
             title: '同房记录',
             value: this.intimacyLabel(this.todayLog.intimacy),
-            accentHex: AppColors.CORAL,
+            accentHex: this.theme.coral,
             hasValue: this.todayLog.intimacy !== IntimacyType.NONE,
             onCardTap: this.onOpenTodaySheet
           })
           QuickMetricCard({
-            title: '经量与体感',
+            title: '经血与体感',
             value: this.bodyStatusLabel(),
-            accentHex: AppColors.STONE,
-            hasValue: this.todayLog.flowLevel > 0 || this.todayLog.symptoms.length > 0 || this.todayLog.note.length > 0,
+            accentHex: this.todayLog.bloodColor !== BloodColor.NONE
+              ? BloodMetaHelper.colorSwatch(this.todayLog.bloodColor)
+              : this.theme.stone,
+            hasValue: this.todayLog.flowLevel > 0 ||
+              this.todayLog.bloodColor !== BloodColor.NONE ||
+              this.todayLog.bloodTexture !== BloodTexture.NONE ||
+              this.todayLog.symptoms.length > 0 ||
+              this.todayLog.note.length > 0,
             onCardTap: this.onOpenTodaySheet
           })
         }
@@ -571,10 +690,10 @@ export struct TodayTab {
         Row({ space: 6 }) {
           Text('●')
             .fontSize(8)
-            .fontColor(AppColors.SAGE)
+            .fontColor(this.theme.sage)
           Text('纯离线本地加密存储 · 无账号 · 无广告 · 零网络权限')
             .fontSize(11)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
             .flexShrink(1)
             .textAlign(TextAlign.Center)
         }
@@ -586,7 +705,7 @@ export struct TodayTab {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(AppColors.BG_CANVAS)
+    .backgroundColor(this.theme.bgCanvas)
     .scrollBar(BarState.Off)
   }
 }

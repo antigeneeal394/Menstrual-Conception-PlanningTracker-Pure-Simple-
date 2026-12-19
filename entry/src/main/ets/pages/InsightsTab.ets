@@ -9,20 +9,21 @@ import {
 import { DateUtil } from '../domain/DateUtil';
 import { BbtCurveChart } from '../components/BbtCurveChart';
 import { CycleTrendChart } from '../components/CycleTrendChart';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 @Component
 struct StatMetricBox {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop label: string = '';
   @Prop value: string = '';
   @Prop sub: string = '';
-  @Prop accent: string = AppColors.INK_PRIMARY;
+  @Prop accent: string = '#2F2A28';
 
   build() {
     Column({ space: 4 }) {
       Text(this.label)
         .fontSize(11)
-        .fontColor(AppColors.INK_SECONDARY)
+        .fontColor(this.theme.inkSecondary)
       Text(this.value)
         .fontSize(20)
         .minFontSize(14)
@@ -32,14 +33,14 @@ struct StatMetricBox {
         .fontColor(this.accent)
       Text(this.sub)
         .fontSize(10)
-        .fontColor(AppColors.INK_MUTED)
+        .fontColor(this.theme.inkMuted)
         .maxLines(1)
     }
     .layoutWeight(1)
     .padding({ top: 14, bottom: 14, left: 8, right: 8 })
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_MD)
-    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+    .border({ width: 1, color: this.theme.borderLight })
     .alignItems(HorizontalAlign.Center)
   }
 }
@@ -49,6 +50,7 @@ struct StatMetricBox {
  */
 @Component
 export struct InsightsTab {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop stats: CycleStats = new CycleStats();
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
 
@@ -66,22 +68,22 @@ export struct InsightsTab {
 
   private checkBadgeColor(status: HealthCheckStatus): string {
     if (status === HealthCheckStatus.NORMAL) {
-      return AppColors.SAGE_DEEP;
+      return this.theme.sageDeep;
     }
     if (status === HealthCheckStatus.ATTENTION) {
-      return AppColors.CORAL_DEEP;
+      return this.theme.coralDeep;
     }
-    return AppColors.INK_MUTED;
+    return this.theme.inkMuted;
   }
 
   private checkBadgeBg(status: HealthCheckStatus): string {
     if (status === HealthCheckStatus.NORMAL) {
-      return AppColors.SAGE_SOFT;
+      return this.theme.sageSoft;
     }
     if (status === HealthCheckStatus.ATTENTION) {
-      return AppColors.CORAL_SOFT;
+      return this.theme.coralSoft;
     }
-    return AppColors.BG_SOFT;
+    return this.theme.bgSoft;
   }
 
   build() {
@@ -91,11 +93,11 @@ export struct InsightsTab {
           Text('统计与趋势')
             .fontSize(22)
             .fontWeight(FontWeight.Bold)
-            .fontColor(AppColors.INK_PRIMARY)
+            .fontColor(this.theme.inkPrimary)
           Blank()
           Text(`共 ${this.stats.history.length} 段记录`)
             .fontSize(12)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
         }
         .width('100%')
         .padding({ top: 6 })
@@ -106,37 +108,37 @@ export struct InsightsTab {
             label: '平均周期',
             value: `${this.stats.averageCycleLength} 天`,
             sub: this.stats.shortestCycle > 0 ? `${this.stats.shortestCycle}~${this.stats.longestCycle}天` : '参考默认',
-            accent: AppColors.CORAL_DEEP
+            accent: this.theme.coralDeep
           })
           StatMetricBox({
             label: '平均经期',
             value: `${this.stats.averagePeriodLength} 天`,
             sub: '健康参考 3~7天',
-            accent: AppColors.INK_PRIMARY
+            accent: this.theme.inkPrimary
           })
           StatMetricBox({
             label: '周期规律',
             value: this.stats.regularityLabel,
             sub: this.stats.regularityScore > 0 ? `节律分 ${this.stats.regularityScore}` : '需≥2个周期',
-            accent: AppColors.SAGE_DEEP
+            accent: this.theme.sageDeep
           })
         }
         .width('100%')
 
-        // 美柚经典：4 维周期健康自检报告
+        // 美柚经典：4 维周期健康自检报告 + 近期经血观察摘要
         if (this.stats.healthChecks.length > 0) {
           Column({ space: 10 }) {
             Row({ space: 8 }) {
               Text('周期健康自检报告')
                 .fontSize(15)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(AppColors.INK_PRIMARY)
+                .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
               if (this.stats.habits.latestWeightKg >= 30.0) {
                 Text(`最新体重 ${this.stats.habits.latestWeightKg.toFixed(1)}kg`)
                   .fontSize(11)
-                  .fontColor(AppColors.SAGE_DEEP)
-                  .backgroundColor(AppColors.SAGE_SOFT)
+                  .fontColor(this.theme.sageDeep)
+                  .backgroundColor(this.theme.sageSoft)
                   .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                   .borderRadius(AppMetrics.RADIUS_PILL)
               }
@@ -149,7 +151,7 @@ export struct InsightsTab {
                   Text(item.title)
                     .fontSize(13)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(AppColors.INK_PRIMARY)
+                    .fontColor(this.theme.inkPrimary)
                   Text(item.valueText)
                     .fontSize(12)
                     .fontWeight(FontWeight.Bold)
@@ -169,25 +171,57 @@ export struct InsightsTab {
 
                 Text(item.advice)
                   .fontSize(11)
-                  .fontColor(AppColors.INK_SECONDARY)
+                  .fontColor(this.theme.inkSecondary)
                   .width('100%')
               }
               .width('100%')
               .padding({ top: 8, bottom: 8 })
-              .border({ width: { top: 1 }, color: AppColors.DIVIDER })
-            }, (item: HealthCheckItem) => `${item.title}_${item.valueText}_${item.status}`)
+              .border({ width: { top: 1 }, color: this.theme.divider })
+            }, (item: HealthCheckItem) => `${item.title}_${item.valueText}_${item.status}_${this.theme.id}_${this.theme.isDark}`)
+
+            if (this.stats.bloodDaysLogged > 0 && this.stats.recentBloodSummary.length > 0) {
+              Column({ space: 4 }) {
+                Row({ space: 8 }) {
+                  Text('经血观察记录')
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.theme.inkPrimary)
+                  Text(`累计 ${this.stats.bloodDaysLogged} 天`)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.stats.bloodAttentionCount > 0 ? this.theme.coralDeep : this.theme.sageDeep)
+                    .layoutWeight(1)
+                  Text(this.stats.bloodAttentionCount > 0 ? '注意保暖' : '表现平稳')
+                    .fontSize(10)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.stats.bloodAttentionCount > 0 ? this.theme.coralDeep : this.theme.sageDeep)
+                    .backgroundColor(this.stats.bloodAttentionCount > 0 ? this.theme.coralSoft : this.theme.sageSoft)
+                    .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                    .borderRadius(AppMetrics.RADIUS_PILL)
+                }
+                .width('100%')
+
+                Text(this.stats.recentBloodSummary)
+                  .fontSize(11)
+                  .fontColor(this.theme.inkSecondary)
+                  .width('100%')
+              }
+              .width('100%')
+              .padding({ top: 8, bottom: 8 })
+              .border({ width: { top: 1 }, color: this.theme.divider })
+            }
 
             Text('以上自检基于本机记录与一般生理常识，仅供参考，不替代专业医疗诊断。')
               .fontSize(10)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
               .width('100%')
               .padding({ top: 2 })
           }
           .width('100%')
           .padding(16)
-          .backgroundColor(AppColors.BG_CARD)
+          .backgroundColor(this.theme.bgCard)
           .borderRadius(AppMetrics.RADIUS_LG)
-          .border({ width: 1, color: AppColors.BORDER_LIGHT })
+          .border({ width: 1, color: this.theme.borderLight })
         }
 
         // 备孕模式优先展示 BBT + LH 曲线；经期模式优先展示周期长度趋势
@@ -219,18 +253,18 @@ export struct InsightsTab {
             Text('常见体感频率排行')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
-              .fontColor(AppColors.INK_PRIMARY)
+              .fontColor(this.theme.inkPrimary)
             Blank()
             Text('Top 5')
               .fontSize(11)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
           }
           .width('100%')
 
           if (this.stats.symptomTop.length === 0) {
             Text('记录身体体感后，这里会自动统计最常出现的症状规律。')
               .fontSize(12)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
               .width('100%')
               .padding({ top: 6, bottom: 6 })
           } else {
@@ -240,30 +274,30 @@ export struct InsightsTab {
                   Text(sym.label)
                     .fontSize(12)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(AppColors.INK_PRIMARY)
+                    .fontColor(this.theme.inkPrimary)
                   Blank()
                   Text(`${sym.count} 次`)
                     .fontSize(12)
                     .fontWeight(FontWeight.Bold)
-                    .fontColor(AppColors.CORAL_DEEP)
+                    .fontColor(this.theme.coralDeep)
                 }
                 .width('100%')
 
                 Progress({ value: sym.ratioPercent, total: 100, type: ProgressType.Linear })
                   .width('100%')
                   .height(6)
-                  .color(AppColors.CORAL)
-                  .backgroundColor(AppColors.BG_SOFT)
+                  .color(this.theme.coral)
+                  .backgroundColor(this.theme.bgSoft)
               }
               .width('100%')
-            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}`)
+            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}_${this.theme.id}_${this.theme.isDark}`)
           }
         }
         .width('100%')
         .padding(16)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.theme.bgCard)
         .borderRadius(AppMetrics.RADIUS_LG)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
 
         // 历史经期明细列表
         Column({ space: 10 }) {
@@ -271,18 +305,18 @@ export struct InsightsTab {
             Text('历史经期明细')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
-              .fontColor(AppColors.INK_PRIMARY)
+              .fontColor(this.theme.inkPrimary)
             Blank()
             Text('按时间倒序')
               .fontSize(11)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
           }
           .width('100%')
 
           if (this.stats.history.length === 0) {
             Text('暂无历史经期记录，在「今日」或「日历」添加后将自动汇总于此。')
               .fontSize(12)
-              .fontColor(AppColors.INK_MUTED)
+              .fontColor(this.theme.inkMuted)
               .padding({ top: 12, bottom: 12 })
           } else {
             ForEach(this.stats.history, (item: CycleHistoryItem) => {
@@ -291,20 +325,20 @@ export struct InsightsTab {
                   Text(`${DateUtil.formatFullChinese(item.startDate)} — ${DateUtil.formatShortChinese(item.endDate)}`)
                     .fontSize(13)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(AppColors.INK_PRIMARY)
+                    .fontColor(this.theme.inkPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                   Row({ space: 8 }) {
                     Text(`经期 ${item.periodLength} 天`)
                       .fontSize(11)
-                      .fontColor(AppColors.CORAL_DEEP)
-                      .backgroundColor(AppColors.CORAL_SOFT)
+                      .fontColor(this.theme.coralDeep)
+                      .backgroundColor(this.theme.coralSoft)
                       .padding({ left: 7, right: 7, top: 2, bottom: 2 })
                       .borderRadius(AppMetrics.RADIUS_PILL)
 
                     Text(item.cycleLength > 0 ? `本轮周期 ${item.cycleLength} 天` : '当前周期进行中')
                       .fontSize(11)
-                      .fontColor(AppColors.INK_SECONDARY)
+                      .fontColor(this.theme.inkSecondary)
                       .maxLines(1)
                   }
                 }
@@ -313,7 +347,7 @@ export struct InsightsTab {
 
                 Text('删除')
                   .fontSize(12)
-                  .fontColor(AppColors.INK_MUTED)
+                  .fontColor(this.theme.inkMuted)
                   .padding({ left: 10, right: 6, top: 8, bottom: 8 })
                   .onClick(() => {
                     this.onDeletePeriod(item.id);
@@ -321,15 +355,15 @@ export struct InsightsTab {
               }
               .width('100%')
               .padding({ top: 10, bottom: 10 })
-              .border({ width: { top: 1 }, color: AppColors.DIVIDER })
-            }, (item: CycleHistoryItem) => `${item.id}_${item.startDate}_${item.endDate}_${item.cycleLength}`)
+              .border({ width: { top: 1 }, color: this.theme.divider })
+            }, (item: CycleHistoryItem) => `${item.id}_${item.startDate}_${item.endDate}_${item.cycleLength}_${this.theme.id}_${this.theme.isDark}`)
           }
         }
         .width('100%')
         .padding(16)
-        .backgroundColor(AppColors.BG_CARD)
+        .backgroundColor(this.theme.bgCard)
         .borderRadius(AppMetrics.RADIUS_LG)
-        .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        .border({ width: 1, color: this.theme.borderLight })
 
         Blank().height(18)
       }
@@ -337,7 +371,7 @@ export struct InsightsTab {
     }
     .width('100%')
     .height('100%')
-    .backgroundColor(AppColors.BG_CANVAS)
+    .backgroundColor(this.theme.bgCanvas)
     .scrollBar(BarState.Off)
   }
 }

@@ -23,7 +23,12 @@ export class WidgetSyncService {
       'progressPercent': snapshot.progressPercent,
       'nextMilestoneText': snapshot.nextMilestoneText,
       'isMasked': snapshot.isMasked,
-      'updatedDate': snapshot.updatedDate
+      'updatedDate': snapshot.updatedDate,
+      'cardBgHex': snapshot.cardBgHex,
+      'inkPrimaryHex': snapshot.inkPrimaryHex,
+      'inkSecondaryHex': snapshot.inkSecondaryHex,
+      'inkMutedHex': snapshot.inkMutedHex,
+      'trackHex': snapshot.trackHex
     };
     return formBindingData.createFormBindingData(formData);
   }

@@ -1,5 +1,5 @@
 import { BiometricAuthService } from '../service/BiometricAuthService';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 export enum PinOverlayMode {
   UNLOCK = 'unlock',
@@ -19,6 +19,7 @@ const KEY_ROWS: string[][] = [
  */
 @Component
 export struct PrivacyLockOverlay {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop mode: PinOverlayMode = PinOverlayMode.UNLOCK;
   @Prop biometricEnabled: boolean = false;
 
@@ -119,7 +120,7 @@ export struct PrivacyLockOverlay {
           Blank()
           Text('取消')
             .fontSize(15)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.theme.inkSecondary)
             .padding({ left: 16, right: 16, top: 10, bottom: 10 })
             .onClick(() => {
               this.onCancel();
@@ -138,23 +139,23 @@ export struct PrivacyLockOverlay {
         Column() {
           Text('☾')
             .fontSize(28)
-            .fontColor(AppColors.CORAL)
+            .fontColor(this.theme.coral)
         }
         .width(60)
         .height(60)
         .borderRadius(30)
-        .backgroundColor(AppColors.CORAL_SOFT)
+        .backgroundColor(this.theme.coralSoft)
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
 
         Text(this.getTitle())
           .fontSize(19)
           .fontWeight(FontWeight.Bold)
-          .fontColor(AppColors.INK_PRIMARY)
+          .fontColor(this.theme.inkPrimary)
 
         Text(this.getSubtitle())
           .fontSize(13)
-          .fontColor(this.errorTip.length > 0 ? AppColors.DANGER : AppColors.INK_SECONDARY)
+          .fontColor(this.errorTip.length > 0 ? this.theme.danger : this.theme.inkSecondary)
           .textAlign(TextAlign.Center)
           .padding({ left: 24, right: 24 })
       }
@@ -167,75 +168,89 @@ export struct PrivacyLockOverlay {
             .width(14)
             .height(14)
             .borderRadius(7)
-            .backgroundColor(slot < this.inputPin.length ? AppColors.CORAL : '#00000000')
+            .backgroundColor(slot < this.inputPin.length ? this.theme.coral : '#00000000')
             .border({
               width: 1.5,
-              color: slot < this.inputPin.length ? AppColors.CORAL : AppColors.INK_MUTED
+              color: slot < this.inputPin.length ? this.theme.coral : this.theme.inkMuted
             })
-        }, (slot: number) => `pin_slot_${slot}_${this.inputPin.length}`)
+        }, (slot: number) => `pin_slot_${slot}_${this.inputPin.length}_${this.theme.id}_${this.theme.isDark}`)
       }
       .margin({ top: 24, bottom: 28 })
 
-      // 数字键盘（66vp 圆键适配小屏与常规屏，防底部溢出）
+      // 数字键盘（66vp 圆键 + 显式 padding(0) 防止默认内边距挤压符号）
       Column({ space: 14 }) {
         ForEach(KEY_ROWS, (row: string[], rIdx: number) => {
           Row({ space: 22 }) {
             ForEach(row, (digit: string) => {
-              Button(digit)
-                .width(66)
-                .height(66)
-                .borderRadius(33)
-                .fontSize(23)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(AppColors.INK_PRIMARY)
-                .backgroundColor(AppColors.BG_CARD)
-                .border({ width: 1, color: AppColors.BORDER_LIGHT })
-                .onClick(() => {
-                  this.onDigitTap(digit);
-                })
-            }, (digit: string) => digit)
+              Button({ type: ButtonType.Circle, stateEffect: true }) {
+                Text(digit)
+                  .fontSize(23)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme.inkPrimary)
+              }
+              .width(66)
+              .height(66)
+              .padding(0)
+              .backgroundColor(this.theme.bgCard)
+              .border({ width: 1.2, color: this.theme.borderStrong })
+              .onClick(() => {
+                this.onDigitTap(digit);
+              })
+            }, (digit: string) => `${digit}_${this.theme.id}_${this.theme.isDark}`)
           }
-        }, (_row: string[], rIdx: number) => `row_${rIdx}`)
+        }, (_row: string[], rIdx: number) => `row_${rIdx}_${this.theme.id}_${this.theme.isDark}`)
 
         Row({ space: 22 }) {
           if (this.mode === PinOverlayMode.UNLOCK && this.biometricEnabled) {
-            Button('面容/指纹')
-              .width(66)
-              .height(66)
-              .borderRadius(33)
-              .fontSize(11)
-              .fontColor(AppColors.SAGE_DEEP)
-              .backgroundColor(AppColors.SAGE_SOFT)
-              .onClick(() => {
-                this.triggerBiometric();
-              })
+            Button({ type: ButtonType.Circle, stateEffect: true }) {
+              Text('面容\n指纹')
+                .fontSize(11)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.theme.sageDeep)
+                .textAlign(TextAlign.Center)
+                .lineHeight(14)
+            }
+            .width(66)
+            .height(66)
+            .padding(0)
+            .backgroundColor(this.theme.sageSoft)
+            .border({ width: 1, color: this.theme.sageTint })
+            .onClick(() => {
+              this.triggerBiometric();
+            })
           } else {
             Blank().width(66).height(66)
           }
 
-          Button('0')
-            .width(66)
-            .height(66)
-            .borderRadius(33)
-            .fontSize(23)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(AppColors.INK_PRIMARY)
-            .backgroundColor(AppColors.BG_CARD)
-            .border({ width: 1, color: AppColors.BORDER_LIGHT })
-            .onClick(() => {
-              this.onDigitTap('0');
-            })
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            Text('0')
+              .fontSize(23)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme.inkPrimary)
+          }
+          .width(66)
+          .height(66)
+          .padding(0)
+          .backgroundColor(this.theme.bgCard)
+          .border({ width: 1.2, color: this.theme.borderStrong })
+          .onClick(() => {
+            this.onDigitTap('0');
+          })
 
-          Button('⌫')
-            .width(66)
-            .height(66)
-            .borderRadius(33)
-            .fontSize(20)
-            .fontColor(AppColors.INK_SECONDARY)
-            .backgroundColor(AppColors.BG_SOFT)
-            .onClick(() => {
-              this.onBackspace();
-            })
+          Button({ type: ButtonType.Circle, stateEffect: true }) {
+            Text('⌫')
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+          }
+          .width(66)
+          .height(66)
+          .padding(0)
+          .backgroundColor(this.theme.bgSoft)
+          .border({ width: 1.2, color: this.theme.borderStrong })
+          .onClick(() => {
+            this.onBackspace();
+          })
         }
       }
       .alignItems(HorizontalAlign.Center)
@@ -245,7 +260,7 @@ export struct PrivacyLockOverlay {
     .width('100%')
     .height('100%')
     .padding({ top: this.topSafeAreaHeight, bottom: this.bottomSafeAreaHeight })
-    .backgroundColor(AppColors.BG_CANVAS)
+    .backgroundColor(this.theme.bgCanvas)
     .alignItems(HorizontalAlign.Center)
     .zIndex(100)
     .hitTestBehavior(HitTestMode.Block)

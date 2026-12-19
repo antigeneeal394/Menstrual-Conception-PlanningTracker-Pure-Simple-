@@ -1,12 +1,34 @@
 import { BbtPoint, IntimacyType, LhTestResult } from '../model/CycleModels';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
+
+@Component
+struct BbtMiniLegend {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
+  @Prop hex: string = '';
+  @Prop label: string = '';
+
+  build() {
+    Row({ space: 4 }) {
+      Row()
+        .width(8)
+        .height(8)
+        .borderRadius(4)
+        .backgroundColor(this.hex)
+      Text(this.label)
+        .fontSize(10)
+        .fontColor(this.theme.inkMuted)
+    }
+    .margin({ left: 6, right: 6, bottom: 4 })
+  }
+}
 
 /**
  * 基础体温 BBT 与排卵试纸 LH 联合曲线图（ArkUI Canvas 绘制）
- * 标注易孕窗淡绿底色、3-over-6 双相覆盖线、LH 强阳徽标与同房节点。
+ * 标注易孕窗淡绿底色、3-over-6 双相覆盖线、LH 强阳徽标与同房节点，支持多配色与深浅色实时重绘。
  */
 @Component
 export struct BbtCurveChart {
+  @StorageProp('activeTheme') @Watch('onDataChanged') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop @Watch('onDataChanged') points: BbtPoint[] = [];
   @Prop @Watch('onDataChanged') coverline: number = 0;
   @Prop @Watch('onDataChanged') shiftDate: string = '';
@@ -83,7 +105,7 @@ export struct BbtCurveChart {
       return padTop + chartH * (1 - ratio);
     };
 
-    // 1. 绘制易孕窗淡鼠尾草绿背景带
+    // 1. 绘制易孕窗背景带
     let fertileStartDay: number = 0;
     let fertileEndDay: number = 0;
     for (let i = 0; i < this.points.length; i++) {
@@ -99,7 +121,7 @@ export struct BbtCurveChart {
     if (fertileStartDay > 0 && fertileEndDay >= fertileStartDay) {
       const fx1: number = Math.max(padLeft, xForDay(fertileStartDay) - 6);
       const fx2: number = Math.min(w - padRight, xForDay(fertileEndDay) + 6);
-      this.ctx.fillStyle = '#E8F3EE';
+      this.ctx.fillStyle = this.theme.sageSoft;
       this.ctx.fillRect(fx1, padTop, fx2 - fx1, chartH);
     }
 
@@ -111,12 +133,12 @@ export struct BbtCurveChart {
       this.ctx.beginPath();
       this.ctx.moveTo(padLeft, gy);
       this.ctx.lineTo(w - padRight, gy);
-      this.ctx.strokeStyle = '#EFE9E3';
+      this.ctx.strokeStyle = this.theme.chartGrid;
       this.ctx.lineWidth = 1;
       this.ctx.stroke();
 
       this.ctx.font = '10vp sans-serif';
-      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.textAlign = 'right';
       this.ctx.fillText(tempVal.toFixed(1), padLeft - 6, gy + 3);
     }
@@ -129,13 +151,13 @@ export struct BbtCurveChart {
       this.ctx.beginPath();
       this.ctx.moveTo(padLeft, cy);
       this.ctx.lineTo(w - padRight, cy);
-      this.ctx.strokeStyle = AppColors.AMBER;
+      this.ctx.strokeStyle = this.theme.amber;
       this.ctx.lineWidth = 1.4;
       this.ctx.stroke();
       this.ctx.restore();
 
       this.ctx.font = '10vp sans-serif';
-      this.ctx.fillStyle = AppColors.AMBER;
+      this.ctx.fillStyle = this.theme.amber;
       this.ctx.textAlign = 'right';
       this.ctx.fillText(`覆盖线 ${this.coverline.toFixed(2)}℃`, w - padRight, cy - 4);
     }
@@ -151,7 +173,7 @@ export struct BbtCurveChart {
         this.ctx.lineTo(px, py);
       }
     }
-    this.ctx.strokeStyle = AppColors.SAGE;
+    this.ctx.strokeStyle = this.theme.sage;
     this.ctx.lineWidth = 2.2;
     this.ctx.lineJoin = 'round';
     this.ctx.stroke();
@@ -164,15 +186,15 @@ export struct BbtCurveChart {
 
       this.ctx.beginPath();
       this.ctx.arc(px, py, 4, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fillStyle = this.theme.bgCard;
       this.ctx.fill();
-      this.ctx.strokeStyle = pt.isOvulation ? AppColors.AMBER : AppColors.SAGE_DEEP;
+      this.ctx.strokeStyle = pt.isOvulation ? this.theme.amber : this.theme.sageDeep;
       this.ctx.lineWidth = 2;
       this.ctx.stroke();
 
       if (pt.lhResult === LhTestResult.PEAK || pt.lhResult === LhTestResult.POSITIVE) {
         this.ctx.font = '9vp sans-serif';
-        this.ctx.fillStyle = AppColors.AMBER;
+        this.ctx.fillStyle = this.theme.amber;
         this.ctx.textAlign = 'center';
         this.ctx.fillText(pt.lhResult === LhTestResult.PEAK ? '强阳' : '阳', px, py - 9);
       }
@@ -180,7 +202,7 @@ export struct BbtCurveChart {
       if (pt.intimacy === IntimacyType.UNPROTECTED) {
         this.ctx.beginPath();
         this.ctx.arc(px, padTop + chartH - 5, 3, 0, Math.PI * 2);
-        this.ctx.fillStyle = AppColors.CORAL;
+        this.ctx.fillStyle = this.theme.coral;
         this.ctx.fill();
       }
     }
@@ -190,7 +212,7 @@ export struct BbtCurveChart {
     for (let d = 1; d <= maxDay; d += xStep) {
       const dx: number = xForDay(d);
       this.ctx.font = '10vp sans-serif';
-      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.textAlign = 'center';
       this.ctx.fillText(`D${d}`, dx, h - 7);
     }
@@ -202,22 +224,22 @@ export struct BbtCurveChart {
         Text('基础体温（BBT）与排卵曲线')
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
-          .fontColor(AppColors.INK_PRIMARY)
+          .fontColor(this.theme.inkPrimary)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.coverline > 0) {
           Text('双相升温已确认')
             .fontSize(11)
-            .fontColor(AppColors.AMBER)
-            .backgroundColor(AppColors.AMBER_SOFT)
+            .fontColor(this.theme.amber)
+            .backgroundColor(this.theme.amberSoft)
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .borderRadius(AppMetrics.RADIUS_PILL)
             .maxLines(1)
         } else {
           Text('℃ · 本周期')
             .fontSize(11)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
             .maxLines(1)
         }
       }
@@ -227,11 +249,11 @@ export struct BbtCurveChart {
         Column({ space: 6 }) {
           Text('连续记录 2 天以上晨起体温后自动绘制 BBT 曲线')
             .fontSize(13)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.theme.inkSecondary)
             .textAlign(TextAlign.Center)
           Text('排卵后基础体温通常会上升 0.3~0.5℃，结合 LH 强阳更易锁定受孕窗')
             .fontSize(11)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
             .textAlign(TextAlign.Center)
         }
         .width('100%')
@@ -239,7 +261,7 @@ export struct BbtCurveChart {
         .padding({ left: 16, right: 16 })
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-        .backgroundColor(AppColors.BG_SOFT)
+        .backgroundColor(this.theme.bgSoft)
         .borderRadius(AppMetrics.RADIUS_MD)
       } else {
         Canvas(this.ctx)
@@ -263,10 +285,10 @@ export struct BbtCurveChart {
           })
 
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
-          this.MiniLegend(AppColors.SAGE, '体温折线')
-          this.MiniLegend(AppColors.SAGE_TINT, '易孕期')
-          this.MiniLegend(AppColors.AMBER, 'LH强阳/覆盖线')
-          this.MiniLegend(AppColors.CORAL, '备孕同房')
+          BbtMiniLegend({ hex: this.theme.sage, label: '体温折线' })
+          BbtMiniLegend({ hex: this.theme.sageTint, label: '易孕期' })
+          BbtMiniLegend({ hex: this.theme.amber, label: 'LH强阳/覆盖线' })
+          BbtMiniLegend({ hex: this.theme.coral, label: '备孕同房' })
         }
         .width('100%')
         .padding({ top: 2 })
@@ -274,23 +296,8 @@ export struct BbtCurveChart {
     }
     .width('100%')
     .padding(16)
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_LG)
-    .border({ width: 1, color: AppColors.BORDER_LIGHT })
-  }
-
-  @Builder
-  private MiniLegend(hex: string, text: string) {
-    Row({ space: 4 }) {
-      Row()
-        .width(8)
-        .height(8)
-        .borderRadius(4)
-        .backgroundColor(hex)
-      Text(text)
-        .fontSize(10)
-        .fontColor(AppColors.INK_MUTED)
-    }
-    .margin({ left: 6, right: 6, bottom: 4 })
+    .border({ width: 1, color: this.theme.borderLight })
   }
 }

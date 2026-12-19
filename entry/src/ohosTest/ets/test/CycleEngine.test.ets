@@ -1,12 +1,16 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
   BbtPoint,
+  BloodColor,
+  BloodTexture,
+  ColorSchemeMode,
   CyclePhase,
   DailyLog,
   IntimacyType,
   LhTestResult,
   MucusType,
   PeriodRecord,
+  ThemePaletteId,
   TrackingMode,
   UserSettings
 } from '../../../main/ets/model/CycleModels';
@@ -14,6 +18,7 @@ import { BackupCodec } from '../../../main/ets/domain/BackupCodec';
 import { CycleEngine } from '../../../main/ets/domain/CycleEngine';
 import { DateUtil } from '../../../main/ets/domain/DateUtil';
 import { PrivacyHash } from '../../../main/ets/domain/PrivacyHash';
+import { ThemeRegistry } from '../../../main/ets/theme/AppTheme';
 
 export default function cycleEngineTest(): void {
   describe('PureMoonCycleEngineTest', () => {
@@ -140,6 +145,47 @@ export default function cycleEngineTest(): void {
       expect(stats.symptomTop[0].count).assertEqual(2);
       expect(stats.habits.folicDaysLast14).assertEqual(2);
       expect(stats.habits.latestWeightKg).assertEqual(52.3);
+    });
+
+    it('tracks_menstrual_blood_color_texture_tips_and_stats', 0, () => {
+      const periods: PeriodRecord[] = [new PeriodRecord('p1', '2026-12-18', '2026-12-22')];
+      const logs: DailyLog[] = [
+        new DailyLog('2026-12-18', 2, 1, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.BROWN, BloodTexture.NORMAL),
+        new DailyLog('2026-12-19', 3, 1, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.DARK_BROWN, BloodTexture.LARGE_CLOTS)
+      ];
+      const settings: UserSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14);
+      const summary = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-19');
+      expect(summary.dailyTipTitle.indexOf('经血')).assertLarger(-1);
+
+      const stats = CycleEngine.computeStats(periods, logs, settings, '2026-12-19');
+      expect(stats.bloodDaysLogged).assertEqual(2);
+      expect(stats.bloodAttentionCount).assertEqual(1);
+      expect(stats.recentBloodSummary.length).assertLarger(0);
+    });
+
+    it('resolves_multi_palettes_and_preserves_theme_and_blood_in_backup', 0, () => {
+      const darkLavender = ThemeRegistry.resolve(ThemePaletteId.LAVENDER, true);
+      expect(darkLavender.isDark).assertTrue();
+      expect(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.SYSTEM, true)).assertTrue();
+      expect(ThemeRegistry.resolveEffectiveDark(ColorSchemeMode.LIGHT, true)).assertFalse();
+
+      const settings: UserSettings = new UserSettings(
+        TrackingMode.CONCEPTION, 29, 5, 14, false, '', '', false, false, true,
+        2, true, true, '', ThemePaletteId.LAVENDER, ColorSchemeMode.DARK
+      );
+      const logs: DailyLog[] = [
+        new DailyLog('2026-12-19', 2, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.BRIGHT_RED, BloodTexture.SMALL_CLOTS)
+      ];
+      const encoded: string = BackupCodec.encode(settings, [new PeriodRecord('p1', '2026-12-18', '2026-12-22')], logs, '2026-12-19');
+      const decoded = BackupCodec.decode(encoded, new UserSettings());
+      expect(decoded.ok).assertTrue();
+      expect(decoded.payload !== null).assertTrue();
+      if (decoded.payload !== null) {
+        expect(decoded.payload.settings.themePalette).assertEqual(ThemePaletteId.LAVENDER);
+        expect(decoded.payload.settings.colorSchemeMode).assertEqual(ColorSchemeMode.DARK);
+        expect(decoded.payload.dailyLogs[0].bloodColor).assertEqual(BloodColor.BRIGHT_RED);
+        expect(decoded.payload.dailyLogs[0].bloodTexture).assertEqual(BloodTexture.SMALL_CLOTS);
+      }
     });
   });
 }

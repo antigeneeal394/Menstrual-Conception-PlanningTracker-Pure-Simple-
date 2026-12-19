@@ -1,10 +1,14 @@
 import {
   BackupPayload,
+  BloodColor,
+  BloodTexture,
+  ColorSchemeMode,
   DailyLog,
   IntimacyType,
   LhTestResult,
   MucusType,
   PeriodRecord,
+  ThemePaletteId,
   TrackingMode,
   UserSettings
 } from '../model/CycleModels';
@@ -36,6 +40,8 @@ interface RawSettingsShape {
   ovulationReminderEnabled?: boolean;
   folicReminderEnabled?: boolean;
   pregnancyLmpDate?: string;
+  themePalette?: string;
+  colorSchemeMode?: string;
 }
 
 interface RawPeriodShape {
@@ -61,6 +67,8 @@ interface RawDailyLogShape {
   waterCups?: number;
   folicAcidTaken?: boolean;
   weightKg?: number;
+  bloodColor?: string;
+  bloodTexture?: string;
 }
 
 interface RawBackupShape {
@@ -164,6 +172,18 @@ export class BackupCodec {
       if (typeof rs.pregnancyLmpDate === 'string' && (rs.pregnancyLmpDate.length === 0 || DateUtil.isValidDateString(rs.pregnancyLmpDate))) {
         restoredSettings.pregnancyLmpDate = rs.pregnancyLmpDate;
       }
+      if (typeof rs.themePalette === 'string') {
+        const parsedPalette: ThemePaletteId | null = BackupCodec.parseThemePalette(rs.themePalette);
+        if (parsedPalette !== null) {
+          restoredSettings.themePalette = parsedPalette;
+        }
+      }
+      if (typeof rs.colorSchemeMode === 'string') {
+        const parsedScheme: ColorSchemeMode | null = BackupCodec.parseColorScheme(rs.colorSchemeMode);
+        if (parsedScheme !== null) {
+          restoredSettings.colorSchemeMode = parsedScheme;
+        }
+      }
     }
 
     const periods: PeriodRecord[] = [];
@@ -226,6 +246,8 @@ export class BackupCodec {
         if (typeof rl.weightKg === 'number' && rl.weightKg >= 30.0 && rl.weightKg <= 150.0) {
           weightKg = Math.round(rl.weightKg * 10) / 10;
         }
+        const bloodColor: BloodColor = BackupCodec.parseBloodColor(rl.bloodColor);
+        const bloodTexture: BloodTexture = BackupCodec.parseBloodTexture(rl.bloodTexture);
 
         logs.push(new DailyLog(
           rl.date,
@@ -241,7 +263,9 @@ export class BackupCodec {
           updatedAt,
           waterCups,
           folicAcid,
-          weightKg
+          weightKg,
+          bloodColor,
+          bloodTexture
         ));
       }
     }
@@ -255,6 +279,36 @@ export class BackupCodec {
       logs
     );
     return new BackupDecodeResult(true, '', payload);
+  }
+
+  private static parseThemePalette(val: string | undefined): ThemePaletteId | null {
+    switch (val) {
+      case ThemePaletteId.CORAL:
+        return ThemePaletteId.CORAL;
+      case ThemePaletteId.SAKURA:
+        return ThemePaletteId.SAKURA;
+      case ThemePaletteId.SAGE:
+        return ThemePaletteId.SAGE;
+      case ThemePaletteId.LAVENDER:
+        return ThemePaletteId.LAVENDER;
+      case ThemePaletteId.PEACH:
+        return ThemePaletteId.PEACH;
+      default:
+        return null;
+    }
+  }
+
+  private static parseColorScheme(val: string | undefined): ColorSchemeMode | null {
+    switch (val) {
+      case ColorSchemeMode.SYSTEM:
+        return ColorSchemeMode.SYSTEM;
+      case ColorSchemeMode.LIGHT:
+        return ColorSchemeMode.LIGHT;
+      case ColorSchemeMode.DARK:
+        return ColorSchemeMode.DARK;
+      default:
+        return null;
+    }
   }
 
   private static parseIntimacy(val: string | undefined): IntimacyType {
@@ -294,6 +348,40 @@ export class BackupCodec {
         return MucusType.EGGWHITE;
       default:
         return MucusType.NONE;
+    }
+  }
+
+  private static parseBloodColor(val: string | undefined): BloodColor {
+    switch (val) {
+      case BloodColor.BRIGHT_RED:
+        return BloodColor.BRIGHT_RED;
+      case BloodColor.DARK_RED:
+        return BloodColor.DARK_RED;
+      case BloodColor.LIGHT_PINK:
+        return BloodColor.LIGHT_PINK;
+      case BloodColor.BROWN:
+        return BloodColor.BROWN;
+      case BloodColor.DARK_BROWN:
+        return BloodColor.DARK_BROWN;
+      default:
+        return BloodColor.NONE;
+    }
+  }
+
+  private static parseBloodTexture(val: string | undefined): BloodTexture {
+    switch (val) {
+      case BloodTexture.WATERY:
+        return BloodTexture.WATERY;
+      case BloodTexture.NORMAL:
+        return BloodTexture.NORMAL;
+      case BloodTexture.THICK:
+        return BloodTexture.THICK;
+      case BloodTexture.SMALL_CLOTS:
+        return BloodTexture.SMALL_CLOTS;
+      case BloodTexture.LARGE_CLOTS:
+        return BloodTexture.LARGE_CLOTS;
+      default:
+        return BloodTexture.NONE;
     }
   }
 }

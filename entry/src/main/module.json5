@@ -46,6 +46,20 @@
             "resource": "$profile:form_config"
           }
         ]
+      },
+      {
+        "name": "PureMoonBackupAbility",
+        "srcEntry": "./ets/entrybackupability/PureMoonBackupAbility.ets",
+        "label": "$string:backup_ability_label",
+        "description": "$string:backup_ability_desc",
+        "type": "backup",
+        "exported": false,
+        "metadata": [
+          {
+            "name": "ohos.extension.backup",
+            "resource": "$profile:backup_config"
+          }
+        ]
       }
     ],
     "requestPermissions": [

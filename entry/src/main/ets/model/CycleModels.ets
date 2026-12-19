@@ -41,6 +41,140 @@ export enum MucusType {
   EGGWHITE = 'eggwhite'
 }
 
+export enum BloodColor {
+  NONE = 'none',
+  BRIGHT_RED = 'bright_red',
+  DARK_RED = 'dark_red',
+  LIGHT_PINK = 'light_pink',
+  BROWN = 'brown',
+  DARK_BROWN = 'dark_brown'
+}
+
+export enum BloodTexture {
+  NONE = 'none',
+  WATERY = 'watery',
+  NORMAL = 'normal',
+  THICK = 'thick',
+  SMALL_CLOTS = 'small_clots',
+  LARGE_CLOTS = 'large_clots'
+}
+
+export enum ThemePaletteId {
+  CORAL = 'coral',
+  SAKURA = 'sakura',
+  SAGE = 'sage',
+  LAVENDER = 'lavender',
+  PEACH = 'peach'
+}
+
+export enum ColorSchemeMode {
+  SYSTEM = 'system',
+  LIGHT = 'light',
+  DARK = 'dark'
+}
+
+export class BloodColorOption {
+  value: BloodColor;
+  label: string;
+  swatchHex: string;
+  desc: string;
+
+  constructor(value: BloodColor, label: string, swatchHex: string, desc: string) {
+    this.value = value;
+    this.label = label;
+    this.swatchHex = swatchHex;
+    this.desc = desc;
+  }
+}
+
+export class BloodTextureOption {
+  value: BloodTexture;
+  label: string;
+  shortLabel: string;
+  desc: string;
+
+  constructor(value: BloodTexture, label: string, shortLabel: string, desc: string) {
+    this.value = value;
+    this.label = label;
+    this.shortLabel = shortLabel;
+    this.desc = desc;
+  }
+}
+
+export const BLOOD_COLOR_OPTIONS: BloodColorOption[] = [
+  new BloodColorOption(BloodColor.BRIGHT_RED, '鲜红', '#C93B3B', '新鲜顺畅，常见于经期中段'),
+  new BloodColorOption(BloodColor.DARK_RED, '暗红', '#8E242B', '排出稍缓或久坐氧化所致'),
+  new BloodColorOption(BloodColor.LIGHT_PINK, '浅粉', '#E58C9A', '经量偏少或初期混有分泌物'),
+  new BloodColorOption(BloodColor.BROWN, '褐棕', '#7D4F39', '少量经血氧化，多见于经期首尾'),
+  new BloodColorOption(BloodColor.DARK_BROWN, '黑褐', '#4A2B26', '滞留偏久或受寒，注意腰腹保暖')
+];
+
+export const BLOOD_TEXTURE_OPTIONS: BloodTextureOption[] = [
+  new BloodTextureOption(BloodTexture.WATERY, '偏稀薄', '稀薄', '流动性强、质地偏清稀'),
+  new BloodTextureOption(BloodTexture.NORMAL, '正常顺滑', '顺滑', '质地均匀顺畅，无明显异块'),
+  new BloodTextureOption(BloodTexture.THICK, '偏黏稠', '黏稠', '质地偏稠或伴少量宫颈黏液'),
+  new BloodTextureOption(BloodTexture.SMALL_CLOTS, '少量血块', '小血块', '偶见细小血块，经量多时较常见'),
+  new BloodTextureOption(BloodTexture.LARGE_CLOTS, '较多血块', '多血块', '血块偏大或频发，持续建议就医排查')
+];
+
+export class BloodMetaHelper {
+  static colorOption(color: BloodColor): BloodColorOption | null {
+    for (let i = 0; i < BLOOD_COLOR_OPTIONS.length; i++) {
+      if (BLOOD_COLOR_OPTIONS[i].value === color) {
+        return BLOOD_COLOR_OPTIONS[i];
+      }
+    }
+    return null;
+  }
+
+  static textureOption(texture: BloodTexture): BloodTextureOption | null {
+    for (let i = 0; i < BLOOD_TEXTURE_OPTIONS.length; i++) {
+      if (BLOOD_TEXTURE_OPTIONS[i].value === texture) {
+        return BLOOD_TEXTURE_OPTIONS[i];
+      }
+    }
+    return null;
+  }
+
+  static colorLabel(color: BloodColor): string {
+    const opt: BloodColorOption | null = BloodMetaHelper.colorOption(color);
+    return opt !== null ? opt.label : '';
+  }
+
+  static colorSwatch(color: BloodColor): string {
+    const opt: BloodColorOption | null = BloodMetaHelper.colorOption(color);
+    return opt !== null ? opt.swatchHex : '';
+  }
+
+  static colorDesc(color: BloodColor): string {
+    const opt: BloodColorOption | null = BloodMetaHelper.colorOption(color);
+    return opt !== null ? opt.desc : '';
+  }
+
+  static textureLabel(texture: BloodTexture): string {
+    const opt: BloodTextureOption | null = BloodMetaHelper.textureOption(texture);
+    return opt !== null ? opt.label : '';
+  }
+
+  static textureDesc(texture: BloodTexture): string {
+    const opt: BloodTextureOption | null = BloodMetaHelper.textureOption(texture);
+    return opt !== null ? opt.desc : '';
+  }
+
+  static describe(color: BloodColor, texture: BloodTexture): string {
+    const parts: string[] = [];
+    const cLabel: string = BloodMetaHelper.colorLabel(color);
+    const tLabel: string = BloodMetaHelper.textureLabel(texture);
+    if (cLabel.length > 0) {
+      parts.push(cLabel);
+    }
+    if (tLabel.length > 0) {
+      parts.push(tLabel);
+    }
+    return parts.join(' · ');
+  }
+}
+
 export class SymptomOption {
   code: string;
   label: string;
@@ -117,6 +251,8 @@ export class DailyLog {
   waterCups: number; // 每日饮水杯数 0 ~ 12（目标 8 杯）
   folicAcidTaken: boolean; // 备孕/孕期每日叶酸打卡
   weightKg: number; // 0 表示未记录，有效范围 30.0 ~ 150.0
+  bloodColor: BloodColor; // 经血颜色描述
+  bloodTexture: BloodTexture; // 经血性状与血块描述
 
   constructor(
     date: string,
@@ -132,7 +268,9 @@ export class DailyLog {
     updatedAt: number = 0,
     waterCups: number = 0,
     folicAcidTaken: boolean = false,
-    weightKg: number = 0
+    weightKg: number = 0,
+    bloodColor: BloodColor = BloodColor.NONE,
+    bloodTexture: BloodTexture = BloodTexture.NONE
   ) {
     this.date = date;
     this.flowLevel = flowLevel;
@@ -148,6 +286,8 @@ export class DailyLog {
     this.waterCups = waterCups;
     this.folicAcidTaken = folicAcidTaken;
     this.weightKg = weightKg;
+    this.bloodColor = bloodColor;
+    this.bloodTexture = bloodTexture;
   }
 
   hasAnyContent(): boolean {
@@ -162,7 +302,9 @@ export class DailyLog {
       this.note.trim().length > 0 ||
       this.waterCups > 0 ||
       this.folicAcidTaken ||
-      this.weightKg >= 30.0;
+      this.weightKg >= 30.0 ||
+      this.bloodColor !== BloodColor.NONE ||
+      this.bloodTexture !== BloodTexture.NONE;
   }
 
   clone(): DailyLog {
@@ -180,7 +322,9 @@ export class DailyLog {
       this.updatedAt,
       this.waterCups,
       this.folicAcidTaken,
-      this.weightKg
+      this.weightKg,
+      this.bloodColor,
+      this.bloodTexture
     );
   }
 }
@@ -200,6 +344,8 @@ export class UserSettings {
   ovulationReminderEnabled: boolean; // 易孕/排卵节点贴心提示
   folicReminderEnabled: boolean; // 备孕/孕期每日叶酸提醒横幅
   pregnancyLmpDate: string; // 好孕模式末次经期首日（YYYY-MM-DD）
+  themePalette: ThemePaletteId; // 主题色板
+  colorSchemeMode: ColorSchemeMode; // 浅色 / 深色 / 跟随系统
 
   constructor(
     mode: TrackingMode = TrackingMode.PERIOD,
@@ -215,7 +361,9 @@ export class UserSettings {
     periodReminderDays: number = 2,
     ovulationReminderEnabled: boolean = true,
     folicReminderEnabled: boolean = true,
-    pregnancyLmpDate: string = ''
+    pregnancyLmpDate: string = '',
+    themePalette: ThemePaletteId = ThemePaletteId.CORAL,
+    colorSchemeMode: ColorSchemeMode = ColorSchemeMode.SYSTEM
   ) {
     this.mode = mode;
     this.defaultCycleLength = defaultCycleLength;
@@ -231,6 +379,8 @@ export class UserSettings {
     this.ovulationReminderEnabled = ovulationReminderEnabled;
     this.folicReminderEnabled = folicReminderEnabled;
     this.pregnancyLmpDate = pregnancyLmpDate;
+    this.themePalette = themePalette;
+    this.colorSchemeMode = colorSchemeMode;
   }
 
   clone(): UserSettings {
@@ -248,7 +398,9 @@ export class UserSettings {
       this.periodReminderDays,
       this.ovulationReminderEnabled,
       this.folicReminderEnabled,
-      this.pregnancyLmpDate
+      this.pregnancyLmpDate,
+      this.themePalette,
+      this.colorSchemeMode
     );
   }
 }
@@ -310,6 +462,8 @@ export class DayCalendarInfo {
   conceptionRate: number; // 当日估算受孕几率百分比 0 ~ 33
   folicAcidTaken: boolean;
   waterCups: number;
+  bloodColor: BloodColor;
+  bloodTexture: BloodTexture;
 
   constructor(
     date: string,
@@ -336,6 +490,8 @@ export class DayCalendarInfo {
     this.conceptionRate = 0;
     this.folicAcidTaken = false;
     this.waterCups = 0;
+    this.bloodColor = BloodColor.NONE;
+    this.bloodTexture = BloodTexture.NONE;
   }
 }
 
@@ -545,6 +701,9 @@ export class CycleStats {
   healthChecks: HealthCheckItem[];
   symptomTop: SymptomFrequencyItem[];
   habits: HabitStatsSummary;
+  recentBloodSummary: string;
+  bloodDaysLogged: number;
+  bloodAttentionCount: number;
 
   constructor() {
     this.completedCyclesCount = 0;
@@ -561,6 +720,9 @@ export class CycleStats {
     this.healthChecks = [];
     this.symptomTop = [];
     this.habits = new HabitStatsSummary();
+    this.recentBloodSummary = '';
+    this.bloodDaysLogged = 0;
+    this.bloodAttentionCount = 0;
   }
 }
 
@@ -576,6 +738,11 @@ export class WidgetSnapshot {
   nextMilestoneText: string;
   isMasked: boolean;
   updatedDate: string;
+  cardBgHex: string;
+  inkPrimaryHex: string;
+  inkSecondaryHex: string;
+  inkMutedHex: string;
+  trackHex: string;
 
   constructor(
     phaseTitle: string,
@@ -588,7 +755,12 @@ export class WidgetSnapshot {
     progressPercent: number,
     nextMilestoneText: string,
     isMasked: boolean,
-    updatedDate: string
+    updatedDate: string,
+    cardBgHex: string = '#FAF7F4',
+    inkPrimaryHex: string = '#2F2A28',
+    inkSecondaryHex: string = '#786D68',
+    inkMutedHex: string = '#A89E98',
+    trackHex: string = '#EFEAE4'
   ) {
     this.phaseTitle = phaseTitle;
     this.mainCountText = mainCountText;
@@ -601,6 +773,11 @@ export class WidgetSnapshot {
     this.nextMilestoneText = nextMilestoneText;
     this.isMasked = isMasked;
     this.updatedDate = updatedDate;
+    this.cardBgHex = cardBgHex;
+    this.inkPrimaryHex = inkPrimaryHex;
+    this.inkSecondaryHex = inkSecondaryHex;
+    this.inkMutedHex = inkMutedHex;
+    this.trackHex = trackHex;
   }
 }
 

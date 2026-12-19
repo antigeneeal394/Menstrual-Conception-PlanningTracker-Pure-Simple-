@@ -23,6 +23,14 @@
     {
       "name": "biometric_reason",
       "value": "用于解锁应用隐私锁，保护您的个人生理与备孕记录"
+    },
+    {
+      "name": "backup_ability_label",
+      "value": "素月系统备份与换机恢复"
+    },
+    {
+      "name": "backup_ability_desc",
+      "value": "支持华为手机克隆与鸿蒙系统整机云备份的加密周期数据无感迁移"
     }
   ]
 }

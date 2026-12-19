@@ -2,6 +2,8 @@ import { relationalStore } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
+  BloodColor,
+  BloodTexture,
   DailyLog,
   IntimacyType,
   LhTestResult,
@@ -40,7 +42,9 @@ const SQL_CREATE_LOGS: string =
   'updated_at INTEGER NOT NULL DEFAULT 0, ' +
   'water_cups INTEGER NOT NULL DEFAULT 0, ' +
   'folic_acid INTEGER NOT NULL DEFAULT 0, ' +
-  'weight_kg REAL NOT NULL DEFAULT 0)';
+  'weight_kg REAL NOT NULL DEFAULT 0, ' +
+  'blood_color TEXT DEFAULT "none", ' +
+  'blood_texture TEXT DEFAULT "none")';
 
 const SQL_CREATE_FORMS: string =
   'CREATE TABLE IF NOT EXISTS widget_forms (' +
@@ -84,6 +88,8 @@ export class CycleDatabase {
     await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN water_cups INTEGER NOT NULL DEFAULT 0');
     await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN folic_acid INTEGER NOT NULL DEFAULT 0');
     await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN weight_kg REAL NOT NULL DEFAULT 0');
+    await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN blood_color TEXT DEFAULT "none"');
+    await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN blood_texture TEXT DEFAULT "none"');
     this.store = db;
     hilog.info(LOG_DOMAIN, LOG_TAG, 'Encrypted RDB store initialized successfully.');
   }
@@ -171,9 +177,13 @@ export class CycleDatabase {
         const waterIdx: number = resultSet.getColumnIndex('water_cups');
         const folicIdx: number = resultSet.getColumnIndex('folic_acid');
         const weightIdx: number = resultSet.getColumnIndex('weight_kg');
+        const bloodColorIdx: number = resultSet.getColumnIndex('blood_color');
+        const bloodTextureIdx: number = resultSet.getColumnIndex('blood_texture');
         const waterCups: number = waterIdx >= 0 ? resultSet.getLong(waterIdx) : 0;
         const folicAcid: boolean = folicIdx >= 0 ? resultSet.getLong(folicIdx) === 1 : false;
         const weightKg: number = weightIdx >= 0 ? resultSet.getDouble(weightIdx) : 0;
+        const bloodColorRaw: string = bloodColorIdx >= 0 ? resultSet.getString(bloodColorIdx) : 'none';
+        const bloodTextureRaw: string = bloodTextureIdx >= 0 ? resultSet.getString(bloodTextureIdx) : 'none';
 
         list.push(new DailyLog(
           date,
@@ -189,7 +199,9 @@ export class CycleDatabase {
           updatedAt,
           waterCups,
           folicAcid,
-          weightKg
+          weightKg,
+          this.parseBloodColor(bloodColorRaw),
+          this.parseBloodTexture(bloodTextureRaw)
         ));
       }
     } finally {
@@ -221,7 +233,9 @@ export class CycleDatabase {
           'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now(),
           'water_cups': log.waterCups,
           'folic_acid': log.folicAcidTaken ? 1 : 0,
-          'weight_kg': log.weightKg
+          'weight_kg': log.weightKg,
+          'blood_color': log.bloodColor,
+          'blood_texture': log.bloodTexture
         };
         await db.insert(TABLE_LOGS, bucket);
       }
@@ -258,7 +272,9 @@ export class CycleDatabase {
           'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now(),
           'water_cups': log.waterCups,
           'folic_acid': log.folicAcidTaken ? 1 : 0,
-          'weight_kg': log.weightKg
+          'weight_kg': log.weightKg,
+          'blood_color': log.bloodColor,
+          'blood_texture': log.bloodTexture
         };
         await db.insert(TABLE_LOGS, bucket);
       }
@@ -371,6 +387,40 @@ export class CycleDatabase {
         return MucusType.EGGWHITE;
       default:
         return MucusType.NONE;
+    }
+  }
+
+  private parseBloodColor(raw: string): BloodColor {
+    switch (raw) {
+      case BloodColor.BRIGHT_RED:
+        return BloodColor.BRIGHT_RED;
+      case BloodColor.DARK_RED:
+        return BloodColor.DARK_RED;
+      case BloodColor.LIGHT_PINK:
+        return BloodColor.LIGHT_PINK;
+      case BloodColor.BROWN:
+        return BloodColor.BROWN;
+      case BloodColor.DARK_BROWN:
+        return BloodColor.DARK_BROWN;
+      default:
+        return BloodColor.NONE;
+    }
+  }
+
+  private parseBloodTexture(raw: string): BloodTexture {
+    switch (raw) {
+      case BloodTexture.WATERY:
+        return BloodTexture.WATERY;
+      case BloodTexture.NORMAL:
+        return BloodTexture.NORMAL;
+      case BloodTexture.THICK:
+        return BloodTexture.THICK;
+      case BloodTexture.SMALL_CLOTS:
+        return BloodTexture.SMALL_CLOTS;
+      case BloodTexture.LARGE_CLOTS:
+        return BloodTexture.LARGE_CLOTS;
+      default:
+        return BloodTexture.NONE;
     }
   }
 }

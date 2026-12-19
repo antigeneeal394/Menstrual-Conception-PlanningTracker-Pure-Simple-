@@ -1,13 +1,14 @@
 import { CycleHistoryItem } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
-import { AppColors, AppMetrics } from '../theme/AppTheme';
+import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 /**
  * 周期长度趋势柱状图（ArkUI Canvas 绘制）
- * 展示最近最多 7 个已完成周期的长度对比与均值参考线。
+ * 展示最近最多 7 个已完成周期的长度对比与均值参考线，支持多配色与深浅色实时重绘。
  */
 @Component
 export struct CycleTrendChart {
+  @StorageProp('activeTheme') @Watch('onDataChanged') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop @Watch('onDataChanged') history: CycleHistoryItem[] = [];
   @Prop @Watch('onDataChanged') averageCycleLength: number = 28;
 
@@ -74,7 +75,7 @@ export struct CycleTrendChart {
     this.ctx.beginPath();
     this.ctx.moveTo(padX, avgY);
     this.ctx.lineTo(w - padX, avgY);
-    this.ctx.strokeStyle = AppColors.SAGE;
+    this.ctx.strokeStyle = this.theme.sage;
     this.ctx.lineWidth = 1.2;
     this.ctx.stroke();
     this.ctx.restore();
@@ -91,18 +92,18 @@ export struct CycleTrendChart {
       const by: number = padTop + chartH - barH;
       const isLatest: boolean = i === items.length - 1;
 
-      this.drawRoundedTopRect(bx, by, barW, barH, 7, isLatest ? AppColors.CORAL : '#E9C4C4');
+      this.drawRoundedTopRect(bx, by, barW, barH, 7, isLatest ? this.theme.coral : this.theme.chartBarMuted);
 
       // 柱顶数字
       this.ctx.font = '11vp sans-serif';
-      this.ctx.fillStyle = isLatest ? AppColors.CORAL_DEEP : AppColors.INK_SECONDARY;
+      this.ctx.fillStyle = isLatest ? this.theme.coralDeep : this.theme.inkSecondary;
       this.ctx.textAlign = 'center';
       this.ctx.fillText(`${item.cycleLength}`, bx + barW / 2, by - 6);
 
       // X 轴月日
       const parts = DateUtil.parseDateParts(item.startDate);
       this.ctx.font = '10vp sans-serif';
-      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.fillText(`${parts.month}/${parts.day}`, bx + barW / 2, h - 8);
     }
   }
@@ -127,13 +128,13 @@ export struct CycleTrendChart {
         Text('近期周期长度趋势')
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
-          .fontColor(AppColors.INK_PRIMARY)
+          .fontColor(this.theme.inkPrimary)
           .layoutWeight(1)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text(`均值 ${this.averageCycleLength} 天`)
           .fontSize(11)
-          .fontColor(AppColors.SAGE_DEEP)
+          .fontColor(this.theme.sageDeep)
       }
       .width('100%')
 
@@ -141,11 +142,11 @@ export struct CycleTrendChart {
         Column({ space: 6 }) {
           Text('记录至少 2 次经期后自动生成周期趋势图')
             .fontSize(13)
-            .fontColor(AppColors.INK_SECONDARY)
+            .fontColor(this.theme.inkSecondary)
             .textAlign(TextAlign.Center)
           Text('算法将采用近 6 次周期加权平均，越记录越贴合你的真实节律')
             .fontSize(11)
-            .fontColor(AppColors.INK_MUTED)
+            .fontColor(this.theme.inkMuted)
             .textAlign(TextAlign.Center)
         }
         .width('100%')
@@ -153,7 +154,7 @@ export struct CycleTrendChart {
         .padding({ left: 16, right: 16 })
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
-        .backgroundColor(AppColors.BG_SOFT)
+        .backgroundColor(this.theme.bgSoft)
         .borderRadius(AppMetrics.RADIUS_MD)
       } else {
         Canvas(this.ctx)
@@ -179,8 +180,8 @@ export struct CycleTrendChart {
     }
     .width('100%')
     .padding(16)
-    .backgroundColor(AppColors.BG_CARD)
+    .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_LG)
-    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+    .border({ width: 1, color: this.theme.borderLight })
   }
 }

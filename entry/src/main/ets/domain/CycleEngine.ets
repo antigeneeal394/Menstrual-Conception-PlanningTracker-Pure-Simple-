@@ -1,6 +1,9 @@
 import {
   BbtPoint,
   BbtShiftResult,
+  BloodColor,
+  BloodMetaHelper,
+  BloodTexture,
   CycleHistoryItem,
   CyclePhase,
   CycleStats,
@@ -20,6 +23,7 @@ import {
   UserSettings,
   WidgetSnapshot
 } from '../model/CycleModels';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 import { DateUtil } from './DateUtil';
 
 const MIN_VALID_CYCLE: number = 15;
@@ -882,6 +886,8 @@ export class CycleEngine {
         cell.flowLevel = dayLog.flowLevel;
         cell.folicAcidTaken = dayLog.folicAcidTaken;
         cell.waterCups = dayLog.waterCups;
+        cell.bloodColor = dayLog.bloodColor;
+        cell.bloodTexture = dayLog.bloodTexture;
       }
 
       cells.push(cell);
@@ -891,7 +897,7 @@ export class CycleEngine {
   }
 
   /**
-   * 统计与趋势分析（周期规律度、4 维健康体检报告、高频体感 Top、习惯统计与 BBT 曲线）
+   * 统计与趋势分析（周期规律度、4 维健康体检报告、高频体感 Top、习惯统计、经血观察与 BBT 曲线）
    */
   static computeStats(
     periods: PeriodRecord[],
@@ -997,22 +1003,75 @@ export class CycleEngine {
     stats.habits = CycleEngine.buildHabitSummary(logs, today);
     stats.symptomTop = CycleEngine.buildSymptomTop(logs);
     stats.healthChecks = CycleEngine.buildHealthChecks(stats, normalized.length);
+    CycleEngine.populateBloodObservationStats(stats, logs, today);
 
     return stats;
   }
 
+  private static populateBloodObservationStats(stats: CycleStats, logs: DailyLog[], today: string): void {
+    const start90: string = DateUtil.addDays(today, -90);
+    let bloodCount: number = 0;
+    let attentionCount: number = 0;
+    let latestDate: string = '';
+    let latestDesc: string = '';
+
+    for (let i = 0; i < logs.length; i++) {
+      const log: DailyLog = logs[i];
+      if (DateUtil.compareDates(log.date, start90) < 0 || DateUtil.compareDates(log.date, today) > 0) {
+        continue;
+      }
+      if (log.bloodColor !== BloodColor.NONE || log.bloodTexture !== BloodTexture.NONE) {
+        bloodCount++;
+        if (log.bloodColor === BloodColor.DARK_BROWN || log.bloodTexture === BloodTexture.LARGE_CLOTS) {
+          attentionCount++;
+        }
+        if (latestDate.length === 0 || DateUtil.compareDates(log.date, latestDate) >= 0) {
+          latestDate = log.date;
+          latestDesc = BloodMetaHelper.describe(log.bloodColor, log.bloodTexture);
+        }
+      }
+    }
+
+    stats.bloodDaysLogged = bloodCount;
+    stats.bloodAttentionCount = attentionCount;
+    if (bloodCount > 0 && latestDesc.length > 0) {
+      stats.recentBloodSummary = `近 90 天记录 ${bloodCount} 天 · 最近（${DateUtil.formatShortChinese(latestDate)}）：${latestDesc}`;
+    }
+  }
+
   /**
-   * 生成桌面万能卡片快照（严格尊重隐私脱敏设置，支持经期/备孕/好孕三态）
+   * 生成桌面万能卡片快照（严格尊重隐私脱敏设置，支持经期/备孕/好孕三态与主题深浅配色同步）
    */
-  static buildWidgetSnapshot(summary: CycleSummary, settings: UserSettings): WidgetSnapshot {
+  static buildWidgetSnapshot(
+    summary: CycleSummary,
+    settings: UserSettings,
+    palette?: ThemePalette
+  ): WidgetSnapshot {
     const masked: boolean = settings.widgetPrivacyMask;
+    let accentHex: string = summary.accentHex;
     let bgTint: string = STONE_SOFT_HEX;
-    if (summary.phase === CyclePhase.PERIOD || summary.phase === CyclePhase.DELAYED) {
-      bgTint = CORAL_SOFT_HEX;
-    } else if (summary.phase === CyclePhase.FERTILE || summary.phase === CyclePhase.PREGNANCY) {
-      bgTint = SAGE_SOFT_HEX;
-    } else if (summary.phase === CyclePhase.OVULATION) {
-      bgTint = AMBER_SOFT_HEX;
+    let cardBgHex: string = '#FAF7F4';
+    let inkPrimaryHex: string = '#2F2A28';
+    let inkSecondaryHex: string = '#786D68';
+    let inkMutedHex: string = '#A89E98';
+    let trackHex: string = '#EFEAE4';
+
+    if (palette !== undefined) {
+      accentHex = ThemeRegistry.accentForPhase(summary.phase, palette);
+      bgTint = ThemeRegistry.softBgForPhase(summary.phase, palette);
+      cardBgHex = palette.bgCanvas;
+      inkPrimaryHex = palette.inkPrimary;
+      inkSecondaryHex = palette.inkSecondary;
+      inkMutedHex = palette.inkMuted;
+      trackHex = palette.ringTrack;
+    } else {
+      if (summary.phase === CyclePhase.PERIOD || summary.phase === CyclePhase.DELAYED) {
+        bgTint = CORAL_SOFT_HEX;
+      } else if (summary.phase === CyclePhase.FERTILE || summary.phase === CyclePhase.PREGNANCY) {
+        bgTint = SAGE_SOFT_HEX;
+      } else if (summary.phase === CyclePhase.OVULATION) {
+        bgTint = AMBER_SOFT_HEX;
+      }
     }
 
     let modeTag: string = '经期守护';
@@ -1071,14 +1130,19 @@ export class CycleEngine {
       masked ? summary.maskedPhaseLabel : shortPhaseTitle,
       masked ? summary.maskedHeadline : summary.headline,
       masked ? summary.maskedSubline : summary.subline,
-      summary.accentHex,
+      accentHex,
       bgTint,
       modeTag,
       cycleDayText,
       Math.round(summary.ringProgress * 100),
       nextMilestone,
       masked,
-      summary.today
+      summary.today,
+      cardBgHex,
+      inkPrimaryHex,
+      inkSecondaryHex,
+      inkMutedHex,
+      trackHex
     );
   }
 
@@ -1099,11 +1163,25 @@ export class CycleEngine {
     const hasCramps: boolean = todayLog !== null &&
       (todayLog.painLevel >= 2 || todayLog.symptoms.indexOf('cramps') >= 0);
     const hasLhPeak: boolean = todayLog !== null && todayLog.lhResult === LhTestResult.PEAK;
+    const bloodColor: BloodColor = todayLog !== null ? todayLog.bloodColor : BloodColor.NONE;
+    const bloodTexture: BloodTexture = todayLog !== null ? todayLog.bloodTexture : BloodTexture.NONE;
+    const hasBloodAttention: boolean = bloodColor === BloodColor.DARK_BROWN || bloodTexture === BloodTexture.LARGE_CLOTS;
 
-    // 1. 本地暖心小贴士（优先响应当日体感与 LH 强阳，其次结合当前周期阶段）
+    // 1. 本地暖心小贴士（优先响应当日腹痛、经血重点观察与 LH 强阳，其次结合当前周期阶段）
     if (hasCramps) {
       summary.dailyTipTitle = '暖宫舒缓小贴士';
-      summary.dailyTipBody = '今日记录了腹痛或经期不适，建议小腹温敷 15 分钟、慢饮温热水并减少生冷刺激。';
+      summary.dailyTipBody = hasBloodAttention
+        ? '今日同时记录了腹痛与深色经血/较多血块，建议小腹温敷 15 分钟、慢饮温水并注意保暖；若连续多日伴明显乏力或剧痛建议线下检查。'
+        : '今日记录了腹痛或经期不适，建议小腹温敷 15 分钟、慢饮温热水并减少生冷刺激。';
+    } else if (hasBloodAttention) {
+      summary.dailyTipTitle = '经血观察小贴士';
+      summary.dailyTipBody = '今日记录了偏黑褐经血或较多血块，建议注意腰腹保暖、避免久坐与生冷饮食；若频繁出现大血块或经量突增，建议线下妇科排查。';
+    } else if (bloodColor === BloodColor.BROWN) {
+      summary.dailyTipTitle = '经血色泽小贴士';
+      summary.dailyTipBody = '褐棕色多为少量经血缓慢排出后氧化所致，常见于经期首尾阶段，保持温和清洁与规律作息即可。';
+    } else if (bloodColor === BloodColor.LIGHT_PINK) {
+      summary.dailyTipTitle = '经血色泽小贴士';
+      summary.dailyTipBody = '浅粉色经血常见于经期初期、尾声或流量偏少时，留意后续经量变化与铁质蛋白摄入。';
     } else if (hasLhPeak) {
       summary.dailyTipTitle = 'LH 强阳黄金受孕窗';
       summary.dailyTipBody = '强阳通常预示 24~36 小时内排卵，今明两天受孕几率最高，可坚持晨起测基础体温验证升温。';
