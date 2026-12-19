@@ -1,0 +1,224 @@
+import { CyclePhase, CycleSummary, TrackingMode } from '../model/CycleModels';
+import { AppColors, AppMetrics } from '../theme/AppTheme';
+
+/**
+ * 首页核心周期圆环卡片
+ * 使用 ArkUI Canvas 绘制莫兰迪配色周期环（经期弧 / 易孕弧 / 排卵节点 / 今日光点）
+ */
+@Component
+export struct CycleRingCard {
+  @Prop @Watch('onSummaryChanged') summary: CycleSummary = new CycleSummary('');
+  @Prop mode: TrackingMode = TrackingMode.PERIOD;
+  @Prop @Watch('onSummaryChanged') lutealLength: number = 14;
+
+  onPeriodAction: () => void = () => {};
+  onQuickLog: () => void = () => {};
+  onLoadDemo: () => void = () => {};
+
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  private canvasReady: boolean = false;
+
+  onSummaryChanged(): void {
+    if (this.canvasReady) {
+      this.drawRing();
+    }
+  }
+
+  private drawRing(): void {
+    const size: number = 224;
+    const cx: number = size / 2;
+    const cy: number = size / 2;
+    const radius: number = 94;
+    const lineWidth: number = 13;
+    const startBase: number = -Math.PI / 2;
+
+    this.ctx.clearRect(0, 0, size, size);
+
+    // 1. 柔和底环
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    this.ctx.strokeStyle = '#F0EAE3';
+    this.ctx.lineWidth = lineWidth;
+    this.ctx.lineCap = 'round';
+    this.ctx.stroke();
+
+    const cycleLen: number = Math.max(20, this.summary.cycleLength);
+    const periodLen: number = Math.max(2, Math.min(10, this.summary.periodLength));
+
+    if (this.summary.phase !== CyclePhase.EMPTY) {
+      // 2. 经期弧段（莫兰迪珊瑚粉）
+      const periodRatio: number = periodLen / cycleLen;
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, radius, startBase, startBase + Math.PI * 2 * periodRatio);
+      this.ctx.strokeStyle = AppColors.CORAL;
+      this.ctx.lineWidth = lineWidth;
+      this.ctx.lineCap = 'round';
+      this.ctx.stroke();
+
+      // 3. 易孕窗口弧段（优先使用 LH/BBT 校准后的真实排卵周期日）
+      const fallbackOvul: number = Math.max(periodLen + 2, cycleLen - this.lutealLength + 1);
+      const ovulDay: number = this.summary.ovulationCycleDay > periodLen
+        ? Math.min(cycleLen, this.summary.ovulationCycleDay)
+        : fallbackOvul;
+      const fertileStartDay: number = Math.max(periodLen + 1, ovulDay - 5);
+      const fertileEndDay: number = Math.min(cycleLen, ovulDay + 1);
+      const fertileStartAngle: number = startBase + Math.PI * 2 * ((fertileStartDay - 1) / cycleLen);
+      const fertileEndAngle: number = startBase + Math.PI * 2 * (fertileEndDay / cycleLen);
+
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, radius, fertileStartAngle, fertileEndAngle);
+      this.ctx.strokeStyle = AppColors.SAGE;
+      this.ctx.lineWidth = lineWidth;
+      this.ctx.lineCap = 'round';
+      this.ctx.stroke();
+
+      // 4. 排卵日琥珀金小圆点
+      const ovulAngle: number = startBase + Math.PI * 2 * ((ovulDay - 0.5) / cycleLen);
+      const ox: number = cx + Math.cos(ovulAngle) * radius;
+      const oy: number = cy + Math.sin(ovulAngle) * radius;
+      this.ctx.beginPath();
+      this.ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
+      this.ctx.fillStyle = AppColors.AMBER;
+      this.ctx.fill();
+
+      // 5. 今日指示光点
+      const clampedDay: number = Math.min(cycleLen, Math.max(1, this.summary.cycleDay));
+      const todayAngle: number = startBase + Math.PI * 2 * ((clampedDay - 0.5) / cycleLen);
+      const tx: number = cx + Math.cos(todayAngle) * radius;
+      const ty: number = cy + Math.sin(todayAngle) * radius;
+
+      // 柔和外圈
+      this.ctx.beginPath();
+      this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fill();
+
+      this.ctx.beginPath();
+      this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+      this.ctx.fillStyle = this.summary.accentHex;
+      this.ctx.fill();
+    }
+  }
+
+  private getPhaseBadgeBg(): string {
+    if (this.summary.phase === CyclePhase.PERIOD || this.summary.phase === CyclePhase.DELAYED) {
+      return AppColors.CORAL_SOFT;
+    }
+    if (this.summary.phase === CyclePhase.FERTILE) {
+      return AppColors.SAGE_SOFT;
+    }
+    if (this.summary.phase === CyclePhase.OVULATION) {
+      return AppColors.AMBER_SOFT;
+    }
+    return AppColors.STONE_SOFT;
+  }
+
+  build() {
+    Column({ space: 14 }) {
+      Stack({ alignContent: Alignment.Center }) {
+        Canvas(this.ctx)
+          .width(224)
+          .height(224)
+          .onReady(() => {
+            this.canvasReady = true;
+            this.drawRing();
+          })
+
+        Column({ space: 6 }) {
+          Text(this.summary.phaseLabel)
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.summary.accentHex)
+            .backgroundColor(this.getPhaseBadgeBg())
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .borderRadius(AppMetrics.RADIUS_PILL)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          Text(this.summary.headline)
+            .fontSize(25)
+            .minFontSize(17)
+            .maxFontSize(25)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(AppColors.INK_PRIMARY)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+          if (this.summary.cycleDay > 0) {
+            Text(`周期第 ${this.summary.cycleDay} / ${this.summary.cycleLength} 天`)
+              .fontSize(12)
+              .fontColor(AppColors.INK_SECONDARY)
+          } else {
+            Text('零联网 · 纯本地加密')
+              .fontSize(12)
+              .fontColor(AppColors.INK_MUTED)
+          }
+
+          if (this.mode === TrackingMode.CONCEPTION && this.summary.phase !== CyclePhase.EMPTY) {
+            Text(`受孕几率：${this.summary.conceptionChance}`)
+              .fontSize(11)
+              .fontColor(AppColors.SAGE_DEEP)
+              .margin({ top: 2 })
+          }
+        }
+        .alignItems(HorizontalAlign.Center)
+        .width(172)
+      }
+      .width(224)
+      .height(224)
+
+      Text(this.summary.subline)
+        .fontSize(13)
+        .fontColor(AppColors.INK_SECONDARY)
+        .textAlign(TextAlign.Center)
+        .lineHeight(19)
+        .padding({ left: 12, right: 12 })
+
+      // 快捷操作按钮区
+      Row({ space: 12 }) {
+        Button(this.summary.isInPeriod ? '大姨妈走了' : '大姨妈来了')
+          .layoutWeight(1)
+          .height(44)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(AppColors.INK_ON_ACCENT)
+          .backgroundColor(this.summary.isInPeriod ? AppColors.SAGE : AppColors.CORAL)
+          .borderRadius(AppMetrics.RADIUS_PILL)
+          .onClick(() => {
+            this.onPeriodAction();
+          })
+
+        Button('记今日状态')
+          .layoutWeight(1)
+          .height(44)
+          .fontSize(15)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(AppColors.INK_PRIMARY)
+          .backgroundColor(AppColors.BG_SOFT)
+          .borderRadius(AppMetrics.RADIUS_PILL)
+          .onClick(() => {
+            this.onQuickLog();
+          })
+      }
+      .width('100%')
+      .padding({ top: 4 })
+
+      if (this.summary.phase === CyclePhase.EMPTY) {
+        Text('初次体验？点此载入示例周期数据（可随时清空）')
+          .fontSize(12)
+          .fontColor(AppColors.SAGE_DEEP)
+          .padding({ top: 2, bottom: 2 })
+          .onClick(() => {
+            this.onLoadDemo();
+          })
+      }
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 20, bottom: 18 })
+    .backgroundColor(AppColors.BG_CARD)
+    .borderRadius(AppMetrics.RADIUS_XL)
+    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+    .alignItems(HorizontalAlign.Center)
+  }
+}

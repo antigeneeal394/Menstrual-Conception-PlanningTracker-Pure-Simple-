@@ -1,0 +1,10 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "素月 PureMoon 主模块（纯离线经期与备孕记录）",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+  }
+}

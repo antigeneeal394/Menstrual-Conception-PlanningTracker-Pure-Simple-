@@ -1,0 +1,93 @@
+import { formBindingData, FormExtensionAbility, formInfo, formProvider } from '@kit.FormKit';
+import { Want } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
+import { AppRepository } from '../data/AppRepository';
+import { DateUtil } from '../domain/DateUtil';
+import { WidgetSnapshot } from '../model/CycleModels';
+import { WidgetSyncService } from '../service/WidgetSyncService';
+
+const LOG_DOMAIN: number = 0x1024;
+const LOG_TAG: string = 'PureMoonForm';
+
+/**
+ * 鸿蒙桌面万能卡片 FormExtensionAbility
+ * 支持 2×2 / 2×4 动态卡片生命周期管理、每日凌晨定时刷新与主应用修改即时同步。
+ */
+export default class CycleFormAbility extends FormExtensionAbility {
+  onAddForm(want: Want): formBindingData.FormBindingData {
+    let formId: string = '';
+    let dimension: string = '2*2';
+
+    if (want.parameters !== undefined) {
+      const idVal: Object | undefined = want.parameters[formInfo.FormParam.IDENTITY_KEY];
+      if (typeof idVal === 'string') {
+        formId = idVal;
+      }
+      const dimVal: Object | undefined = want.parameters[formInfo.FormParam.DIMENSION_KEY];
+      if (typeof dimVal === 'number') {
+        dimension = dimVal === 3 ? '2*4' : '2*2';
+      }
+    }
+
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'onAddForm formId=%{public}s dim=%{public}s', formId, dimension);
+
+    // 异步读取本地加密库并推送最新真实周期快照至刚添加的卡片
+    if (formId.length > 0) {
+      this.refreshSingleForm(formId, dimension, true);
+    }
+
+    const placeholder: WidgetSnapshot = new WidgetSnapshot(
+      '素月节律',
+      '同步中...',
+      '点击打开记录',
+      '#D97C7E',
+      '#FAEAE9',
+      '本地离线',
+      'PureMoon',
+      0,
+      '零联网 · 纯净守护',
+      false,
+      DateUtil.todayString()
+    );
+    return WidgetSyncService.createBindingData(placeholder);
+  }
+
+  onUpdateForm(formId: string): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'onUpdateForm formId=%{public}s', formId);
+    this.refreshSingleForm(formId, '2*2', false);
+  }
+
+  onFormEvent(formId: string, message: string): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'onFormEvent formId=%{public}s msg=%{public}s', formId, message);
+    this.refreshSingleForm(formId, '2*2', false);
+  }
+
+  onRemoveForm(formId: string): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'onRemoveForm formId=%{public}s', formId);
+    const repo: AppRepository = AppRepository.getInstance();
+    repo.init(this.context).then(async () => {
+      await repo.unregisterWidgetForm(formId);
+    }).catch((err: Error) => {
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to remove formId: %{public}s', err.message);
+    });
+  }
+
+  onAcquireFormState(_want: Want): formInfo.FormState {
+    return formInfo.FormState.READY;
+  }
+
+  private refreshSingleForm(formId: string, dimension: string, shouldRegister: boolean): void {
+    const repo: AppRepository = AppRepository.getInstance();
+    repo.init(this.context).then(async () => {
+      await repo.reloadFromStorage();
+      if (shouldRegister) {
+        await repo.registerWidgetForm(formId, dimension);
+      }
+      const snapshot: WidgetSnapshot = repo.getWidgetSnapshot(DateUtil.todayString());
+      const binding: formBindingData.FormBindingData = WidgetSyncService.createBindingData(snapshot);
+      await formProvider.updateForm(formId, binding);
+    }).catch((err: Error) => {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'refreshSingleForm failed: %{public}s', err.message);
+    });
+  }
+}

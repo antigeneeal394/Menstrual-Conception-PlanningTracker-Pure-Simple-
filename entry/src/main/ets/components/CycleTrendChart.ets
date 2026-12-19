@@ -1,0 +1,183 @@
+import { CycleHistoryItem } from '../model/CycleModels';
+import { DateUtil } from '../domain/DateUtil';
+import { AppColors, AppMetrics } from '../theme/AppTheme';
+
+/**
+ * 周期长度趋势柱状图（ArkUI Canvas 绘制）
+ * 展示最近最多 7 个已完成周期的长度对比与均值参考线。
+ */
+@Component
+export struct CycleTrendChart {
+  @Prop @Watch('onDataChanged') history: CycleHistoryItem[] = [];
+  @Prop @Watch('onDataChanged') averageCycleLength: number = 28;
+
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  private canvasWidth: number = 320;
+  private canvasHeight: number = 176;
+  private ready: boolean = false;
+
+  onDataChanged(): void {
+    if (this.ready) {
+      this.drawChart();
+    }
+  }
+
+  private getCompletedCycles(): CycleHistoryItem[] {
+    const completed: CycleHistoryItem[] = [];
+    // history 为倒序，取有 cycleLength > 0 的记录再按时间正序绘制
+    for (let i = 0; i < this.history.length; i++) {
+      const item: CycleHistoryItem = this.history[i];
+      if (item.cycleLength >= 15 && item.cycleLength <= 90) {
+        completed.push(item);
+      }
+      if (completed.length >= 7) {
+        break;
+      }
+    }
+    completed.reverse();
+    return completed;
+  }
+
+  private drawChart(): void {
+    const w: number = this.canvasWidth;
+    const h: number = this.canvasHeight;
+    this.ctx.clearRect(0, 0, w, h);
+
+    const items: CycleHistoryItem[] = this.getCompletedCycles();
+    if (items.length === 0) {
+      return;
+    }
+
+    let maxLen: number = Math.max(this.averageCycleLength + 4, 34);
+    let minLen: number = 18;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].cycleLength + 3 > maxLen) {
+        maxLen = items[i].cycleLength + 3;
+      }
+      if (items[i].cycleLength - 4 < minLen) {
+        minLen = Math.max(10, items[i].cycleLength - 4);
+      }
+    }
+
+    const padTop: number = 26;
+    const padBottom: number = 28;
+    const padX: number = 18;
+    const chartH: number = h - padTop - padBottom;
+    const chartW: number = w - padX * 2;
+
+    // 均值虚线
+    const avgRatio: number = (this.averageCycleLength - minLen) / Math.max(1, maxLen - minLen);
+    const avgY: number = padTop + chartH * (1 - Math.max(0, Math.min(1, avgRatio)));
+    this.ctx.save();
+    this.ctx.setLineDash([4, 4]);
+    this.ctx.beginPath();
+    this.ctx.moveTo(padX, avgY);
+    this.ctx.lineTo(w - padX, avgY);
+    this.ctx.strokeStyle = AppColors.SAGE;
+    this.ctx.lineWidth = 1.2;
+    this.ctx.stroke();
+    this.ctx.restore();
+
+    this.ctx.font = '10vp sans-serif';
+    this.ctx.fillStyle = AppColors.SAGE_DEEP;
+    this.ctx.textAlign = 'right';
+    this.ctx.fillText(`均值 ${this.averageCycleLength}天`, w - padX, avgY - 4);
+
+    // 绘制圆角柱
+    const slotW: number = chartW / items.length;
+    const barW: number = Math.min(28, slotW * 0.48);
+
+    for (let i = 0; i < items.length; i++) {
+      const item: CycleHistoryItem = items[i];
+      const ratio: number = (item.cycleLength - minLen) / Math.max(1, maxLen - minLen);
+      const barH: number = Math.max(16, chartH * Math.max(0.08, Math.min(1, ratio)));
+      const bx: number = padX + slotW * i + (slotW - barW) / 2;
+      const by: number = padTop + chartH - barH;
+      const isLatest: boolean = i === items.length - 1;
+
+      this.drawRoundedTopRect(bx, by, barW, barH, 7, isLatest ? AppColors.CORAL : '#E9C4C4');
+
+      // 柱顶数字
+      this.ctx.font = '11vp sans-serif';
+      this.ctx.fillStyle = isLatest ? AppColors.CORAL_DEEP : AppColors.INK_SECONDARY;
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`${item.cycleLength}`, bx + barW / 2, by - 6);
+
+      // X 轴月日
+      const parts = DateUtil.parseDateParts(item.startDate);
+      this.ctx.font = '10vp sans-serif';
+      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.fillText(`${parts.month}/${parts.day}`, bx + barW / 2, h - 8);
+    }
+  }
+
+  private drawRoundedTopRect(x: number, y: number, w: number, h: number, r: number, color: string): void {
+    const rad: number = Math.min(r, w / 2, h / 2);
+    this.ctx.beginPath();
+    this.ctx.moveTo(x, y + h);
+    this.ctx.lineTo(x, y + rad);
+    this.ctx.quadraticCurveTo(x, y, x + rad, y);
+    this.ctx.lineTo(x + w - rad, y);
+    this.ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    this.ctx.lineTo(x + w, y + h);
+    this.ctx.closePath();
+    this.ctx.fillStyle = color;
+    this.ctx.fill();
+  }
+
+  build() {
+    Column({ space: 8 }) {
+      Row() {
+        Text('近期周期长度趋势')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppColors.INK_PRIMARY)
+        Blank()
+        Text('单位：天')
+          .fontSize(11)
+          .fontColor(AppColors.INK_MUTED)
+      }
+      .width('100%')
+
+      if (this.getCompletedCycles().length === 0) {
+        Column({ space: 6 }) {
+          Text('记录至少 2 次经期后自动生成周期趋势图')
+            .fontSize(13)
+            .fontColor(AppColors.INK_SECONDARY)
+          Text('算法将采用近 6 次周期加权平均，越记录越贴合你的真实节律')
+            .fontSize(11)
+            .fontColor(AppColors.INK_MUTED)
+        }
+        .width('100%')
+        .height(120)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor(AppColors.BG_SOFT)
+        .borderRadius(AppMetrics.RADIUS_MD)
+      } else {
+        Canvas(this.ctx)
+          .width('100%')
+          .height(this.canvasHeight)
+          .onAreaChange((_oldVal: Area, newVal: Area) => {
+            const nw: number = Number(newVal.width);
+            if (nw > 0) {
+              this.canvasWidth = nw;
+              if (this.ready) {
+                this.drawChart();
+              }
+            }
+          })
+          .onReady(() => {
+            this.ready = true;
+            this.drawChart();
+          })
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(AppColors.BG_CARD)
+    .borderRadius(AppMetrics.RADIUS_LG)
+    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+  }
+}

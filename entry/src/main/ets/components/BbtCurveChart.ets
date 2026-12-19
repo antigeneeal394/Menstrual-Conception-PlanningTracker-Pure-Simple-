@@ -1,0 +1,288 @@
+import { BbtPoint, IntimacyType, LhTestResult } from '../model/CycleModels';
+import { AppColors, AppMetrics } from '../theme/AppTheme';
+
+/**
+ * 基础体温 BBT 与排卵试纸 LH 联合曲线图（ArkUI Canvas 绘制）
+ * 标注易孕窗淡绿底色、3-over-6 双相覆盖线、LH 强阳徽标与同房节点。
+ */
+@Component
+export struct BbtCurveChart {
+  @Prop @Watch('onDataChanged') points: BbtPoint[] = [];
+  @Prop @Watch('onDataChanged') coverline: number = 0;
+  @Prop @Watch('onDataChanged') shiftDate: string = '';
+
+  private settings: RenderingContextSettings = new RenderingContextSettings(true);
+  private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
+  private canvasWidth: number = 320;
+  private canvasHeight: number = 192;
+  private ready: boolean = false;
+
+  onDataChanged(): void {
+    if (this.ready) {
+      this.drawChart();
+    }
+  }
+
+  private getTempPoints(): BbtPoint[] {
+    const out: BbtPoint[] = [];
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.points[i].temp >= 35.0) {
+        out.push(this.points[i]);
+      }
+    }
+    return out;
+  }
+
+  private drawChart(): void {
+    const w: number = this.canvasWidth;
+    const h: number = this.canvasHeight;
+    this.ctx.clearRect(0, 0, w, h);
+
+    const tempPts: BbtPoint[] = this.getTempPoints();
+    if (tempPts.length === 0) {
+      return;
+    }
+
+    const padLeft: number = 38;
+    const padRight: number = 16;
+    const padTop: number = 22;
+    const padBottom: number = 26;
+    const chartW: number = w - padLeft - padRight;
+    const chartH: number = h - padTop - padBottom;
+
+    // 计算纵轴温度范围（默认 36.0 ~ 37.2，动态扩展）
+    let minT: number = 36.0;
+    let maxT: number = 37.2;
+    for (let i = 0; i < tempPts.length; i++) {
+      if (tempPts[i].temp - 0.15 < minT) {
+        minT = Math.floor((tempPts[i].temp - 0.15) * 10) / 10;
+      }
+      if (tempPts[i].temp + 0.15 > maxT) {
+        maxT = Math.ceil((tempPts[i].temp + 0.15) * 10) / 10;
+      }
+    }
+    const spanT: number = Math.max(0.8, maxT - minT);
+
+    // 横轴天数范围
+    let maxDay: number = 16;
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.points[i].cycleDay > maxDay) {
+        maxDay = this.points[i].cycleDay;
+      }
+    }
+
+    const xForDay = (day: number): number => {
+      if (maxDay <= 1) {
+        return padLeft + chartW / 2;
+      }
+      return padLeft + ((day - 1) / (maxDay - 1)) * chartW;
+    };
+
+    const yForTemp = (t: number): number => {
+      const ratio: number = (t - minT) / spanT;
+      return padTop + chartH * (1 - ratio);
+    };
+
+    // 1. 绘制易孕窗淡鼠尾草绿背景带
+    let fertileStartDay: number = 0;
+    let fertileEndDay: number = 0;
+    for (let i = 0; i < this.points.length; i++) {
+      if (this.points[i].isFertile) {
+        if (fertileStartDay === 0 || this.points[i].cycleDay < fertileStartDay) {
+          fertileStartDay = this.points[i].cycleDay;
+        }
+        if (this.points[i].cycleDay > fertileEndDay) {
+          fertileEndDay = this.points[i].cycleDay;
+        }
+      }
+    }
+    if (fertileStartDay > 0 && fertileEndDay >= fertileStartDay) {
+      const fx1: number = Math.max(padLeft, xForDay(fertileStartDay) - 6);
+      const fx2: number = Math.min(w - padRight, xForDay(fertileEndDay) + 6);
+      this.ctx.fillStyle = '#E8F3EE';
+      this.ctx.fillRect(fx1, padTop, fx2 - fx1, chartH);
+    }
+
+    // 2. 水平辅助刻度线
+    const gridSteps: number = 3;
+    for (let i = 0; i <= gridSteps; i++) {
+      const tempVal: number = minT + (spanT * i) / gridSteps;
+      const gy: number = yForTemp(tempVal);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padLeft, gy);
+      this.ctx.lineTo(w - padRight, gy);
+      this.ctx.strokeStyle = '#EFE9E3';
+      this.ctx.lineWidth = 1;
+      this.ctx.stroke();
+
+      this.ctx.font = '10vp sans-serif';
+      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(tempVal.toFixed(1), padLeft - 6, gy + 3);
+    }
+
+    // 3. 若检测到双相升温覆盖线，绘制琥珀虚线
+    if (this.coverline >= minT && this.coverline <= maxT) {
+      const cy: number = yForTemp(this.coverline);
+      this.ctx.save();
+      this.ctx.setLineDash([5, 4]);
+      this.ctx.beginPath();
+      this.ctx.moveTo(padLeft, cy);
+      this.ctx.lineTo(w - padRight, cy);
+      this.ctx.strokeStyle = AppColors.AMBER;
+      this.ctx.lineWidth = 1.4;
+      this.ctx.stroke();
+      this.ctx.restore();
+
+      this.ctx.font = '10vp sans-serif';
+      this.ctx.fillStyle = AppColors.AMBER;
+      this.ctx.textAlign = 'right';
+      this.ctx.fillText(`覆盖线 ${this.coverline.toFixed(2)}℃`, w - padRight, cy - 4);
+    }
+
+    // 4. 温度折线
+    this.ctx.beginPath();
+    for (let i = 0; i < tempPts.length; i++) {
+      const px: number = xForDay(tempPts[i].cycleDay);
+      const py: number = yForTemp(tempPts[i].temp);
+      if (i === 0) {
+        this.ctx.moveTo(px, py);
+      } else {
+        this.ctx.lineTo(px, py);
+      }
+    }
+    this.ctx.strokeStyle = AppColors.SAGE;
+    this.ctx.lineWidth = 2.2;
+    this.ctx.lineJoin = 'round';
+    this.ctx.stroke();
+
+    // 5. 节点、LH 强阳标记与同房点
+    for (let i = 0; i < tempPts.length; i++) {
+      const pt: BbtPoint = tempPts[i];
+      const px: number = xForDay(pt.cycleDay);
+      const py: number = yForTemp(pt.temp);
+
+      this.ctx.beginPath();
+      this.ctx.arc(px, py, 4, 0, Math.PI * 2);
+      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fill();
+      this.ctx.strokeStyle = pt.isOvulation ? AppColors.AMBER : AppColors.SAGE_DEEP;
+      this.ctx.lineWidth = 2;
+      this.ctx.stroke();
+
+      if (pt.lhResult === LhTestResult.PEAK || pt.lhResult === LhTestResult.POSITIVE) {
+        this.ctx.font = '9vp sans-serif';
+        this.ctx.fillStyle = AppColors.AMBER;
+        this.ctx.textAlign = 'center';
+        this.ctx.fillText(pt.lhResult === LhTestResult.PEAK ? '强阳' : '阳', px, py - 9);
+      }
+
+      if (pt.intimacy === IntimacyType.UNPROTECTED) {
+        this.ctx.beginPath();
+        this.ctx.arc(px, padTop + chartH - 5, 3, 0, Math.PI * 2);
+        this.ctx.fillStyle = AppColors.CORAL;
+        this.ctx.fill();
+      }
+    }
+
+    // 6. X 轴周期天刻度
+    const xStep: number = maxDay <= 15 ? 3 : 5;
+    for (let d = 1; d <= maxDay; d += xStep) {
+      const dx: number = xForDay(d);
+      this.ctx.font = '10vp sans-serif';
+      this.ctx.fillStyle = AppColors.INK_MUTED;
+      this.ctx.textAlign = 'center';
+      this.ctx.fillText(`D${d}`, dx, h - 7);
+    }
+  }
+
+  build() {
+    Column({ space: 8 }) {
+      Row() {
+        Text('基础体温（BBT）与排卵曲线')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(AppColors.INK_PRIMARY)
+        Blank()
+        if (this.coverline > 0) {
+          Text('双相升温已确认')
+            .fontSize(11)
+            .fontColor(AppColors.AMBER)
+            .backgroundColor(AppColors.AMBER_SOFT)
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+            .borderRadius(AppMetrics.RADIUS_PILL)
+        } else {
+          Text('℃ · 本周期')
+            .fontSize(11)
+            .fontColor(AppColors.INK_MUTED)
+        }
+      }
+      .width('100%')
+
+      if (this.getTempPoints().length < 2) {
+        Column({ space: 6 }) {
+          Text('连续记录 2 天以上晨起体温后自动绘制 BBT 曲线')
+            .fontSize(13)
+            .fontColor(AppColors.INK_SECONDARY)
+          Text('排卵后基础体温通常会上升 0.3~0.5℃，结合 LH 强阳更易锁定受孕窗')
+            .fontSize(11)
+            .fontColor(AppColors.INK_MUTED)
+            .textAlign(TextAlign.Center)
+        }
+        .width('100%')
+        .height(126)
+        .padding({ left: 16, right: 16 })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .backgroundColor(AppColors.BG_SOFT)
+        .borderRadius(AppMetrics.RADIUS_MD)
+      } else {
+        Canvas(this.ctx)
+          .width('100%')
+          .height(this.canvasHeight)
+          .onAreaChange((_oldVal: Area, newVal: Area) => {
+            const nw: number = Number(newVal.width);
+            if (nw > 0) {
+              this.canvasWidth = nw;
+              if (this.ready) {
+                this.drawChart();
+              }
+            }
+          })
+          .onReady(() => {
+            this.ready = true;
+            this.drawChart();
+          })
+
+        Row({ space: 14 }) {
+          this.MiniLegend(AppColors.SAGE, '体温折线')
+          this.MiniLegend(AppColors.SAGE_TINT, '易孕期')
+          this.MiniLegend(AppColors.AMBER, 'LH强阳/覆盖线')
+          this.MiniLegend(AppColors.CORAL, '备孕同房')
+        }
+        .width('100%')
+        .justifyContent(FlexAlign.Center)
+        .padding({ top: 2 })
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor(AppColors.BG_CARD)
+    .borderRadius(AppMetrics.RADIUS_LG)
+    .border({ width: 1, color: AppColors.BORDER_LIGHT })
+  }
+
+  @Builder
+  private MiniLegend(hex: string, text: string) {
+    Row({ space: 4 }) {
+      Row()
+        .width(8)
+        .height(8)
+        .borderRadius(4)
+        .backgroundColor(hex)
+      Text(text)
+        .fontSize(10)
+        .fontColor(AppColors.INK_MUTED)
+    }
+  }
+}

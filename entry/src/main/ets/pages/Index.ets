@@ -1,0 +1,486 @@
+import { common } from '@kit.AbilityKit';
+import {
+  CycleStats,
+  CycleSummary,
+  DailyLog,
+  DayCalendarInfo,
+  TrackingMode,
+  UserSettings,
+  WidgetSnapshot
+} from '../model/CycleModels';
+import { DateParts, DateUtil, YearMonth } from '../domain/DateUtil';
+import { AppRepository, ImportOutcome } from '../data/AppRepository';
+import { BackupExportResult } from '../data/FileBackupService';
+import { BiometricAuthService } from '../service/BiometricAuthService';
+import { DailyRecordSheet } from '../components/DailyRecordSheet';
+import { PinOverlayMode, PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
+import { TodayTab } from './TodayTab';
+import { CalendarTab } from './CalendarTab';
+import { InsightsTab } from './InsightsTab';
+import { SettingsTab } from './SettingsTab';
+import { AppColors } from '../theme/AppTheme';
+
+interface TabNavMeta {
+  index: number;
+  icon: string;
+  label: string;
+}
+
+const TAB_ITEMS: TabNavMeta[] = [
+  { index: 0, icon: '☾', label: '今日' },
+  { index: 1, icon: '▦', label: '日历' },
+  { index: 2, icon: '∿', label: '趋势' },
+  { index: 3, icon: '◎', label: '我的' }
+];
+
+/**
+ * 素月 PureMoon 主入口页面
+ */
+@Entry
+@Component
+struct Index {
+  @StorageLink('appLocked') @Watch('onAppLockedChanged') appLocked: boolean = false;
+  @StorageLink('pendingTab') @Watch('onPendingTabChanged') pendingTab: number = -1;
+  @StorageProp('topSafeAreaHeight') topSafeAreaHeight: number = 36;
+  @StorageProp('bottomSafeAreaHeight') bottomSafeAreaHeight: number = 16;
+
+  @State currentTab: number = 0;
+  @State ready: boolean = false;
+
+  @State today: string = DateUtil.todayString();
+  @State calYear: number = 2026;
+  @State calMonth: number = 12;
+  @State selectedDate: string = '';
+
+  @State settings: UserSettings = new UserSettings();
+  @State summary: CycleSummary = new CycleSummary(DateUtil.todayString());
+  @State todayLog: DailyLog = new DailyLog(DateUtil.todayString());
+  @State selectedLog: DailyLog = new DailyLog(DateUtil.todayString());
+  @State calendarCells: DayCalendarInfo[] = [];
+  @State stats: CycleStats = new CycleStats();
+  @State widgetSnapshot: WidgetSnapshot = new WidgetSnapshot(
+    '准备就绪', '记录首次经期', '纯本地离线', '#D97C7E', '#FAEAE9',
+    '经期守护', '本地离线', 0, '点击记录开启预测', false, ''
+  );
+  @State periodCount: number = 0;
+  @State logCount: number = 0;
+  @State biometricAvailable: boolean = false;
+
+  // 底部每日记录抽屉状态
+  @State showRecordSheet: boolean = false;
+  @State sheetDate: string = '';
+  @State sheetInitialPeriod: boolean = false;
+  @State sheetInitialLog: DailyLog = new DailyLog('');
+
+  // PIN 设置/关闭弹窗状态
+  @State pinOverlayVisible: boolean = false;
+  @State pinOverlayMode: PinOverlayMode = PinOverlayMode.SETUP;
+
+  private repo: AppRepository = AppRepository.getInstance();
+  private tabsController: TabsController = new TabsController();
+
+  onAppLockedChanged(): void {
+    if (this.appLocked) {
+      // 锁屏时立即关闭底部模态抽屉，避免 bindSheet 层级高于页面 Stack 导致隐私泄露
+      this.showRecordSheet = false;
+      this.pinOverlayVisible = false;
+    }
+  }
+
+  async aboutToAppear(): Promise<void> {
+    this.today = DateUtil.todayString();
+    const parts: DateParts = DateUtil.parseDateParts(this.today);
+    this.calYear = parts.year;
+    this.calMonth = parts.month;
+    this.selectedDate = this.today;
+    this.biometricAvailable = BiometricAuthService.isBiometricAvailable();
+
+    if (!this.repo.isInitialized()) {
+      const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+      await this.repo.init(ctx);
+    }
+
+    this.refreshViewState();
+    if (this.settings.privacyLockEnabled) {
+      this.appLocked = true;
+    }
+    this.applyPendingTab();
+    this.ready = true;
+  }
+
+  onPendingTabChanged(): void {
+    this.applyPendingTab();
+  }
+
+  private applyPendingTab(): void {
+    if (this.pendingTab >= 0 && this.pendingTab <= 3) {
+      this.currentTab = this.pendingTab;
+      this.tabsController.changeIndex(this.pendingTab);
+      this.pendingTab = -1;
+    }
+  }
+
+  private refreshViewState(): void {
+    this.today = DateUtil.todayString();
+    if (this.selectedDate.length === 0) {
+      this.selectedDate = this.today;
+    }
+    this.settings = this.repo.getSettings();
+    this.summary = this.repo.getTodaySummary(this.today);
+    this.todayLog = this.repo.getLogForDate(this.today);
+    this.selectedLog = this.repo.getLogForDate(this.selectedDate);
+    this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
+    this.stats = this.repo.getStats(this.today);
+    this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today);
+    this.periodCount = this.repo.getPeriods().length;
+    this.logCount = this.repo.getDailyLogs().length;
+  }
+
+  private showToast(message: string): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: message,
+        duration: 2200
+      });
+    } catch (_err) {
+      // ignore toast error when UI context is transitioning
+    }
+  }
+
+  private openSheetForDate(date: string): void {
+    this.sheetDate = date;
+    this.sheetInitialPeriod = this.repo.isRecordedPeriodDate(date);
+    this.sheetInitialLog = this.repo.getLogForDate(date);
+    this.showRecordSheet = true;
+  }
+
+  private async handlePeriodQuickAction(): Promise<void> {
+    if (this.summary.isInPeriod) {
+      await this.repo.endPeriod(this.today);
+      this.showToast('已标记今日经期结束，辛苦啦');
+    } else {
+      await this.repo.startPeriod(this.today);
+      this.showToast('已记录经期开始，注意保暖休息');
+    }
+    this.refreshViewState();
+  }
+
+  private async handleSaveDailySheet(isPeriod: boolean, log: DailyLog): Promise<void> {
+    const wasPeriod: boolean = this.repo.isRecordedPeriodDate(log.date);
+    if (isPeriod !== wasPeriod) {
+      await this.repo.togglePeriodDay(log.date);
+    }
+    await this.repo.saveDailyLog(log);
+    this.showRecordSheet = false;
+    this.refreshViewState();
+    this.showToast('记录已本地加密保存');
+  }
+
+  private async handleSwitchMode(mode: TrackingMode): Promise<void> {
+    if (this.settings.mode === mode) {
+      return;
+    }
+    const next: UserSettings = this.settings.clone();
+    next.mode = mode;
+    await this.repo.updateSettings(next);
+    this.refreshViewState();
+    this.showToast(mode === TrackingMode.CONCEPTION ? '已切换至科学备孕模式' : '已切换至经期守护模式');
+  }
+
+  private async handleUpdateSettings(next: UserSettings): Promise<void> {
+    await this.repo.updateSettings(next);
+    this.refreshViewState();
+  }
+
+  private shiftCalendarMonth(delta: number): void {
+    const ym: YearMonth = DateUtil.shiftMonth(this.calYear, this.calMonth, delta);
+    this.calYear = ym.year;
+    this.calMonth = ym.month;
+    this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
+  }
+
+  private jumpCalendarToToday(): void {
+    const parts: DateParts = DateUtil.parseDateParts(this.today);
+    this.calYear = parts.year;
+    this.calMonth = parts.month;
+    this.selectedDate = this.today;
+    this.refreshViewState();
+  }
+
+  private async handleExportBackup(): Promise<void> {
+    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const result: BackupExportResult = await this.repo.exportBackup(ctx);
+    if (!result.cancelled) {
+      this.showToast(result.message);
+    }
+  }
+
+  private async handleImportBackup(): Promise<void> {
+    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const outcome: ImportOutcome = await this.repo.importBackup(ctx);
+    if (outcome.ok) {
+      this.refreshViewState();
+    }
+    if (!outcome.cancelled) {
+      this.showToast(outcome.message);
+    }
+  }
+
+  private async handleLoadDemo(): Promise<void> {
+    await this.repo.loadDemoData(this.today);
+    this.refreshViewState();
+    this.showToast('已载入示例经期与备孕体温数据');
+  }
+
+  private confirmClearAllData(): void {
+    this.getUIContext().showAlertDialog({
+      title: '清空全部本地记录？',
+      message: '此操作将永久删除本机所有经期与备孕日志，建议先导出 JSON 备份。',
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: '取消',
+        fontColor: AppColors.INK_SECONDARY,
+        action: () => {}
+      },
+      secondaryButton: {
+        value: '确认清空',
+        fontColor: AppColors.DANGER,
+        action: () => {
+          this.repo.clearAllData().then(() => {
+            this.refreshViewState();
+            this.showToast('全部本地记录已清空');
+          });
+        }
+      }
+    });
+  }
+
+  private confirmDeletePeriod(periodId: string): void {
+    this.getUIContext().showAlertDialog({
+      title: '删除该段经期记录？',
+      message: '删除后将自动重新计算周期与排卵预测。',
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      primaryButton: {
+        value: '取消',
+        fontColor: AppColors.INK_SECONDARY,
+        action: () => {}
+      },
+      secondaryButton: {
+        value: '删除',
+        fontColor: AppColors.DANGER,
+        action: () => {
+          this.repo.deletePeriodById(periodId).then(() => {
+            this.refreshViewState();
+            this.showToast('已删除该段记录');
+          });
+        }
+      }
+    });
+  }
+
+  @Builder
+  private RecordSheetBuilder() {
+    DailyRecordSheet({
+      targetDate: this.sheetDate,
+      mode: this.settings.mode,
+      initialIsPeriod: this.sheetInitialPeriod,
+      initialLog: this.sheetInitialLog,
+      onSave: (isPeriod: boolean, log: DailyLog) => {
+        this.handleSaveDailySheet(isPeriod, log);
+      },
+      onClose: () => {
+        this.showRecordSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  private TabBarItem(item: TabNavMeta) {
+    Column({ space: 3 }) {
+      Text(item.icon)
+        .fontSize(18)
+        .fontColor(this.currentTab === item.index ? AppColors.CORAL : AppColors.INK_MUTED)
+      Text(item.label)
+        .fontSize(11)
+        .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Normal)
+        .fontColor(this.currentTab === item.index ? AppColors.CORAL_DEEP : AppColors.INK_MUTED)
+    }
+    .width('100%')
+    .height(54)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+  }
+
+  build() {
+    Stack() {
+      Column() {
+        Tabs({ barPosition: BarPosition.End, index: this.currentTab, controller: this.tabsController }) {
+          TabContent() {
+            TodayTab({
+              summary: this.summary,
+              todayLog: this.todayLog,
+              settings: this.settings,
+              onSwitchMode: (mode: TrackingMode) => {
+                this.handleSwitchMode(mode);
+              },
+              onPeriodAction: () => {
+                this.handlePeriodQuickAction();
+              },
+              onOpenTodaySheet: () => {
+                this.openSheetForDate(this.today);
+              },
+              onLoadDemo: () => {
+                this.handleLoadDemo();
+              }
+            })
+          }.tabBar(this.TabBarItem(TAB_ITEMS[0]))
+
+          TabContent() {
+            CalendarTab({
+              year: this.calYear,
+              month: this.calMonth,
+              selectedDate: this.selectedDate,
+              cells: this.calendarCells,
+              selectedLog: this.selectedLog,
+              mode: this.settings.mode,
+              onPrevMonth: () => {
+                this.shiftCalendarMonth(-1);
+              },
+              onNextMonth: () => {
+                this.shiftCalendarMonth(1);
+              },
+              onJumpToday: () => {
+                this.jumpCalendarToToday();
+              },
+              onSelectDate: (date: string) => {
+                this.selectedDate = date;
+                const p: DateParts = DateUtil.parseDateParts(date);
+                if (p.year !== this.calYear || p.month !== this.calMonth) {
+                  this.calYear = p.year;
+                  this.calMonth = p.month;
+                }
+                this.refreshViewState();
+              },
+              onTogglePeriodOnSelected: () => {
+                this.repo.togglePeriodDay(this.selectedDate).then(() => {
+                  this.refreshViewState();
+                  this.showToast('已更新当日经期标记');
+                });
+              },
+              onOpenSheetForSelected: () => {
+                this.openSheetForDate(this.selectedDate);
+              }
+            })
+          }.tabBar(this.TabBarItem(TAB_ITEMS[1]))
+
+          TabContent() {
+            InsightsTab({
+              stats: this.stats,
+              mode: this.settings.mode,
+              onDeletePeriod: (id: string) => {
+                this.confirmDeletePeriod(id);
+              }
+            })
+          }.tabBar(this.TabBarItem(TAB_ITEMS[2]))
+
+          TabContent() {
+            SettingsTab({
+              settings: this.settings,
+              widgetSnapshot: this.widgetSnapshot,
+              biometricAvailable: this.biometricAvailable,
+              periodCount: this.periodCount,
+              logCount: this.logCount,
+              onUpdateSettings: (next: UserSettings) => {
+                this.handleUpdateSettings(next);
+              },
+              onRequestEnablePin: () => {
+                this.pinOverlayMode = PinOverlayMode.SETUP;
+                this.pinOverlayVisible = true;
+              },
+              onRequestDisablePin: () => {
+                this.pinOverlayMode = PinOverlayMode.DISABLE;
+                this.pinOverlayVisible = true;
+              },
+              onExportBackup: () => {
+                this.handleExportBackup();
+              },
+              onImportBackup: () => {
+                this.handleImportBackup();
+              },
+              onLoadDemo: () => {
+                this.handleLoadDemo();
+              },
+              onRequestClearAll: () => {
+                this.confirmClearAllData();
+              }
+            })
+          }.tabBar(this.TabBarItem(TAB_ITEMS[3]))
+        }
+        .barBackgroundColor(AppColors.BG_CARD)
+        .barHeight(56)
+        .scrollable(false)
+        .onChange((index: number) => {
+          this.currentTab = index;
+          this.refreshViewState();
+        })
+        .layoutWeight(1)
+      }
+      .width('100%')
+      .height('100%')
+      .padding({ top: this.topSafeAreaHeight, bottom: this.bottomSafeAreaHeight })
+      .backgroundColor(AppColors.BG_CANVAS)
+      .bindSheet($$this.showRecordSheet, this.RecordSheetBuilder(), {
+        height: SheetSize.LARGE,
+        dragBar: true,
+        backgroundColor: AppColors.BG_CANVAS,
+        onDisappear: () => {
+          this.showRecordSheet = false;
+        }
+      })
+
+      // 锁屏遮罩（启动/后台返回触发）
+      if (this.appLocked && this.settings.privacyLockEnabled) {
+        PrivacyLockOverlay({
+          mode: PinOverlayMode.UNLOCK,
+          biometricEnabled: this.settings.biometricEnabled,
+          onVerifyPin: (pin: string): boolean => this.repo.verifyPin(pin),
+          onUnlocked: () => {
+            this.appLocked = false;
+          }
+        })
+      }
+
+      // PIN 设置 / 关闭遮罩
+      if (this.pinOverlayVisible) {
+        PrivacyLockOverlay({
+          mode: this.pinOverlayMode,
+          biometricEnabled: false,
+          onVerifyPin: (pin: string): boolean => this.repo.verifyPin(pin),
+          onPinConfigured: (pin: string) => {
+            this.repo.enablePinLock(pin).then(() => {
+              this.pinOverlayVisible = false;
+              this.refreshViewState();
+              this.showToast('应用隐私锁已开启');
+            });
+          },
+          onDisableConfirmed: () => {
+            this.repo.disablePinLock().then(() => {
+              this.pinOverlayVisible = false;
+              this.appLocked = false;
+              this.refreshViewState();
+              this.showToast('应用隐私锁已关闭');
+            });
+          },
+          onCancel: () => {
+            this.pinOverlayVisible = false;
+          }
+        })
+      }
+    }
+    .width('100%')
+    .height('100%')
+    .backgroundColor(AppColors.BG_CANVAS)
+  }
+}

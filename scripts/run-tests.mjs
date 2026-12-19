@@ -1,0 +1,606 @@
+#!/usr/bin/env node
+/**
+ * 素月 PureMoon 全功能自动化测试与 HarmonyOS ArkTS 静态审计脚本（零依赖，Node 22 原生执行）
+ * 覆盖：
+ *   1. 日期引擎、经期 CRUD/合并/拆分、加权周期、LH 强阳校准、BBT 3-over-6 覆盖线、DPO、42格月历、统计规律评分、桌面卡片全阶段脱敏、SHA-256 PIN、JSON 备份编解码
+ *   2. 全量配置文件解析、资源引用完整性、零网络权限红线
+ *   3. 严格 ArkTS 语法扫描、导入符号校验、桌面卡片约束、ArkUI 响应性最佳实践检查
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`  ✓ ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    console.error(`    ${err && err.message ? err.message : err}`);
+    failed++;
+  }
+}
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'puremoon-test-'));
+
+function copyEtsAsTs(relSrc, relDst) {
+  const srcPath = path.join(ROOT, relSrc);
+  const dstPath = path.join(tempDir, relDst);
+  fs.mkdirSync(path.dirname(dstPath), { recursive: true });
+  let content = fs.readFileSync(srcPath, 'utf8');
+  content = content.replace(/from\s+['"](\.[^'"]+)['"]/g, (_m, p) => {
+    return p.endsWith('.ts') ? `from '${p}'` : `from '${p}.ts'`;
+  });
+  fs.writeFileSync(dstPath, content, 'utf8');
+  return dstPath;
+}
+
+const modelTs = copyEtsAsTs('entry/src/main/ets/model/CycleModels.ets', 'model/CycleModels.ts');
+const dateTs = copyEtsAsTs('entry/src/main/ets/domain/DateUtil.ets', 'domain/DateUtil.ts');
+const hashTs = copyEtsAsTs('entry/src/main/ets/domain/PrivacyHash.ets', 'domain/PrivacyHash.ts');
+const engineTs = copyEtsAsTs('entry/src/main/ets/domain/CycleEngine.ets', 'domain/CycleEngine.ts');
+const codecTs = copyEtsAsTs('entry/src/main/ets/domain/BackupCodec.ets', 'domain/BackupCodec.ts');
+
+const {
+  BbtPoint,
+  CyclePhase,
+  DailyLog,
+  IntimacyType,
+  LhTestResult,
+  MucusType,
+  PeriodRecord,
+  TrackingMode,
+  UserSettings
+} = await import(pathToFileURL(modelTs).href);
+const { DateUtil } = await import(pathToFileURL(dateTs).href);
+const { PrivacyHash } = await import(pathToFileURL(hashTs).href);
+const { CycleEngine } = await import(pathToFileURL(engineTs).href);
+const { BackupCodec } = await import(pathToFileURL(codecTs).href);
+
+console.log('\n[1/4] 日期工具与数据模型测试...');
+
+test('DateUtil: 闰年、世纪年、大小月与非法日期校验', () => {
+  assert.equal(DateUtil.isValidDateString('2024-02-29'), true);
+  assert.equal(DateUtil.isValidDateString('2000-02-29'), true);
+  assert.equal(DateUtil.isValidDateString('2100-02-29'), false);
+  assert.equal(DateUtil.isValidDateString('2026-02-29'), false);
+  assert.equal(DateUtil.isValidDateString('2026-04-31'), false);
+  assert.equal(DateUtil.isValidDateString('2026-00-10'), false);
+  assert.equal(DateUtil.isValidDateString('2026-13-01'), false);
+  assert.equal(DateUtil.isValidDateString('not-a-date'), false);
+  assert.equal(DateUtil.isValidDateString('2026-12-19'), true);
+});
+
+test('DateUtil: 跨年/跨月加减、UTC 精确天差与周一首日星期', () => {
+  assert.equal(DateUtil.addDays('2026-12-30', 3), '2027-01-02');
+  assert.equal(DateUtil.addDays('2027-01-02', -3), '2026-12-30');
+  assert.equal(DateUtil.addDays('2024-02-28', 2), '2024-03-01');
+  assert.equal(DateUtil.diffDays('2026-02-28', '2026-03-01'), 1);
+  assert.equal(DateUtil.diffDays('2026-12-19', '2026-12-10'), -9);
+  assert.equal(DateUtil.weekdayMondayFirst('2026-12-19'), 5);
+  assert.equal(DateUtil.weekdayLabel('2026-12-19'), '周六');
+  const nextYm = DateUtil.shiftMonth(2026, 12, 1);
+  assert.deepEqual([nextYm.year, nextYm.month], [2027, 1]);
+  const prevYm = DateUtil.shiftMonth(2026, 1, -1);
+  assert.deepEqual([prevYm.year, prevYm.month], [2025, 12]);
+  assert.equal(DateUtil.formatShortChinese('2026-03-08'), '3月8日');
+  assert.equal(DateUtil.formatShortChinese('invalid'), '--');
+});
+
+test('DailyLog: hasAnyContent 全字段判定与 clone 深拷贝隔离', () => {
+  const empty = new DailyLog('2026-12-19');
+  assert.equal(empty.hasAnyContent(), false);
+
+  const blankNote = new DailyLog('2026-12-19', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '   ');
+  assert.equal(blankNote.hasAnyContent(), false);
+
+  const withSym = new DailyLog('2026-12-19', 0, 0, ['cramps']);
+  assert.equal(withSym.hasAnyContent(), true);
+  const cloned = withSym.clone();
+  cloned.symptoms.push('fatigue');
+  assert.equal(withSym.symptoms.length, 1, 'clone 后的 symptoms 数组应独立不污染原对象');
+
+  const withBbt = new DailyLog('2026-12-19', 0, 0, [], '', IntimacyType.NONE, 36.42);
+  assert.equal(withBbt.hasAnyContent(), true);
+  const withMucus = new DailyLog('2026-12-19', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.EGGWHITE);
+  assert.equal(withMucus.hasAnyContent(), true);
+});
+
+console.log('\n[2/4] 经期守护、科学备孕、排卵校准、体温曲线与日历统计测试...');
+
+test('经期规范化：乱序排序、反转日期修正、重叠/相邻自动合并', () => {
+  const out = CycleEngine.normalizePeriods([
+    new PeriodRecord('b', '2026-11-04', '2026-11-06'),
+    new PeriodRecord('a', '2026-11-01', '2026-11-03'),
+    new PeriodRecord('bad', 'invalid-date', '2026-11-10'),
+    new PeriodRecord('rev', '2026-12-05', '2026-12-01'),
+    new PeriodRecord('c', '2026-12-01', '2026-12-05')
+  ]);
+  assert.equal(out.length, 2);
+  assert.equal(out[0].startDate, '2026-11-01');
+  assert.equal(out[0].endDate, '2026-11-06');
+  assert.equal(out[1].startDate, '2026-12-01');
+  assert.equal(out[1].endDate, '2026-12-05');
+});
+
+test('一键开始/结束经期与日历单日切换（前延/后延/截头/截尾/中拆/重合/防误并/删除）', () => {
+  let periods = CycleEngine.startPeriodOnDate([], '2026-12-01', 5);
+  assert.equal(periods.length, 1);
+  assert.equal(periods[0].endDate, '2026-12-05');
+  assert.equal(periods[0].isConfirmedEnd, false);
+
+  // 提前在第 4 天结束
+  periods = CycleEngine.endPeriodOnDate(periods, '2026-12-04');
+  assert.equal(periods[0].endDate, '2026-12-04');
+  assert.equal(periods[0].isConfirmedEnd, true);
+
+  // 前一天延伸 & 后一天延伸
+  periods = CycleEngine.togglePeriodDay(periods, '2026-11-30', 5);
+  assert.equal(periods[0].startDate, '2026-11-30');
+  periods = CycleEngine.togglePeriodDay(periods, '2026-12-05', 5);
+  assert.equal(periods[0].endDate, '2026-12-05');
+
+  // 截头 & 截尾
+  periods = CycleEngine.togglePeriodDay(periods, '2026-11-30', 5);
+  assert.equal(periods[0].startDate, '2026-12-01');
+  periods = CycleEngine.togglePeriodDay(periods, '2026-12-05', 5);
+  assert.equal(periods[0].endDate, '2026-12-04');
+
+  // 中间拆分再补回自动合并
+  periods = CycleEngine.togglePeriodDay(periods, '2026-12-02', 5);
+  assert.equal(periods.length, 2);
+  periods = CycleEngine.togglePeriodDay(periods, '2026-12-02', 5);
+  assert.equal(periods.length, 1);
+
+  // 临近已有未来经期前 4 天标记时仅标单日避免误合并
+  const nearAdded = CycleEngine.togglePeriodDay([new PeriodRecord('f', '2026-12-20', '2026-12-24')], '2026-12-16', 5);
+  assert.equal(nearAdded.length, 2);
+  assert.equal(nearAdded[0].startDate, '2026-12-16');
+  assert.equal(nearAdded[0].endDate, '2026-12-16');
+
+  // 单日经期再次切换直接删除
+  const empty = CycleEngine.togglePeriodDay([new PeriodRecord('s', '2026-12-10', '2026-12-10')], '2026-12-10', 5);
+  assert.equal(empty.length, 0);
+});
+
+test('加权周期长度计算：近期权重更高且过滤 <15 天 / >90 天异常间隔', () => {
+  const periods = [
+    new PeriodRecord('p0', '2026-01-01', '2026-01-05'), // 120天异常间隔，忽略
+    new PeriodRecord('p1', '2026-05-01', '2026-05-05'),
+    new PeriodRecord('p2', '2026-05-29', '2026-06-02'), // 28
+    new PeriodRecord('p3', '2026-06-28', '2026-07-02'), // 30
+    new PeriodRecord('p4', '2026-07-29', '2026-08-02')  // 31
+  ];
+  assert.equal(CycleEngine.computeWeightedCycleLength(periods, 28), 30);
+  // 无足够记录回退默认值
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 32), 32);
+  assert.equal(CycleEngine.computeAveragePeriodLength(periods, 5), 5);
+});
+
+test('LH 排卵试纸强阳校准：仅当前周期强阳生效、忽略历史周期与弱阳', () => {
+  const periods = [
+    new PeriodRecord('p1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('p2', '2026-12-01', '2026-12-05')
+  ];
+  const logs = [
+    // 上一周期强阳不应干扰本周期
+    new DailyLog('2026-11-12', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.PEAK),
+    // 本周期弱阳不应触发校准
+    new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.WEAK),
+    // 本周期强阳（12-13 -> 排卵校准至 12-14）
+    new DailyLog('2026-12-13', 0, 0, [], '', IntimacyType.UNPROTECTED, 36.22, LhTestResult.PEAK)
+  ];
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const preds = CycleEngine.generatePredictions(periods, logs, settings, '2026-12-13', 3);
+
+  assert.equal(preds[0].calibratedByLh, true);
+  assert.equal(preds[0].ovulationDate, '2026-12-14');
+  assert.equal(preds[1].periodStart, '2026-12-28');
+
+  // 今日（12-13）处于强阳后高峰窗，摘要应标明试纸校准与排卵圆环日
+  const sum = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-13');
+  assert.equal(sum.phase, CyclePhase.FERTILE);
+  assert.equal(sum.calibratedByLh, true);
+  assert.ok(sum.phaseLabel.includes('试纸校准'));
+  assert.equal(sum.ovulationCycleDay, 14);
+});
+
+test('BBT 3-over-6 双相升温法：自动检测覆盖线并在无 LH 强阳时校准排卵日', () => {
+  const periods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const temps = [36.32, 36.28, 36.35, 36.30, 36.29, 36.33, 36.52, 36.56, 36.64];
+  const logs = temps.map((t, i) => new DailyLog(DateUtil.addDays('2026-12-06', i), 0, 0, [], '', IntimacyType.NONE, t));
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+
+  const stats = CycleEngine.computeStats(periods, logs, settings, '2026-12-15');
+  assert.equal(stats.bbtShiftDate, '2026-12-12');
+  assert.equal(stats.bbtCoverline, 36.4);
+
+  // 无 LH 强阳时，BBT 升温前一天（12-11）自动作为排卵校准日
+  const preds = CycleEngine.generatePredictions(periods, logs, settings, '2026-12-15', 2);
+  assert.equal(preds[0].calibratedByBbt, true);
+  assert.equal(preds[0].ovulationDate, '2026-12-11');
+
+  const ovulDaySummary = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-11');
+  assert.equal(ovulDaySummary.calibratedByBbt, true);
+  assert.ok(ovulDaySummary.phaseLabel.includes('体温校准'));
+
+  // 少于 9 个体温点不应误报升温
+  const shortPts = temps.slice(0, 7).map((t, i) => new BbtPoint(DateUtil.addDays('2026-12-06', i), t, i + 6));
+  assert.equal(CycleEngine.detectBbtShift(shortPts).detected, false);
+});
+
+test('未来日期误标经期时：当前周期锚点仍准确锁定在 <= today 的最近经期', () => {
+  const periods = [
+    new PeriodRecord('p1', '2026-12-01', '2026-12-05'),
+    new PeriodRecord('future', '2026-12-30', '2027-01-03')
+  ];
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const sum = CycleEngine.computeTodaySummary(periods, [], settings, '2026-12-15');
+  // 以 12-01 为锚点，12-15 是第 15 天排卵日，而不是被 12-30 未来经期误判为第 1 天
+  assert.equal(sum.cycleDay, 15);
+  assert.equal(sum.phase, CyclePhase.OVULATION);
+});
+
+test('全 7 种周期阶段（含经期守护与科学备孕）状态与卡片脱敏全覆盖校验', () => {
+  const forbiddenWords = ['经期', '大姨妈', '排卵', '易孕', '备孕', '受孕', 'DPO', '黄体', '卵泡', '早孕'];
+  const basePeriods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const scenarios = [
+    { name: 'EMPTY', periods: [], today: '2026-12-10', expected: CyclePhase.EMPTY },
+    { name: 'PERIOD', periods: basePeriods, today: '2026-12-03', expected: CyclePhase.PERIOD },
+    { name: 'FOLLICULAR', periods: basePeriods, today: '2026-12-08', expected: CyclePhase.FOLLICULAR },
+    { name: 'FERTILE', periods: basePeriods, today: '2026-12-13', expected: CyclePhase.FERTILE },
+    { name: 'OVULATION', periods: basePeriods, today: '2026-12-15', expected: CyclePhase.OVULATION },
+    { name: 'LUTEAL', periods: basePeriods, today: '2026-12-22', expected: CyclePhase.LUTEAL },
+    { name: 'DELAYED', periods: basePeriods, today: '2026-12-31', expected: CyclePhase.DELAYED }
+  ];
+
+  for (const mode of [TrackingMode.PERIOD, TrackingMode.CONCEPTION]) {
+    for (const sc of scenarios) {
+      const settings = new UserSettings(mode, 28, 5, 14);
+      settings.widgetPrivacyMask = true;
+      const sum = CycleEngine.computeTodaySummary(sc.periods, [], settings, sc.today);
+      assert.equal(sum.phase, sc.expected, `阶段不匹配 ${mode}/${sc.name}`);
+
+      const snap = CycleEngine.buildWidgetSnapshot(sum, settings);
+      assert.equal(snap.isMasked, true);
+      const allText = `${snap.phaseTitle} ${snap.mainCountText} ${snap.subText} ${snap.modeTag} ${snap.nextMilestoneText}`;
+      for (const bad of forbiddenWords) {
+        assert.equal(allText.includes(bad), false, `脱敏卡片 [${mode}/${sc.name}] 泄露敏感词 "${bad}": ${allText}`);
+      }
+      if (sc.expected === CyclePhase.DELAYED) {
+        assert.ok(snap.nextMilestoneText.includes('原节点'), `推迟态脱敏里程碑应提示原节点: ${snap.nextMilestoneText}`);
+      }
+    }
+  }
+});
+
+test('月历 42 格构建：经期模式隐藏易孕期开关、跨年月份与多状态微点', () => {
+  const periods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const logs = [
+    new DailyLog('2026-12-14', 0, 0, [], 'happy', IntimacyType.PROTECTED, 36.25, LhTestResult.POSITIVE)
+  ];
+  // 经期模式关闭显示易孕期
+  const hideFertSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14, false, '', '', false, false, false);
+  const cellsHidden = CycleEngine.buildMonthCalendar(2026, 12, periods, logs, hideFertSettings, '2026-12-19');
+  assert.equal(cellsHidden.length, 42);
+  assert.equal(cellsHidden.some(c => c.isFertile || c.isOvulation), false);
+  const dec14 = cellsHidden.find(c => c.date === '2026-12-14');
+  assert.equal(dec14.intimacy, IntimacyType.PROTECTED);
+  assert.equal(dec14.hasBbt, true);
+  assert.equal(dec14.lhResult, LhTestResult.POSITIVE);
+
+  // 备孕模式即使 showFertileInPeriodMode=false 也必须展示易孕期与排卵日
+  const conceptionSettings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14, false, '', '', false, false, false);
+  const cellsConception = CycleEngine.buildMonthCalendar(2026, 12, periods, logs, conceptionSettings, '2026-12-19');
+  assert.equal(cellsConception.some(c => c.isOvulation), true);
+
+  // 跨年 2027年1月应包含预测经期
+  const janCells = CycleEngine.buildMonthCalendar(2027, 1, periods, logs, conceptionSettings, '2026-12-19');
+  assert.equal(janCells.some(c => c.inCurrentMonth && c.isPredictedPeriod), true);
+});
+
+test('统计规律度三档评分（非常规律 / 基本规律 / 略有波动）与边界', () => {
+  const settings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14);
+
+  const regular = [
+    new PeriodRecord('1', '2026-08-01', '2026-08-05'),
+    new PeriodRecord('2', '2026-08-29', '2026-09-02'), // 28
+    new PeriodRecord('3', '2026-09-27', '2026-10-01'), // 29
+    new PeriodRecord('4', '2026-10-25', '2026-10-29')  // 28
+  ];
+  const sReg = CycleEngine.computeStats(regular, [], settings, '2026-11-01');
+  assert.equal(sReg.regularityLabel, '非常规律');
+  assert.ok(sReg.regularityScore >= 86);
+  assert.equal(sReg.history[0].cycleLength, 0);
+
+  const varied = [
+    new PeriodRecord('1', '2026-06-01', '2026-06-05'),
+    new PeriodRecord('2', '2026-06-24', '2026-06-28'), // 23
+    new PeriodRecord('3', '2026-08-03', '2026-08-07'), // 40
+    new PeriodRecord('4', '2026-08-27', '2026-08-31')  // 24
+  ];
+  const sVar = CycleEngine.computeStats(varied, [], settings, '2026-09-05');
+  assert.equal(sVar.regularityLabel, '略有波动');
+  assert.equal(sVar.shortestCycle, 23);
+  assert.equal(sVar.longestCycle, 40);
+});
+
+console.log('\n[3/4] 隐私锁 SHA-256 与离线 JSON 备份边界测试...');
+
+test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => {
+  assert.equal(
+    PrivacyHash.sha256Hex(''),
+    'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
+  );
+  assert.equal(
+    PrivacyHash.sha256Hex('abc'),
+    'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+  );
+  const s1 = PrivacyHash.generateSalt();
+  const s2 = PrivacyHash.generateSalt();
+  assert.equal(s1.length, 16);
+  assert.notEqual(s1, s2);
+  const h = PrivacyHash.hashPin('2026', s1);
+  assert.equal(PrivacyHash.verifyPin('2026', s1, h), true);
+  assert.equal(PrivacyHash.verifyPin('2025', s1, h), false);
+  assert.equal(PrivacyHash.verifyPin('12', s1, h), false);
+  assert.equal(PrivacyHash.verifyPin('2026', s1, ''), false);
+});
+
+test('BackupCodec: 完整往返、PIN 脱敏剥离、本机锁保留与脏数据清洗', () => {
+  const salt = PrivacyHash.generateSalt();
+  const hash = PrivacyHash.hashPin('2026', salt);
+  const srcSettings = new UserSettings(TrackingMode.CONCEPTION, 30, 6, 13, true, hash, salt, true, true, false);
+  const periods = [new PeriodRecord('p1', '2026-11-01', '2026-11-06', true, '正常')];
+  const logs = [new DailyLog('2026-11-15', 0, 1, ['cramps'], 'calm', IntimacyType.UNPROTECTED, 36.45, LhTestResult.PEAK, MucusType.EGGWHITE, '一切顺利', 1700000000)];
+
+  const exported = BackupCodec.encode(srcSettings, periods, logs, '2026-12-19');
+  assert.equal(exported.includes(hash), false);
+  assert.equal(exported.includes(salt), false);
+
+  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置
+  const targetSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14, true, 'local_hash', 'local_salt', true, false, true);
+  const decoded = BackupCodec.decode(exported, targetSettings);
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.payload.settings.privacyLockEnabled, true);
+  assert.equal(decoded.payload.settings.pinHash, 'local_hash');
+  assert.equal(decoded.payload.settings.mode, TrackingMode.CONCEPTION);
+  assert.equal(decoded.payload.settings.defaultCycleLength, 30);
+  assert.equal(decoded.payload.settings.lutealPhaseLength, 13);
+  assert.equal(decoded.payload.dailyLogs[0].bbtTemp, 36.45);
+
+  // 脏数据清洗：重复日期、非法 BBT、非法枚举、越界参数
+  const dirtyJson = JSON.stringify({
+    schemaVersion: 1,
+    appName: 'PureMoon',
+    settings: { defaultCycleLength: 999, lutealPhaseLength: 3 },
+    periods: [
+      { startDate: '2026-02-29', endDate: '2026-03-03' },
+      { startDate: '2026-12-01', endDate: '2026-12-05' }
+    ],
+    dailyLogs: [
+      { date: '2026-12-01', bbtTemp: 45.2, flowLevel: 99, intimacy: 'hack', lhResult: 'weird' },
+      { date: '2026-12-01', bbtTemp: 36.5 } // 重复日期应去重
+    ]
+  });
+  const cleaned = BackupCodec.decode(dirtyJson, new UserSettings());
+  assert.equal(cleaned.ok, true);
+  assert.equal(cleaned.payload.periods.length, 1);
+  assert.equal(cleaned.payload.dailyLogs.length, 1);
+  assert.equal(cleaned.payload.dailyLogs[0].bbtTemp, 0);
+  assert.equal(cleaned.payload.dailyLogs[0].flowLevel, 0);
+  assert.equal(cleaned.payload.dailyLogs[0].intimacy, IntimacyType.NONE);
+  assert.equal(cleaned.payload.settings.defaultCycleLength, 28);
+
+  // 异常拒绝
+  assert.equal(BackupCodec.decode('', new UserSettings()).ok, false);
+  assert.equal(BackupCodec.decode('{invalid', new UserSettings()).ok, false);
+  assert.equal(BackupCodec.decode('{"appName":"Other","schemaVersion":1}', new UserSettings()).ok, false);
+  assert.equal(BackupCodec.decode('{"appName":"PureMoon","schemaVersion":99}', new UserSettings()).ok, false);
+});
+
+console.log('\n[4/4] 鸿蒙工程配置、隐私红线与 ArkTS/ArkUI 严格规范审计...');
+
+function readJson(relPath) {
+  return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf8'));
+}
+
+test('全部 JSON / JSON5 配置文件语法正确', () => {
+  const files = [
+    'build-profile.json5',
+    'oh-package.json5',
+    'hvigor/hvigor-config.json5',
+    'code-linter.json5',
+    'AppScope/app.json5',
+    'AppScope/resources/base/element/string.json',
+    'AppScope/resources/base/media/layered_image.json',
+    'entry/build-profile.json5',
+    'entry/oh-package.json5',
+    'entry/src/main/module.json5',
+    'entry/src/main/resources/base/element/color.json',
+    'entry/src/main/resources/base/element/string.json',
+    'entry/src/main/resources/base/element/float.json',
+    'entry/src/main/resources/zh_CN/element/string.json',
+    'entry/src/main/resources/base/profile/main_pages.json',
+    'entry/src/main/resources/base/profile/form_config.json',
+    'entry/src/main/resources/base/media/layered_image.json'
+  ];
+  for (const f of files) {
+    assert.doesNotThrow(() => readJson(f), `解析失败: ${f}`);
+  }
+});
+
+test('隐私红线：零网络权限、加密数据库启用 S2 + encrypt:true', () => {
+  const mod = readJson('entry/src/main/module.json5');
+  const perms = (mod.module.requestPermissions || []).map(p => p.name);
+  assert.equal(perms.includes('ohos.permission.INTERNET'), false);
+  assert.equal(perms.includes('ohos.permission.GET_NETWORK_INFO'), false);
+
+  const dbCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  assert.ok(dbCode.includes('SecurityLevel.S2'));
+  assert.ok(dbCode.includes('encrypt: true'));
+});
+
+test('资源引用完整性：$string / $color / $media / $profile 全量解析到位', () => {
+  const appCfg = readJson('AppScope/app.json5');
+  const modCfg = readJson('entry/src/main/module.json5');
+  const formCfg = readJson('entry/src/main/resources/base/profile/form_config.json');
+  const pagesCfg = readJson('entry/src/main/resources/base/profile/main_pages.json');
+
+  const appStrings = new Set(readJson('AppScope/resources/base/element/string.json').string.map(s => s.name));
+  const entryStrings = new Set(readJson('entry/src/main/resources/base/element/string.json').string.map(s => s.name));
+  const entryColors = new Set(readJson('entry/src/main/resources/base/element/color.json').color.map(c => c.name));
+
+  assert.ok(appStrings.has(appCfg.app.label.replace('$string:', '')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/layered_image.json')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/background.png')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/foreground.png')));
+
+  assert.ok(entryStrings.has(modCfg.module.description.replace('$string:', '')));
+  const ab = modCfg.module.abilities[0];
+  assert.ok(entryStrings.has(ab.label.replace('$string:', '')));
+  assert.ok(entryStrings.has(ab.description.replace('$string:', '')));
+  assert.ok(entryColors.has(ab.startWindowBackground.replace('$color:', '')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ab.srcEntry)));
+  assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main/resources/base/media/startIcon.png')));
+
+  const ext = modCfg.module.extensionAbilities[0];
+  assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ext.srcEntry)));
+  assert.ok(entryStrings.has(ext.label.replace('$string:', '')));
+  assert.ok(entryStrings.has(ext.description.replace('$string:', '')));
+
+  const form = formCfg.forms[0];
+  assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', form.src)));
+  assert.ok(entryStrings.has(form.displayName.replace('$string:', '')));
+  assert.ok(entryStrings.has(form.description.replace('$string:', '')));
+
+  for (const page of pagesCfg.src) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main/ets', `${page}.ets`)));
+  }
+});
+
+function walkEts(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkEts(full, out);
+    } else if (entry.name.endsWith('.ets')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+const etsFiles = walkEts(path.join(ROOT, 'entry/src/main/ets'));
+
+test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用语法与悬空导入`, () => {
+  const issues = [];
+  const importRegex = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g;
+
+  for (const file of etsFiles) {
+    const rel = path.relative(ROOT, file);
+    const code = fs.readFileSync(file, 'utf8');
+    const stripped = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+
+    if (/:\s*any\b|\bas\s+any\b/.test(stripped)) issues.push(`${rel}: 禁止使用 any`);
+    if (/:\s*unknown\b|\bas\s+unknown\b/.test(stripped)) issues.push(`${rel}: 禁止使用 unknown`);
+    if (/\bfor\s*\([^)]*\bin\b/.test(stripped)) issues.push(`${rel}: 禁止使用 for...in`);
+    if (/\{\s*\.\.\./.test(stripped)) issues.push(`${rel}: 禁止使用对象展开 {...obj}`);
+    if (/\b(?:const|let|var)\s*\{[^}]+\}\s*=/.test(stripped)) issues.push(`${rel}: 禁止使用对象解构`);
+    if (/Color\.Transparent\.toString\(\)/.test(stripped)) issues.push(`${rel}: 禁止对枚举 Color.Transparent 调用 toString()`);
+
+    let match;
+    importRegex.lastIndex = 0;
+    while ((match = importRegex.exec(code)) !== null) {
+      const symbols = match[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0].trim()).filter(Boolean);
+      const targetRel = match[2];
+      const resolved = path.resolve(path.dirname(file), targetRel.endsWith('.ets') ? targetRel : `${targetRel}.ets`);
+      if (!fs.existsSync(resolved)) {
+        issues.push(`${rel}: 找不到导入文件 ${targetRel}`);
+        continue;
+      }
+      const targetCode = fs.readFileSync(resolved, 'utf8');
+      for (const sym of symbols) {
+        const exportPattern = new RegExp(`\\bexport\\s+(?:class|enum|interface|const|function|struct|type)\\s+${sym}\\b`);
+        if (!exportPattern.test(targetCode)) {
+          issues.push(`${rel}: ${targetRel} 未导出符号 ${sym}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(issues, [], `发现 ArkTS 规范问题:\n${issues.join('\n')}`);
+});
+
+test('ArkUI 响应性与生命周期最佳实践检查（防 @Builder 值传参失活 / 并发 init 竞态 / 全局 px2vp）', () => {
+  const issues = [];
+
+  // 检查页面与组件中的动态 @Builder 值传参反模式（仅允许无参或纯静态常量图例）
+  const reactiveTargets = [
+    ['entry/src/main/ets/components/DailyRecordSheet.ets', /private\s+ChoiceChip\s*\(/],
+    ['entry/src/main/ets/pages/TodayTab.ets', /private\s+QuickCard\s*\(/],
+    ['entry/src/main/ets/pages/CalendarTab.ets', /private\s+DetailRow\s*\(/],
+    ['entry/src/main/ets/pages/InsightsTab.ets', /private\s+MetricBox\s*\(/],
+    ['entry/src/main/ets/pages/SettingsTab.ets', /private\s+StepperRow\s*\(/]
+  ];
+  for (const [rel, badPat] of reactiveTargets) {
+    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    if (badPat.test(code)) {
+      issues.push(`${rel}: 存在值传递动态 @Builder，应改为 @Component 或 ForEach 内联确保状态更新刷新`);
+    }
+  }
+
+  // 检查 DailyRecordSheet 是否监听 targetDate 变化
+  const sheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
+  if (!sheetCode.includes("@Watch('syncFromInitialProps')")) {
+    issues.push('DailyRecordSheet.ets: 应通过 @Watch 监听 targetDate/initialLog 变化以支持跨日期复用');
+  }
+
+  // 检查 AppRepository init 并发去重
+  const repoCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  if (!repoCode.includes('initPromise')) {
+    issues.push('AppRepository.ets: 应使用 initPromise 防止 EntryAbility 与 Index 并发初始化竞态');
+  }
+
+  // 检查 EntryAbility 使用 win.getUIContext().px2vp
+  const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  if (!abilityCode.includes('getUIContext().px2vp')) {
+    issues.push('EntryAbility.ets: 应在 loadContent 后通过 win.getUIContext().px2vp 读取安全区');
+  }
+
+  // 检查 CycleWidgetCard.ets 严禁导入外部模块或定时器
+  const cardCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/widget/pages/CycleWidgetCard.ets'), 'utf8');
+  if (/^\s*import\s+/m.test(cardCode)) issues.push('CycleWidgetCard.ets: 卡片不应导入外部模块');
+  if (/\bsetTimeout\b|\bsetInterval\b/.test(cardCode)) issues.push('CycleWidgetCard.ets: 卡片禁止使用定时器');
+
+  // 检查层级点击与排版防穿透/防滑动冲突保护
+  const lockCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  if (!lockCode.includes('HitTestMode.Block') || !lockCode.includes('.zIndex(')) {
+    issues.push('PrivacyLockOverlay.ets: 锁屏遮罩需配置 HitTestMode.Block 与高 zIndex 防止底层点击穿透');
+  }
+  const indexCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  if (!indexCode.includes('onAppLockedChanged')) {
+    issues.push('Index.ets: 锁屏时应自动关闭已打开的 bindSheet 模态抽屉');
+  }
+  const calCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  if (!calCode.includes('enableScrollInteraction(false)')) {
+    issues.push('MonthCalendarView.ets: 日历 Grid 应关闭内部滑动避免与外层 Scroll 抢占手势');
+  }
+
+  assert.deepEqual(issues, [], `发现 ArkUI 最佳实践问题:\n${issues.join('\n')}`);
+});
+
+fs.rmSync(tempDir, { recursive: true, force: true });
+
+console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);
+if (failed > 0) {
+  process.exit(1);
+}

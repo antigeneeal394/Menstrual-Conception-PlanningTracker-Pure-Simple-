@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "素月纯净经期与备孕离线记录模块"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "素月 PureMoon 主界面"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "素月"
+    },
+    {
+      "name": "widget_display_name",
+      "value": "素月周期卡片"
+    },
+    {
+      "name": "widget_desc",
+      "value": "在桌面查看当前周期阶段与下次经期/易孕期倒计时（支持隐私脱敏）"
+    },
+    {
+      "name": "biometric_reason",
+      "value": "用于解锁应用隐私锁，保护您的个人生理与备孕记录"
+    }
+  ]
+}
