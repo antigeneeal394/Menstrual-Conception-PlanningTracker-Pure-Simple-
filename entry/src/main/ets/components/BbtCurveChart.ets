@@ -198,12 +198,14 @@ export struct BbtCurveChart {
 
   build() {
     Column({ space: 8 }) {
-      Row() {
+      Row({ space: 8 }) {
         Text('基础体温（BBT）与排卵曲线')
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor(AppColors.INK_PRIMARY)
-        Blank()
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.coverline > 0) {
           Text('双相升温已确认')
             .fontSize(11)
@@ -211,10 +213,12 @@ export struct BbtCurveChart {
             .backgroundColor(AppColors.AMBER_SOFT)
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .borderRadius(AppMetrics.RADIUS_PILL)
+            .maxLines(1)
         } else {
           Text('℃ · 本周期')
             .fontSize(11)
             .fontColor(AppColors.INK_MUTED)
+            .maxLines(1)
         }
       }
       .width('100%')
@@ -224,6 +228,7 @@ export struct BbtCurveChart {
           Text('连续记录 2 天以上晨起体温后自动绘制 BBT 曲线')
             .fontSize(13)
             .fontColor(AppColors.INK_SECONDARY)
+            .textAlign(TextAlign.Center)
           Text('排卵后基础体温通常会上升 0.3~0.5℃，结合 LH 强阳更易锁定受孕窗')
             .fontSize(11)
             .fontColor(AppColors.INK_MUTED)
@@ -250,18 +255,20 @@ export struct BbtCurveChart {
             }
           })
           .onReady(() => {
+            if (this.ctx.width > 0) {
+              this.canvasWidth = this.ctx.width;
+            }
             this.ready = true;
             this.drawChart();
           })
 
-        Row({ space: 14 }) {
+        Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {
           this.MiniLegend(AppColors.SAGE, '体温折线')
           this.MiniLegend(AppColors.SAGE_TINT, '易孕期')
           this.MiniLegend(AppColors.AMBER, 'LH强阳/覆盖线')
           this.MiniLegend(AppColors.CORAL, '备孕同房')
         }
         .width('100%')
-        .justifyContent(FlexAlign.Center)
         .padding({ top: 2 })
       }
     }
@@ -284,5 +291,6 @@ export struct BbtCurveChart {
         .fontSize(10)
         .fontColor(AppColors.INK_MUTED)
     }
+    .margin({ left: 6, right: 6, bottom: 4 })
   }
 }

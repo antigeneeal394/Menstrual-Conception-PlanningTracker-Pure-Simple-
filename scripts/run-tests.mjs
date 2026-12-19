@@ -594,6 +594,25 @@ test('ArkUI 响应性与生命周期最佳实践检查（防 @Builder 值传参�
   if (!calCode.includes('enableScrollInteraction(false)')) {
     issues.push('MonthCalendarView.ets: 日历 Grid 应关闭内部滑动避免与外层 Scroll 抢占手势');
   }
+  const calTabCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  if (!calTabCode.includes('minHeight: 44')) {
+    issues.push('CalendarTab.ets: 经期快捷切换行应保留 >=44vp 整行点击热区');
+  }
+  const bbtChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
+  if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap')) {
+    issues.push('BbtCurveChart.ets: 应同步 ctx.width 并使用可换行 Flex 图例避免窄屏溢出');
+  }
+  const trendChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleTrendChart.ets'), 'utf8');
+  if (!trendChartCode.includes('this.ctx.width')) {
+    issues.push('CycleTrendChart.ets: 应在 onReady 中同步 ctx.width 避免首帧宽度错位');
+  }
+  const widgetPrevCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/WidgetPreviewCard.ets'), 'utf8');
+  if (!widgetPrevCode.includes('.layoutWeight(5)') || !widgetPrevCode.includes('.layoutWeight(7)')) {
+    issues.push('WidgetPreviewCard.ets: 2x2 / 2x4 预览卡片应使用比例 layoutWeight 适配窄屏与宽屏');
+  }
+  if (!sheetCode.includes('.minFontSize(10)') || !sheetCode.includes('.minFontSize(13)')) {
+    issues.push('DailyRecordSheet.ets: 同房选项与 BBT 体温读数需设置 minFontSize + maxLines(1) 防止窄屏换行');
+  }
 
   assert.deepEqual(issues, [], `发现 ArkUI 最佳实践问题:\n${issues.join('\n')}`);
 });

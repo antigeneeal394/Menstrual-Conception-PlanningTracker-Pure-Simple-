@@ -59,7 +59,7 @@ export struct WidgetPreviewCard {
             .backgroundColor('#EFEAE4')
             .margin({ top: 8 })
         }
-        .width(126)
+        .layoutWeight(5)
         .height(128)
         .padding(12)
         .backgroundColor(AppColors.BG_CARD)
@@ -113,7 +113,7 @@ export struct WidgetPreviewCard {
             .backgroundColor('#EFEAE4')
             .margin({ top: 8 })
         }
-        .layoutWeight(1)
+        .layoutWeight(7)
         .height(128)
         .padding(12)
         .backgroundColor(AppColors.BG_CARD)

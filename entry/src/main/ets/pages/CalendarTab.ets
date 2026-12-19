@@ -216,24 +216,28 @@ export struct CalendarTab {
           }
           .width('100%')
 
-          // 一键切换经期标记
-          Row() {
+          // 一键切换经期标记（整行热区响应，避免窄文本难以点中）
+          Row({ space: 8 }) {
             Text(this.findSelectedCell()?.isRecordedPeriod ? '当日已标记为经期' : '未标记经期')
               .fontSize(13)
               .fontColor(AppColors.INK_SECONDARY)
-            Blank()
+              .layoutWeight(1)
             Text(this.findSelectedCell()?.isRecordedPeriod ? '取消当日经期' : '+ 标记当日经期')
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
               .fontColor(AppColors.CORAL_DEEP)
-              .onClick(() => {
-                this.onTogglePeriodOnSelected();
-              })
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .backgroundColor(AppColors.CORAL_SOFT)
+              .borderRadius(AppMetrics.RADIUS_PILL)
           }
           .width('100%')
-          .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+          .constraintSize({ minHeight: 44 })
+          .padding({ left: 12, right: 10, top: 6, bottom: 6 })
           .backgroundColor(AppColors.BG_SOFT)
           .borderRadius(AppMetrics.RADIUS_MD)
+          .onClick(() => {
+            this.onTogglePeriodOnSelected();
+          })
 
           if (this.selectedLog.hasAnyContent()) {
             Column() {

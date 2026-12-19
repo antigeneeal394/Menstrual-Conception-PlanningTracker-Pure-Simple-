@@ -165,7 +165,7 @@ export struct DailyRecordSheet {
 
   @Builder
   private SectionTitle(title: string, subtitle: string = '') {
-    Row() {
+    Row({ space: 8 }) {
       Text(title)
         .fontSize(14)
         .fontWeight(FontWeight.Bold)
@@ -174,7 +174,9 @@ export struct DailyRecordSheet {
         Text(subtitle)
           .fontSize(11)
           .fontColor(AppColors.INK_MUTED)
-          .margin({ left: 8 })
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
     }
     .width('100%')
@@ -291,6 +293,9 @@ export struct DailyRecordSheet {
                 .height(38)
                 .textAlign(TextAlign.Center)
                 .fontSize(13)
+                .minFontSize(10)
+                .maxFontSize(13)
+                .maxLines(1)
                 .fontWeight(this.intimacy === item.value ? FontWeight.Bold : FontWeight.Normal)
                 .fontColor(this.intimacy === item.value ? AppColors.INK_ON_ACCENT : AppColors.INK_PRIMARY)
                 .backgroundColor(this.intimacy === item.value ? item.color : AppColors.BG_CARD)
@@ -304,10 +309,11 @@ export struct DailyRecordSheet {
           .width('100%')
 
           this.SectionTitle('基础体温 BBT', '晨起静息舌下测量，用于绘制双相升温线')
-          Row({ space: 10 }) {
-            Button('- 0.05')
-              .height(38)
-              .fontSize(13)
+          Row({ space: 6 }) {
+            Button('-0.05')
+              .height(36)
+              .padding({ left: 10, right: 10 })
+              .fontSize(12)
               .fontColor(AppColors.INK_PRIMARY)
               .backgroundColor(AppColors.BG_SOFT)
               .borderRadius(AppMetrics.RADIUS_MD)
@@ -317,16 +323,20 @@ export struct DailyRecordSheet {
 
             Column() {
               Text(this.bbtTemp >= 35.0 ? `${this.bbtTemp.toFixed(2)} ℃` : '未记录')
-                .fontSize(18)
+                .fontSize(17)
+                .minFontSize(13)
+                .maxFontSize(17)
+                .maxLines(1)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.bbtTemp >= 35.0 ? AppColors.SAGE_DEEP : AppColors.INK_MUTED)
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Center)
 
-            Button('+ 0.05')
-              .height(38)
-              .fontSize(13)
+            Button('+0.05')
+              .height(36)
+              .padding({ left: 10, right: 10 })
+              .fontSize(12)
               .fontColor(AppColors.INK_PRIMARY)
               .backgroundColor(AppColors.BG_SOFT)
               .borderRadius(AppMetrics.RADIUS_MD)
@@ -336,7 +346,8 @@ export struct DailyRecordSheet {
 
             if (this.bbtTemp >= 35.0) {
               Button('清除')
-                .height(38)
+                .height(36)
+                .padding({ left: 10, right: 10 })
                 .fontSize(12)
                 .fontColor(AppColors.INK_SECONDARY)
                 .backgroundColor(AppColors.BG_CARD)

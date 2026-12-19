@@ -79,11 +79,6 @@ export struct CycleTrendChart {
     this.ctx.stroke();
     this.ctx.restore();
 
-    this.ctx.font = '10vp sans-serif';
-    this.ctx.fillStyle = AppColors.SAGE_DEEP;
-    this.ctx.textAlign = 'right';
-    this.ctx.fillText(`均值 ${this.averageCycleLength}天`, w - padX, avgY - 4);
-
     // 绘制圆角柱
     const slotW: number = chartW / items.length;
     const barW: number = Math.min(28, slotW * 0.48);
@@ -128,15 +123,17 @@ export struct CycleTrendChart {
 
   build() {
     Column({ space: 8 }) {
-      Row() {
+      Row({ space: 8 }) {
         Text('近期周期长度趋势')
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor(AppColors.INK_PRIMARY)
-        Blank()
-        Text('单位：天')
+          .layoutWeight(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(`均值 ${this.averageCycleLength} 天`)
           .fontSize(11)
-          .fontColor(AppColors.INK_MUTED)
+          .fontColor(AppColors.SAGE_DEEP)
       }
       .width('100%')
 
@@ -145,12 +142,15 @@ export struct CycleTrendChart {
           Text('记录至少 2 次经期后自动生成周期趋势图')
             .fontSize(13)
             .fontColor(AppColors.INK_SECONDARY)
+            .textAlign(TextAlign.Center)
           Text('算法将采用近 6 次周期加权平均，越记录越贴合你的真实节律')
             .fontSize(11)
             .fontColor(AppColors.INK_MUTED)
+            .textAlign(TextAlign.Center)
         }
         .width('100%')
         .height(120)
+        .padding({ left: 16, right: 16 })
         .justifyContent(FlexAlign.Center)
         .alignItems(HorizontalAlign.Center)
         .backgroundColor(AppColors.BG_SOFT)
@@ -169,6 +169,9 @@ export struct CycleTrendChart {
             }
           })
           .onReady(() => {
+            if (this.ctx.width > 0) {
+              this.canvasWidth = this.ctx.width;
+            }
             this.ready = true;
             this.drawChart();
           })

@@ -110,7 +110,7 @@ export struct TodayTab {
     Scroll() {
       Column({ space: AppMetrics.SECTION_GAP }) {
         // 顶部日期 + 模式切换胶囊
-        Row() {
+        Row({ space: 10 }) {
           Column({ space: 2 }) {
             Text('素月')
               .fontSize(22)
@@ -119,10 +119,11 @@ export struct TodayTab {
             Text(DateUtil.formatShortChinese(this.summary.today) + ' · ' + DateUtil.weekdayLabel(this.summary.today))
               .fontSize(12)
               .fontColor(AppColors.INK_SECONDARY)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
+          .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)
-
-          Blank()
 
           // 经期守护 / 科学备孕 一键切换
           Row({ space: 2 }) {
@@ -192,6 +193,8 @@ export struct TodayTab {
                 : (this.summary.calibratedByBbt ? '排卵日 · 体温校准' : '预计排卵日'))
                 .fontSize(12)
                 .fontColor(AppColors.INK_SECONDARY)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(DateUtil.formatShortChinese(this.summary.nextOvulationDate))
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
@@ -201,6 +204,8 @@ export struct TodayTab {
                 : (this.summary.daysUntilOvulation >= 0 ? `距离还有 ${this.summary.daysUntilOvulation} 天` : '本周期已过排卵'))
                 .fontSize(11)
                 .fontColor(AppColors.INK_MUTED)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
             .padding(14)
@@ -221,6 +226,7 @@ export struct TodayTab {
           Text('点击任意项补记 ›')
             .fontSize(12)
             .fontColor(AppColors.INK_MUTED)
+            .padding({ left: 10, top: 6, bottom: 6 })
             .onClick(() => {
               this.onOpenTodaySheet();
             })
@@ -272,6 +278,8 @@ export struct TodayTab {
           Text('纯离线本地加密存储 · 无账号 · 无广告 · 零网络权限')
             .fontSize(11)
             .fontColor(AppColors.INK_MUTED)
+            .flexShrink(1)
+            .textAlign(TextAlign.Center)
         }
         .width('100%')
         .justifyContent(FlexAlign.Center)
