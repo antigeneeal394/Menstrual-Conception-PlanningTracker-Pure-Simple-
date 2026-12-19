@@ -13,6 +13,10 @@ const KEY_PIN_SALT: string = 'pin_salt';
 const KEY_BIOMETRIC: string = 'biometric_enabled';
 const KEY_WIDGET_MASK: string = 'widget_privacy_mask';
 const KEY_SHOW_FERTILE: string = 'show_fertile_in_period_mode';
+const KEY_PERIOD_REMIND_DAYS: string = 'period_reminder_days';
+const KEY_OVUL_REMIND: string = 'ovulation_reminder_enabled';
+const KEY_FOLIC_REMIND: string = 'folic_reminder_enabled';
+const KEY_PREG_LMP: string = 'pregnancy_lmp_date';
 const KEY_WIDGET_SNAPSHOT: string = 'widget_snapshot_json';
 
 /**
@@ -51,9 +55,12 @@ export class SettingsStore {
   async loadSettings(): Promise<UserSettings> {
     const p: preferences.Preferences = this.requirePrefs();
     const modeVal: string = (await p.get(KEY_MODE, TrackingMode.PERIOD)) as string;
-    const mode: TrackingMode = modeVal === TrackingMode.CONCEPTION
-      ? TrackingMode.CONCEPTION
-      : TrackingMode.PERIOD;
+    let mode: TrackingMode = TrackingMode.PERIOD;
+    if (modeVal === TrackingMode.CONCEPTION) {
+      mode = TrackingMode.CONCEPTION;
+    } else if (modeVal === TrackingMode.PREGNANCY) {
+      mode = TrackingMode.PREGNANCY;
+    }
     const defaultCycleLen: number = (await p.get(KEY_CYCLE_LEN, 28)) as number;
     const defaultPeriodLen: number = (await p.get(KEY_PERIOD_LEN, 5)) as number;
     const lutealLen: number = (await p.get(KEY_LUTEAL_LEN, 14)) as number;
@@ -63,6 +70,10 @@ export class SettingsStore {
     const biometric: boolean = (await p.get(KEY_BIOMETRIC, false)) as boolean;
     const widgetMask: boolean = (await p.get(KEY_WIDGET_MASK, false)) as boolean;
     const showFertile: boolean = (await p.get(KEY_SHOW_FERTILE, true)) as boolean;
+    const periodRemindDays: number = (await p.get(KEY_PERIOD_REMIND_DAYS, 2)) as number;
+    const ovulRemind: boolean = (await p.get(KEY_OVUL_REMIND, true)) as boolean;
+    const folicRemind: boolean = (await p.get(KEY_FOLIC_REMIND, true)) as boolean;
+    const pregLmp: string = (await p.get(KEY_PREG_LMP, '')) as string;
 
     return new UserSettings(
       mode,
@@ -74,7 +85,11 @@ export class SettingsStore {
       pinSalt,
       biometric,
       widgetMask,
-      showFertile
+      showFertile,
+      periodRemindDays,
+      ovulRemind,
+      folicRemind,
+      pregLmp
     );
   }
 
@@ -90,6 +105,10 @@ export class SettingsStore {
     await p.put(KEY_BIOMETRIC, settings.biometricEnabled);
     await p.put(KEY_WIDGET_MASK, settings.widgetPrivacyMask);
     await p.put(KEY_SHOW_FERTILE, settings.showFertileInPeriodMode);
+    await p.put(KEY_PERIOD_REMIND_DAYS, settings.periodReminderDays);
+    await p.put(KEY_OVUL_REMIND, settings.ovulationReminderEnabled);
+    await p.put(KEY_FOLIC_REMIND, settings.folicReminderEnabled);
+    await p.put(KEY_PREG_LMP, settings.pregnancyLmpDate);
     await p.flush();
   }
 

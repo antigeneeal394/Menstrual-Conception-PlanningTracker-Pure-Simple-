@@ -37,7 +37,10 @@ const SQL_CREATE_LOGS: string =
   'lh_result TEXT DEFAULT "none", ' +
   'mucus TEXT DEFAULT "none", ' +
   'note TEXT DEFAULT "", ' +
-  'updated_at INTEGER NOT NULL DEFAULT 0)';
+  'updated_at INTEGER NOT NULL DEFAULT 0, ' +
+  'water_cups INTEGER NOT NULL DEFAULT 0, ' +
+  'folic_acid INTEGER NOT NULL DEFAULT 0, ' +
+  'weight_kg REAL NOT NULL DEFAULT 0)';
 
 const SQL_CREATE_FORMS: string =
   'CREATE TABLE IF NOT EXISTS widget_forms (' +
@@ -78,8 +81,19 @@ export class CycleDatabase {
     await db.executeSql(SQL_CREATE_PERIODS);
     await db.executeSql(SQL_CREATE_LOGS);
     await db.executeSql(SQL_CREATE_FORMS);
+    await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN water_cups INTEGER NOT NULL DEFAULT 0');
+    await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN folic_acid INTEGER NOT NULL DEFAULT 0');
+    await this.safeAddColumn(db, 'ALTER TABLE daily_logs ADD COLUMN weight_kg REAL NOT NULL DEFAULT 0');
     this.store = db;
     hilog.info(LOG_DOMAIN, LOG_TAG, 'Encrypted RDB store initialized successfully.');
+  }
+
+  private async safeAddColumn(db: relationalStore.RdbStore, sql: string): Promise<void> {
+    try {
+      await db.executeSql(sql);
+    } catch (_err) {
+      // Column already exists on fresh or already-migrated databases
+    }
   }
 
   private requireStore(): relationalStore.RdbStore {
@@ -154,6 +168,12 @@ export class CycleDatabase {
         const mucusRaw: string = resultSet.getString(resultSet.getColumnIndex('mucus'));
         const note: string = resultSet.getString(resultSet.getColumnIndex('note'));
         const updatedAt: number = resultSet.getLong(resultSet.getColumnIndex('updated_at'));
+        const waterIdx: number = resultSet.getColumnIndex('water_cups');
+        const folicIdx: number = resultSet.getColumnIndex('folic_acid');
+        const weightIdx: number = resultSet.getColumnIndex('weight_kg');
+        const waterCups: number = waterIdx >= 0 ? resultSet.getLong(waterIdx) : 0;
+        const folicAcid: boolean = folicIdx >= 0 ? resultSet.getLong(folicIdx) === 1 : false;
+        const weightKg: number = weightIdx >= 0 ? resultSet.getDouble(weightIdx) : 0;
 
         list.push(new DailyLog(
           date,
@@ -166,7 +186,10 @@ export class CycleDatabase {
           this.parseLh(lhRaw),
           this.parseMucus(mucusRaw),
           note,
-          updatedAt
+          updatedAt,
+          waterCups,
+          folicAcid,
+          weightKg
         ));
       }
     } finally {
@@ -195,7 +218,10 @@ export class CycleDatabase {
           'lh_result': log.lhResult,
           'mucus': log.mucus,
           'note': log.note,
-          'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now()
+          'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now(),
+          'water_cups': log.waterCups,
+          'folic_acid': log.folicAcidTaken ? 1 : 0,
+          'weight_kg': log.weightKg
         };
         await db.insert(TABLE_LOGS, bucket);
       }
@@ -229,7 +255,10 @@ export class CycleDatabase {
           'lh_result': log.lhResult,
           'mucus': log.mucus,
           'note': log.note,
-          'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now()
+          'updated_at': log.updatedAt > 0 ? log.updatedAt : Date.now(),
+          'water_cups': log.waterCups,
+          'folic_acid': log.folicAcidTaken ? 1 : 0,
+          'weight_kg': log.weightKg
         };
         await db.insert(TABLE_LOGS, bucket);
       }

@@ -1,4 +1,11 @@
-import { CycleHistoryItem, CycleStats, TrackingMode } from '../model/CycleModels';
+import {
+  CycleHistoryItem,
+  CycleStats,
+  HealthCheckItem,
+  HealthCheckStatus,
+  SymptomFrequencyItem,
+  TrackingMode
+} from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
 import { BbtCurveChart } from '../components/BbtCurveChart';
 import { CycleTrendChart } from '../components/CycleTrendChart';
@@ -18,11 +25,15 @@ struct StatMetricBox {
         .fontColor(AppColors.INK_SECONDARY)
       Text(this.value)
         .fontSize(20)
+        .minFontSize(14)
+        .maxFontSize(20)
+        .maxLines(1)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.accent)
       Text(this.sub)
         .fontSize(10)
         .fontColor(AppColors.INK_MUTED)
+        .maxLines(1)
     }
     .layoutWeight(1)
     .padding({ top: 14, bottom: 14, left: 8, right: 8 })
@@ -34,7 +45,7 @@ struct StatMetricBox {
 }
 
 /**
- * 「趋势」统计与备孕曲线分析标签页
+ * 「趋势」统计、健康体检报告与备孕曲线分析标签页
  */
 @Component
 export struct InsightsTab {
@@ -42,6 +53,36 @@ export struct InsightsTab {
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
 
   onDeletePeriod: (periodId: string) => void = (_id: string) => {};
+
+  private checkBadgeText(status: HealthCheckStatus): string {
+    if (status === HealthCheckStatus.NORMAL) {
+      return '正常';
+    }
+    if (status === HealthCheckStatus.ATTENTION) {
+      return '需关注';
+    }
+    return '待累计';
+  }
+
+  private checkBadgeColor(status: HealthCheckStatus): string {
+    if (status === HealthCheckStatus.NORMAL) {
+      return AppColors.SAGE_DEEP;
+    }
+    if (status === HealthCheckStatus.ATTENTION) {
+      return AppColors.CORAL_DEEP;
+    }
+    return AppColors.INK_MUTED;
+  }
+
+  private checkBadgeBg(status: HealthCheckStatus): string {
+    if (status === HealthCheckStatus.NORMAL) {
+      return AppColors.SAGE_SOFT;
+    }
+    if (status === HealthCheckStatus.ATTENTION) {
+      return AppColors.CORAL_SOFT;
+    }
+    return AppColors.BG_SOFT;
+  }
 
   build() {
     Scroll() {
@@ -82,6 +123,73 @@ export struct InsightsTab {
         }
         .width('100%')
 
+        // 美柚经典：4 维周期健康自检报告
+        if (this.stats.healthChecks.length > 0) {
+          Column({ space: 10 }) {
+            Row({ space: 8 }) {
+              Text('周期健康自检报告')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppColors.INK_PRIMARY)
+                .layoutWeight(1)
+              if (this.stats.habits.latestWeightKg >= 30.0) {
+                Text(`最新体重 ${this.stats.habits.latestWeightKg.toFixed(1)}kg`)
+                  .fontSize(11)
+                  .fontColor(AppColors.SAGE_DEEP)
+                  .backgroundColor(AppColors.SAGE_SOFT)
+                  .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+              }
+            }
+            .width('100%')
+
+            ForEach(this.stats.healthChecks, (item: HealthCheckItem) => {
+              Column({ space: 4 }) {
+                Row({ space: 8 }) {
+                  Text(item.title)
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(AppColors.INK_PRIMARY)
+                  Text(item.valueText)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.checkBadgeColor(item.status))
+                    .layoutWeight(1)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(this.checkBadgeText(item.status))
+                    .fontSize(10)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.checkBadgeColor(item.status))
+                    .backgroundColor(this.checkBadgeBg(item.status))
+                    .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                    .borderRadius(AppMetrics.RADIUS_PILL)
+                }
+                .width('100%')
+
+                Text(item.advice)
+                  .fontSize(11)
+                  .fontColor(AppColors.INK_SECONDARY)
+                  .width('100%')
+              }
+              .width('100%')
+              .padding({ top: 8, bottom: 8 })
+              .border({ width: { top: 1 }, color: AppColors.DIVIDER })
+            }, (item: HealthCheckItem) => `${item.title}_${item.valueText}_${item.status}`)
+
+            Text('以上自检基于本机记录与一般生理常识，仅供参考，不替代专业医疗诊断。')
+              .fontSize(10)
+              .fontColor(AppColors.INK_MUTED)
+              .width('100%')
+              .padding({ top: 2 })
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(AppColors.BG_CARD)
+          .borderRadius(AppMetrics.RADIUS_LG)
+          .border({ width: 1, color: AppColors.BORDER_LIGHT })
+        }
+
         // 备孕模式优先展示 BBT + LH 曲线；经期模式优先展示周期长度趋势
         if (this.mode === TrackingMode.CONCEPTION) {
           BbtCurveChart({
@@ -104,6 +212,58 @@ export struct InsightsTab {
             shiftDate: this.stats.bbtShiftDate
           })
         }
+
+        // 美柚经典：常见体感 Top 5 频率排行
+        Column({ space: 10 }) {
+          Row() {
+            Text('常见体感频率排行')
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(AppColors.INK_PRIMARY)
+            Blank()
+            Text('Top 5')
+              .fontSize(11)
+              .fontColor(AppColors.INK_MUTED)
+          }
+          .width('100%')
+
+          if (this.stats.symptomTop.length === 0) {
+            Text('记录身体体感后，这里会自动统计最常出现的症状规律。')
+              .fontSize(12)
+              .fontColor(AppColors.INK_MUTED)
+              .width('100%')
+              .padding({ top: 6, bottom: 6 })
+          } else {
+            ForEach(this.stats.symptomTop, (sym: SymptomFrequencyItem) => {
+              Column({ space: 5 }) {
+                Row() {
+                  Text(sym.label)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(AppColors.INK_PRIMARY)
+                  Blank()
+                  Text(`${sym.count} 次`)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(AppColors.CORAL_DEEP)
+                }
+                .width('100%')
+
+                Progress({ value: sym.ratioPercent, total: 100, type: ProgressType.Linear })
+                  .width('100%')
+                  .height(6)
+                  .color(AppColors.CORAL)
+                  .backgroundColor(AppColors.BG_SOFT)
+              }
+              .width('100%')
+            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}`)
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor(AppColors.BG_CARD)
+        .borderRadius(AppMetrics.RADIUS_LG)
+        .border({ width: 1, color: AppColors.BORDER_LIGHT })
 
         // 历史经期明细列表
         Column({ space: 10 }) {

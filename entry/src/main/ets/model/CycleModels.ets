@@ -4,7 +4,8 @@
 
 export enum TrackingMode {
   PERIOD = 'period',
-  CONCEPTION = 'conception'
+  CONCEPTION = 'conception',
+  PREGNANCY = 'pregnancy'
 }
 
 export enum CyclePhase {
@@ -14,7 +15,8 @@ export enum CyclePhase {
   FERTILE = 'fertile',
   OVULATION = 'ovulation',
   LUTEAL = 'luteal',
-  DELAYED = 'delayed'
+  DELAYED = 'delayed',
+  PREGNANCY = 'pregnancy'
 }
 
 export enum IntimacyType {
@@ -112,6 +114,9 @@ export class DailyLog {
   mucus: MucusType;
   note: string;
   updatedAt: number;
+  waterCups: number; // 每日饮水杯数 0 ~ 12（目标 8 杯）
+  folicAcidTaken: boolean; // 备孕/孕期每日叶酸打卡
+  weightKg: number; // 0 表示未记录，有效范围 30.0 ~ 150.0
 
   constructor(
     date: string,
@@ -124,7 +129,10 @@ export class DailyLog {
     lhResult: LhTestResult = LhTestResult.NONE,
     mucus: MucusType = MucusType.NONE,
     note: string = '',
-    updatedAt: number = 0
+    updatedAt: number = 0,
+    waterCups: number = 0,
+    folicAcidTaken: boolean = false,
+    weightKg: number = 0
   ) {
     this.date = date;
     this.flowLevel = flowLevel;
@@ -137,6 +145,9 @@ export class DailyLog {
     this.mucus = mucus;
     this.note = note;
     this.updatedAt = updatedAt;
+    this.waterCups = waterCups;
+    this.folicAcidTaken = folicAcidTaken;
+    this.weightKg = weightKg;
   }
 
   hasAnyContent(): boolean {
@@ -148,7 +159,10 @@ export class DailyLog {
       this.bbtTemp > 0 ||
       this.lhResult !== LhTestResult.NONE ||
       this.mucus !== MucusType.NONE ||
-      this.note.trim().length > 0;
+      this.note.trim().length > 0 ||
+      this.waterCups > 0 ||
+      this.folicAcidTaken ||
+      this.weightKg >= 30.0;
   }
 
   clone(): DailyLog {
@@ -163,7 +177,10 @@ export class DailyLog {
       this.lhResult,
       this.mucus,
       this.note,
-      this.updatedAt
+      this.updatedAt,
+      this.waterCups,
+      this.folicAcidTaken,
+      this.weightKg
     );
   }
 }
@@ -179,6 +196,10 @@ export class UserSettings {
   biometricEnabled: boolean;
   widgetPrivacyMask: boolean;
   showFertileInPeriodMode: boolean;
+  periodReminderDays: number; // 0 关闭，1~5 经期提前提醒天数
+  ovulationReminderEnabled: boolean; // 易孕/排卵节点贴心提示
+  folicReminderEnabled: boolean; // 备孕/孕期每日叶酸提醒横幅
+  pregnancyLmpDate: string; // 好孕模式末次经期首日（YYYY-MM-DD）
 
   constructor(
     mode: TrackingMode = TrackingMode.PERIOD,
@@ -190,7 +211,11 @@ export class UserSettings {
     pinSalt: string = '',
     biometricEnabled: boolean = false,
     widgetPrivacyMask: boolean = false,
-    showFertileInPeriodMode: boolean = true
+    showFertileInPeriodMode: boolean = true,
+    periodReminderDays: number = 2,
+    ovulationReminderEnabled: boolean = true,
+    folicReminderEnabled: boolean = true,
+    pregnancyLmpDate: string = ''
   ) {
     this.mode = mode;
     this.defaultCycleLength = defaultCycleLength;
@@ -202,6 +227,10 @@ export class UserSettings {
     this.biometricEnabled = biometricEnabled;
     this.widgetPrivacyMask = widgetPrivacyMask;
     this.showFertileInPeriodMode = showFertileInPeriodMode;
+    this.periodReminderDays = periodReminderDays;
+    this.ovulationReminderEnabled = ovulationReminderEnabled;
+    this.folicReminderEnabled = folicReminderEnabled;
+    this.pregnancyLmpDate = pregnancyLmpDate;
   }
 
   clone(): UserSettings {
@@ -215,7 +244,11 @@ export class UserSettings {
       this.pinSalt,
       this.biometricEnabled,
       this.widgetPrivacyMask,
-      this.showFertileInPeriodMode
+      this.showFertileInPeriodMode,
+      this.periodReminderDays,
+      this.ovulationReminderEnabled,
+      this.folicReminderEnabled,
+      this.pregnancyLmpDate
     );
   }
 }
@@ -274,6 +307,9 @@ export class DayCalendarInfo {
   hasBbt: boolean;
   lhResult: LhTestResult;
   flowLevel: number;
+  conceptionRate: number; // 当日估算受孕几率百分比 0 ~ 33
+  folicAcidTaken: boolean;
+  waterCups: number;
 
   constructor(
     date: string,
@@ -297,6 +333,9 @@ export class DayCalendarInfo {
     this.hasBbt = false;
     this.lhResult = LhTestResult.NONE;
     this.flowLevel = 0;
+    this.conceptionRate = 0;
+    this.folicAcidTaken = false;
+    this.waterCups = 0;
   }
 }
 
@@ -316,6 +355,7 @@ export class CycleSummary {
   daysUntilOvulation: number;
   dpo: number; // 排卵后天数（<=0 表示未进入黄体期）
   conceptionChance: string;
+  conceptionRatePercent: number; // 0 ~ 33
   isInPeriod: boolean;
   currentPeriodDay: number;
   nextPeriodDate: string;
@@ -326,6 +366,15 @@ export class CycleSummary {
   ovulationCycleDay: number;
   ringProgress: number; // 0 ~ 1
   accentHex: string;
+  dailyTipTitle: string;
+  dailyTipBody: string;
+  reminderBannerText: string;
+  gestationWeeks: number;
+  gestationDaysRemainder: number;
+  dueDate: string;
+  daysUntilDue: number;
+  babySizeText: string;
+  trimesterLabel: string;
 
   constructor(today: string) {
     this.today = today;
@@ -343,6 +392,7 @@ export class CycleSummary {
     this.daysUntilOvulation = 0;
     this.dpo = 0;
     this.conceptionChance = '待建立周期';
+    this.conceptionRatePercent = 0;
     this.isInPeriod = false;
     this.currentPeriodDay = 0;
     this.nextPeriodDate = '';
@@ -353,6 +403,15 @@ export class CycleSummary {
     this.ovulationCycleDay = 14;
     this.ringProgress = 0;
     this.accentHex = '#D97C7E';
+    this.dailyTipTitle = '开启纯净周期记录';
+    this.dailyTipBody = '点击「大姨妈来了」记录首次经期，素月将在本机为你推算排卵日、受孕率与专属贴士。';
+    this.reminderBannerText = '';
+    this.gestationWeeks = 0;
+    this.gestationDaysRemainder = 0;
+    this.dueDate = '';
+    this.daysUntilDue = 0;
+    this.babySizeText = '';
+    this.trimesterLabel = '';
   }
 }
 
@@ -418,6 +477,59 @@ export class BbtShiftResult {
   }
 }
 
+export enum HealthCheckStatus {
+  NORMAL = 'normal',
+  ATTENTION = 'attention',
+  INSUFFICIENT = 'insufficient'
+}
+
+export class HealthCheckItem {
+  title: string;
+  valueText: string;
+  status: HealthCheckStatus;
+  advice: string;
+
+  constructor(title: string, valueText: string, status: HealthCheckStatus, advice: string) {
+    this.title = title;
+    this.valueText = valueText;
+    this.status = status;
+    this.advice = advice;
+  }
+}
+
+export class SymptomFrequencyItem {
+  code: string;
+  label: string;
+  count: number;
+  ratioPercent: number;
+
+  constructor(code: string, label: string, count: number, ratioPercent: number) {
+    this.code = code;
+    this.label = label;
+    this.count = count;
+    this.ratioPercent = ratioPercent;
+  }
+}
+
+export class HabitStatsSummary {
+  folicDaysLast14: number;
+  avgWaterCups: number;
+  latestWeightKg: number;
+  waterDaysLogged: number;
+
+  constructor(
+    folicDaysLast14: number = 0,
+    avgWaterCups: number = 0,
+    latestWeightKg: number = 0,
+    waterDaysLogged: number = 0
+  ) {
+    this.folicDaysLast14 = folicDaysLast14;
+    this.avgWaterCups = avgWaterCups;
+    this.latestWeightKg = latestWeightKg;
+    this.waterDaysLogged = waterDaysLogged;
+  }
+}
+
 export class CycleStats {
   completedCyclesCount: number;
   averageCycleLength: number;
@@ -430,6 +542,9 @@ export class CycleStats {
   bbtPoints: BbtPoint[];
   bbtCoverline: number;
   bbtShiftDate: string;
+  healthChecks: HealthCheckItem[];
+  symptomTop: SymptomFrequencyItem[];
+  habits: HabitStatsSummary;
 
   constructor() {
     this.completedCyclesCount = 0;
@@ -443,6 +558,9 @@ export class CycleStats {
     this.bbtPoints = [];
     this.bbtCoverline = 0;
     this.bbtShiftDate = '';
+    this.healthChecks = [];
+    this.symptomTop = [];
+    this.habits = new HabitStatsSummary();
   }
 }
 

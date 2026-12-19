@@ -7,10 +7,15 @@ import {
   CycleSummary,
   DailyLog,
   DayCalendarInfo,
+  HabitStatsSummary,
+  HealthCheckItem,
+  HealthCheckStatus,
   IntimacyType,
   LhTestResult,
   PeriodRecord,
   PredictedCycle,
+  SYMPTOM_OPTIONS,
+  SymptomFrequencyItem,
   TrackingMode,
   UserSettings,
   WidgetSnapshot
@@ -393,7 +398,109 @@ export class CycleEngine {
   }
 
   /**
-   * 计算“今日”周期核心总览（驱动首页圆环、备孕 DPO、受孕概率与桌面卡片）
+   * 估算指定日期的受孕几率百分比（0 ~ 33，遵循生殖医学排卵窗分布参考）
+   */
+  static estimateConceptionRate(
+    date: string,
+    isRecordedPeriod: boolean,
+    predictions: PredictedCycle[]
+  ): number {
+    if (predictions.length === 0) {
+      return 0;
+    }
+    if (isRecordedPeriod) {
+      return 1;
+    }
+    let bestRate: number = 2;
+    for (let i = 0; i < predictions.length; i++) {
+      const pred: PredictedCycle = predictions[i];
+      const offset: number = DateUtil.diffDays(pred.ovulationDate, date);
+      let candidate: number = 2;
+      if (offset === 0) {
+        candidate = pred.calibratedByLh ? 33 : 30;
+      } else if (offset === -1) {
+        candidate = pred.calibratedByLh ? 31 : 28;
+      } else if (offset === -2) {
+        candidate = 25;
+      } else if (offset === -3) {
+        candidate = 16;
+      } else if (offset === -4) {
+        candidate = 11;
+      } else if (offset === -5) {
+        candidate = 8;
+      } else if (offset === 1) {
+        candidate = 14;
+      } else if (
+        pred.cycleIndex >= 1 &&
+        DateUtil.compareDates(date, pred.periodStart) >= 0 &&
+        DateUtil.compareDates(date, pred.periodEnd) <= 0
+      ) {
+        candidate = 1;
+      }
+      if (candidate > bestRate) {
+        bestRate = candidate;
+      }
+    }
+    return bestRate;
+  }
+
+  /**
+   * 根据孕周返回离线宝宝果蔬大小比喻（4~40 周）
+   */
+  static getBabySizeMetaphor(week: number): string {
+    if (week < 4) {
+      return '宝宝是一颗正在着床的小种子';
+    }
+    if (week <= 5) {
+      return '宝宝像一颗小芝麻粒';
+    }
+    if (week <= 6) {
+      return '宝宝像一颗小扁豆';
+    }
+    if (week <= 7) {
+      return '宝宝像一颗蓝莓';
+    }
+    if (week <= 8) {
+      return '宝宝像一颗树莓';
+    }
+    if (week <= 9) {
+      return '宝宝像一颗圣女果';
+    }
+    if (week <= 10) {
+      return '宝宝像一颗金橘';
+    }
+    if (week <= 12) {
+      return '宝宝像一颗小青柠';
+    }
+    if (week <= 14) {
+      return '宝宝像一颗小柠檬';
+    }
+    if (week <= 16) {
+      return '宝宝像一颗牛油果';
+    }
+    if (week <= 18) {
+      return '宝宝像一颗甜椒';
+    }
+    if (week <= 20) {
+      return '宝宝像一根小香蕉';
+    }
+    if (week <= 24) {
+      return '宝宝像一根甜玉米';
+    }
+    if (week <= 28) {
+      return '宝宝像一颗紫茄子';
+    }
+    if (week <= 32) {
+      return '宝宝像一颗小椰子';
+    }
+    if (week <= 36) {
+      return '宝宝像一颗香甜蜜瓜';
+    }
+    return '宝宝像一颗饱满的小西瓜';
+  }
+
+  /**
+   * 计算“今日”周期核心总览（驱动首页圆环、孕期守护、备孕 DPO、受孕几率与桌面卡片）
    */
   static computeTodaySummary(
     periods: PeriodRecord[],
@@ -408,6 +515,72 @@ export class CycleEngine {
     const periodLen: number = CycleEngine.computeAveragePeriodLength(occurred, settings.defaultPeriodLength);
     summary.cycleLength = cycleLen;
     summary.periodLength = periodLen;
+    const todayLog: DailyLog | null = CycleEngine.findLogByDate(logs, today);
+
+    // 0. 好孕守护（孕期模式）
+    if (settings.mode === TrackingMode.PREGNANCY) {
+      let lmpDate: string = '';
+      if (DateUtil.isValidDateString(settings.pregnancyLmpDate)) {
+        lmpDate = settings.pregnancyLmpDate;
+      } else if (occurred.length > 0) {
+        lmpDate = CycleEngine.findAnchorPeriod(occurred, today).startDate;
+      } else {
+        lmpDate = DateUtil.addDays(today, -42);
+      }
+
+      const rawDays: number = DateUtil.diffDays(lmpDate, today);
+      const gestDays: number = CycleEngine.clamp(rawDays, 0, 294);
+      const weeks: number = Math.floor(gestDays / 7);
+      const remDays: number = gestDays % 7;
+      const dueDate: string = DateUtil.addDays(lmpDate, 280);
+      const daysUntilDue: number = DateUtil.diffDays(today, dueDate);
+      const trimester: string = weeks < 13 ? '孕早期' : (weeks < 28 ? '孕中期' : '孕晚期');
+      const babySize: string = CycleEngine.getBabySizeMetaphor(weeks);
+
+      summary.phase = CyclePhase.PREGNANCY;
+      summary.gestationWeeks = weeks;
+      summary.gestationDaysRemainder = remDays;
+      summary.dueDate = dueDate;
+      summary.daysUntilDue = daysUntilDue;
+      summary.babySizeText = babySize;
+      summary.trimesterLabel = trimester;
+      summary.phaseLabel = `${trimester} · 好孕守护`;
+      summary.maskedPhaseLabel = '安养期';
+      summary.headline = remDays > 0 ? `孕 ${weeks} 周 + ${remDays} 天` : `孕 ${weeks} 周`;
+      summary.maskedHeadline = `安养 第${weeks}周`;
+      summary.subline = daysUntilDue > 0
+        ? `距预产期还有 ${daysUntilDue} 天 · ${babySize}`
+        : (daysUntilDue === 0 ? '今日预产期 · 祝母婴平安顺遂' : `已过预产期 ${Math.abs(daysUntilDue)} 天 · 请遵医嘱按时产检`);
+      summary.maskedSubline = daysUntilDue > 0
+        ? `距目标节点 ${daysUntilDue} 天`
+        : '已进入临近阶段';
+      summary.conceptionChance = '好孕守护中';
+      summary.conceptionRatePercent = 0;
+      summary.ringProgress = CycleEngine.clamp(gestDays / 280, 0.04, 1.0);
+      summary.accentHex = SAGE_HEX;
+
+      if (weeks < 13) {
+        summary.dailyTipTitle = '孕早期安胎小贴士';
+        summary.dailyTipBody = `${babySize}。坚持每日补充叶酸、规律作息，孕 11~13 周记得预约 NT 检查与建档。`;
+      } else if (weeks < 28) {
+        summary.dailyTipTitle = '孕中期成长小贴士';
+        summary.dailyTipBody = `${babySize}。此时胎宝成长迅速，可均衡补充优质蛋白与钙铁，留意 20~24 周大排畸与糖耐量检查。`;
+      } else {
+        summary.dailyTipTitle = '孕晚期待产小贴士';
+        summary.dailyTipBody = `${babySize}。建议每日定时数胎动、左侧卧位舒缓疲劳，提前整理好待产包并按时胎心监护。`;
+      }
+
+      if (settings.folicReminderEnabled && weeks <= 14 && (todayLog === null || !todayLog.folicAcidTaken)) {
+        summary.reminderBannerText = '孕早期贴心提醒：今日叶酸尚未打卡，坚持规律补充守护宝宝发育';
+      } else if (weeks >= 11 && weeks <= 13) {
+        summary.reminderBannerText = '产检节点提醒：孕 11~13 周为 NT 筛查与医院建档窗口期';
+      } else if (weeks >= 20 && weeks <= 24) {
+        summary.reminderBannerText = '产检节点提醒：孕 20~24 周建议安排系统排畸 B 超检查';
+      } else if (weeks >= 36) {
+        summary.reminderBannerText = '待产节点提醒：孕 36 周起建议每周产检与胎心监护，留意宫缩信号';
+      }
+      return summary;
+    }
 
     if (normalized.length === 0) {
       return summary;
@@ -456,10 +629,14 @@ export class CycleEngine {
           ? `距下阶段约 ${remain} 天`
           : (p.isConfirmedEnd ? '本阶段已平稳收尾' : '今日状态平稳');
         summary.conceptionChance = '极低';
+        summary.conceptionRatePercent = 1;
         summary.accentHex = CORAL_HEX;
+        CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
         return summary;
       }
     }
+
+    summary.conceptionRatePercent = CycleEngine.estimateConceptionRate(today, false, predictions);
 
     // 2. 经期推迟判断（today 已超过预计下次经期日）
     if (summary.daysUntilNextPeriod < 0) {
@@ -480,6 +657,7 @@ export class CycleEngine {
       summary.maskedSubline = `当前周期第 ${summary.cycleDay} 天`;
       summary.accentHex = CORAL_HEX;
       summary.ringProgress = 1.0;
+      CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
 
@@ -498,6 +676,7 @@ export class CycleEngine {
       summary.maskedSubline = `距下轮节点 ${summary.daysUntilNextPeriod} 天`;
       summary.conceptionChance = '极高';
       summary.accentHex = AMBER_HEX;
+      CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
 
@@ -535,6 +714,7 @@ export class CycleEngine {
       summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
       summary.conceptionChance = isPeak ? '很高' : '较高';
       summary.accentHex = SAGE_HEX;
+      CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
 
@@ -554,6 +734,7 @@ export class CycleEngine {
       summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
       summary.conceptionChance = '较低';
       summary.accentHex = STONE_HEX;
+      CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
 
@@ -584,6 +765,7 @@ export class CycleEngine {
     }
     summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
     summary.accentHex = STONE_HEX;
+    CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
     return summary;
   }
 
@@ -609,7 +791,8 @@ export class CycleEngine {
     const firstOfMonth: string = DateUtil.formatDateParts(year, month, 1);
     const leadOffset: number = DateUtil.weekdayMondayFirst(firstOfMonth);
     const gridStart: string = DateUtil.addDays(firstOfMonth, -leadOffset);
-    const showFertile: boolean = settings.mode === TrackingMode.CONCEPTION || settings.showFertileInPeriodMode;
+    const isPregnancy: boolean = settings.mode === TrackingMode.PREGNANCY;
+    const showFertile: boolean = !isPregnancy && (settings.mode === TrackingMode.CONCEPTION || settings.showFertileInPeriodMode);
 
     const cells: DayCalendarInfo[] = [];
     for (let idx = 0; idx < 42; idx++) {
@@ -633,32 +816,34 @@ export class CycleEngine {
         }
       }
 
-      // 预测经期、易孕期与排卵日
-      for (let i = 0; i < predictions.length; i++) {
-        const pred: PredictedCycle = predictions[i];
-        if (
-          pred.cycleIndex >= 1 &&
-          !cell.isRecordedPeriod &&
-          DateUtil.compareDates(dateStr, pred.periodStart) >= 0 &&
-          DateUtil.compareDates(dateStr, pred.periodEnd) <= 0
-        ) {
-          cell.isPredictedPeriod = true;
-        }
-        if (showFertile && !cell.isRecordedPeriod) {
-          if (dateStr === pred.ovulationDate) {
-            cell.isOvulation = true;
-            cell.isFertile = true;
-            cell.isPeakFertile = true;
-          } else if (
-            DateUtil.compareDates(dateStr, pred.fertileStart) >= 0 &&
-            DateUtil.compareDates(dateStr, pred.fertileEnd) <= 0
+      // 预测经期、易孕期与排卵日（孕期模式不叠加未来经期预测）
+      if (!isPregnancy) {
+        for (let i = 0; i < predictions.length; i++) {
+          const pred: PredictedCycle = predictions[i];
+          if (
+            pred.cycleIndex >= 1 &&
+            !cell.isRecordedPeriod &&
+            DateUtil.compareDates(dateStr, pred.periodStart) >= 0 &&
+            DateUtil.compareDates(dateStr, pred.periodEnd) <= 0
           ) {
-            cell.isFertile = true;
-            if (
-              DateUtil.compareDates(dateStr, pred.peakStart) >= 0 &&
-              DateUtil.compareDates(dateStr, pred.peakEnd) <= 0
-            ) {
+            cell.isPredictedPeriod = true;
+          }
+          if (showFertile && !cell.isRecordedPeriod) {
+            if (dateStr === pred.ovulationDate) {
+              cell.isOvulation = true;
+              cell.isFertile = true;
               cell.isPeakFertile = true;
+            } else if (
+              DateUtil.compareDates(dateStr, pred.fertileStart) >= 0 &&
+              DateUtil.compareDates(dateStr, pred.fertileEnd) <= 0
+            ) {
+              cell.isFertile = true;
+              if (
+                DateUtil.compareDates(dateStr, pred.peakStart) >= 0 &&
+                DateUtil.compareDates(dateStr, pred.peakEnd) <= 0
+              ) {
+                cell.isPeakFertile = true;
+              }
             }
           }
         }
@@ -684,6 +869,10 @@ export class CycleEngine {
         }
       }
 
+      cell.conceptionRate = isPregnancy
+        ? 0
+        : CycleEngine.estimateConceptionRate(dateStr, cell.isRecordedPeriod, predictions);
+
       const dayLog: DailyLog | undefined = logMap.get(dateStr);
       if (dayLog !== undefined && dayLog.hasAnyContent()) {
         cell.hasLog = true;
@@ -691,6 +880,8 @@ export class CycleEngine {
         cell.hasBbt = dayLog.bbtTemp >= 35.0;
         cell.lhResult = dayLog.lhResult;
         cell.flowLevel = dayLog.flowLevel;
+        cell.folicAcidTaken = dayLog.folicAcidTaken;
+        cell.waterCups = dayLog.waterCups;
       }
 
       cells.push(cell);
@@ -700,7 +891,7 @@ export class CycleEngine {
   }
 
   /**
-   * 统计与趋势分析（周期规律度、历史列表、当前周期 BBT + LH 曲线数据）
+   * 统计与趋势分析（周期规律度、4 维健康体检报告、高频体感 Top、习惯统计与 BBT 曲线）
    */
   static computeStats(
     periods: PeriodRecord[],
@@ -803,33 +994,51 @@ export class CycleEngine {
       stats.bbtShiftDate = shift.shiftDate;
     }
 
+    stats.habits = CycleEngine.buildHabitSummary(logs, today);
+    stats.symptomTop = CycleEngine.buildSymptomTop(logs);
+    stats.healthChecks = CycleEngine.buildHealthChecks(stats, normalized.length);
+
     return stats;
   }
 
   /**
-   * 生成桌面万能卡片快照（严格尊重隐私脱敏设置）
+   * 生成桌面万能卡片快照（严格尊重隐私脱敏设置，支持经期/备孕/好孕三态）
    */
   static buildWidgetSnapshot(summary: CycleSummary, settings: UserSettings): WidgetSnapshot {
     const masked: boolean = settings.widgetPrivacyMask;
     let bgTint: string = STONE_SOFT_HEX;
     if (summary.phase === CyclePhase.PERIOD || summary.phase === CyclePhase.DELAYED) {
       bgTint = CORAL_SOFT_HEX;
-    } else if (summary.phase === CyclePhase.FERTILE) {
+    } else if (summary.phase === CyclePhase.FERTILE || summary.phase === CyclePhase.PREGNANCY) {
       bgTint = SAGE_SOFT_HEX;
     } else if (summary.phase === CyclePhase.OVULATION) {
       bgTint = AMBER_SOFT_HEX;
     }
 
-    const modeTag: string = masked
-      ? '素月日历'
-      : (settings.mode === TrackingMode.CONCEPTION ? '备孕模式' : '经期守护');
+    let modeTag: string = '经期守护';
+    if (masked) {
+      modeTag = '素月日历';
+    } else if (settings.mode === TrackingMode.PREGNANCY) {
+      modeTag = '好孕守护';
+    } else if (settings.mode === TrackingMode.CONCEPTION) {
+      modeTag = '备孕模式';
+    }
 
-    const cycleDayText: string = summary.cycleDay > 0
-      ? `第 ${summary.cycleDay}/${summary.cycleLength} 天`
-      : '本地离线';
+    let cycleDayText: string = '本地离线';
+    if (summary.phase === CyclePhase.PREGNANCY) {
+      cycleDayText = masked
+        ? `安养进度 ${Math.round(summary.ringProgress * 100)}%`
+        : (summary.daysUntilDue > 0 ? `距预产期 ${summary.daysUntilDue} 天` : '临近预产期');
+    } else if (summary.cycleDay > 0) {
+      cycleDayText = `第 ${summary.cycleDay}/${summary.cycleLength} 天`;
+    }
 
     let nextMilestone: string = '点击记录开启预测';
-    if (summary.nextPeriodDate.length > 0) {
+    if (summary.phase === CyclePhase.PREGNANCY && summary.dueDate.length > 0) {
+      nextMilestone = masked
+        ? `目标节点 ${DateUtil.formatShortChinese(summary.dueDate)}`
+        : `预产期 ${DateUtil.formatShortChinese(summary.dueDate)}`;
+    } else if (summary.nextPeriodDate.length > 0) {
       if (summary.phase === CyclePhase.DELAYED) {
         nextMilestone = masked
           ? `原节点 ${DateUtil.formatShortChinese(summary.nextPeriodDate)}`
@@ -845,7 +1054,9 @@ export class CycleEngine {
 
     let shortPhaseTitle: string = summary.phaseLabel;
     if (!masked) {
-      if (summary.phase === CyclePhase.OVULATION) {
+      if (summary.phase === CyclePhase.PREGNANCY) {
+        shortPhaseTitle = summary.trimesterLabel.length > 0 ? summary.trimesterLabel : '好孕中';
+      } else if (summary.phase === CyclePhase.OVULATION) {
         shortPhaseTitle = '排卵日';
       } else if (summary.phase === CyclePhase.FERTILE) {
         shortPhaseTitle = summary.phaseLabel.indexOf('高峰') >= 0 ? '易孕高峰' : '易孕期';
@@ -869,6 +1080,247 @@ export class CycleEngine {
       masked,
       summary.today
     );
+  }
+
+  private static findLogByDate(logs: DailyLog[], date: string): DailyLog | null {
+    for (let i = 0; i < logs.length; i++) {
+      if (logs[i].date === date) {
+        return logs[i];
+      }
+    }
+    return null;
+  }
+
+  private static populateTipsAndReminders(
+    summary: CycleSummary,
+    todayLog: DailyLog | null,
+    settings: UserSettings
+  ): void {
+    const hasCramps: boolean = todayLog !== null &&
+      (todayLog.painLevel >= 2 || todayLog.symptoms.indexOf('cramps') >= 0);
+    const hasLhPeak: boolean = todayLog !== null && todayLog.lhResult === LhTestResult.PEAK;
+
+    // 1. 本地暖心小贴士（优先响应当日体感与 LH 强阳，其次结合当前周期阶段）
+    if (hasCramps) {
+      summary.dailyTipTitle = '暖宫舒缓小贴士';
+      summary.dailyTipBody = '今日记录了腹痛或经期不适，建议小腹温敷 15 分钟、慢饮温热水并减少生冷刺激。';
+    } else if (hasLhPeak) {
+      summary.dailyTipTitle = 'LH 强阳黄金受孕窗';
+      summary.dailyTipBody = '强阳通常预示 24~36 小时内排卵，今明两天受孕几率最高，可坚持晨起测基础体温验证升温。';
+    } else if (summary.phase === CyclePhase.PERIOD) {
+      summary.dailyTipTitle = '经期暖护小贴士';
+      summary.dailyTipBody = '经期气血偏弱，注意腰腹保暖与铁质补充，避免熬夜与高强度训练，温和拉伸更舒适。';
+    } else if (summary.phase === CyclePhase.OVULATION) {
+      summary.dailyTipTitle = settings.mode === TrackingMode.CONCEPTION ? '排卵日黄金攻略' : '排卵期体感提示';
+      summary.dailyTipBody = settings.mode === TrackingMode.CONCEPTION
+        ? `今日估算受孕率约 ${summary.conceptionRatePercent}%，放松心情更利于受孕，别忘完成今日叶酸与饮水打卡。`
+        : '今日处于排卵节点，分泌物可能偏清亮拉丝，若暂无备孕计划请注意做好防护。';
+    } else if (summary.phase === CyclePhase.FERTILE) {
+      summary.dailyTipTitle = settings.mode === TrackingMode.CONCEPTION ? '易孕窗口蓄力指南' : '易孕期贴心提示';
+      summary.dailyTipBody = settings.mode === TrackingMode.CONCEPTION
+        ? `当前受孕率约 ${summary.conceptionRatePercent}%，可隔日安排同房并每天固定时间测 LH 试纸，不错过强阳转弱瞬间。`
+        : `当前处于易孕期（受孕率约 ${summary.conceptionRatePercent}%），精力通常较为充沛，适合轻有氧与高效作息。`;
+    } else if (summary.phase === CyclePhase.FOLLICULAR) {
+      summary.dailyTipTitle = '卵泡期焕活小贴士';
+      summary.dailyTipBody = '经期刚过代谢回升，是皮肤与体能状态较好的阶段，适合建立晨起基础体温低温基线与规律饮水。';
+    } else if (summary.phase === CyclePhase.LUTEAL) {
+      summary.dailyTipTitle = settings.mode === TrackingMode.CONCEPTION ? '黄体期静候好孕' : '经前舒缓小贴士';
+      summary.dailyTipBody = settings.mode === TrackingMode.CONCEPTION
+        ? '排卵后黄体分泌孕酮，体温维持高位属常见现象，保持平稳心态、避免过度套症状，建议 DPO 12 后再测早孕。'
+        : '黄体后期易出现水肿、情绪敏感或胸部胀痛，清淡少盐饮食、充足睡眠能明显缓解经前不适。';
+    } else if (summary.phase === CyclePhase.DELAYED) {
+      summary.dailyTipTitle = '经期顺延小贴士';
+      summary.dailyTipBody = settings.mode === TrackingMode.CONCEPTION
+        ? '若经期已推迟且基础体温持续高位，建议使用晨尿测早孕试纸，确认后可一键切换至「好孕」模式。'
+        : '熬夜、出差或情绪压力均可能让排卵延后，保持平和观察数日；若有无防护同房建议排除早孕。';
+    }
+
+    // 2. 离线贴心提醒横幅（遵循用户偏好开关，零联网无弹窗骚扰）
+    const reminderDays: number = CycleEngine.clamp(settings.periodReminderDays, 0, 5);
+    if (reminderDays > 0 && !summary.isInPeriod && summary.daysUntilNextPeriod > 0 && summary.daysUntilNextPeriod <= reminderDays) {
+      summary.reminderBannerText = `经期提前提醒：预计 ${summary.daysUntilNextPeriod} 天后迎来经期，记得备好卫生用品与暖贴`;
+    } else if (
+      settings.mode === TrackingMode.CONCEPTION &&
+      settings.ovulationReminderEnabled &&
+      (summary.phase === CyclePhase.OVULATION || (summary.phase === CyclePhase.FERTILE && summary.daysUntilOvulation >= 0 && summary.daysUntilOvulation <= 1))
+    ) {
+      summary.reminderBannerText = `排卵黄金提醒：当前估算受孕率约 ${summary.conceptionRatePercent}%，记得关注试纸与基础体温`;
+    } else if (
+      settings.mode === TrackingMode.CONCEPTION &&
+      settings.folicReminderEnabled &&
+      (todayLog === null || !todayLog.folicAcidTaken)
+    ) {
+      summary.reminderBannerText = '备孕每日提醒：今日叶酸尚未打卡，在下方健康打卡中点一下即可完成';
+    }
+  }
+
+  private static buildHabitSummary(logs: DailyLog[], today: string): HabitStatsSummary {
+    const start14: string = DateUtil.addDays(today, -13);
+    let folicDays: number = 0;
+    let waterSum: number = 0;
+    let waterDays: number = 0;
+    let latestWeight: number = 0;
+    let latestWeightDate: string = '';
+
+    for (let i = 0; i < logs.length; i++) {
+      const log: DailyLog = logs[i];
+      if (DateUtil.compareDates(log.date, start14) >= 0 && DateUtil.compareDates(log.date, today) <= 0) {
+        if (log.folicAcidTaken) {
+          folicDays++;
+        }
+        if (log.waterCups > 0) {
+          waterSum += log.waterCups;
+          waterDays++;
+        }
+      }
+      if (log.weightKg >= 30.0 && log.weightKg <= 150.0) {
+        if (latestWeightDate.length === 0 || DateUtil.compareDates(log.date, latestWeightDate) >= 0) {
+          latestWeightDate = log.date;
+          latestWeight = log.weightKg;
+        }
+      }
+    }
+
+    const avgWater: number = waterDays > 0 ? Math.round((waterSum / waterDays) * 10) / 10 : 0;
+    return new HabitStatsSummary(folicDays, avgWater, latestWeight, waterDays);
+  }
+
+  private static buildSymptomTop(logs: DailyLog[]): SymptomFrequencyItem[] {
+    const countMap: Map<string, number> = new Map<string, number>();
+    for (let i = 0; i < logs.length; i++) {
+      const syms: string[] = logs[i].symptoms;
+      for (let j = 0; j < syms.length; j++) {
+        const code: string = syms[j];
+        const prev: number | undefined = countMap.get(code);
+        countMap.set(code, prev !== undefined ? prev + 1 : 1);
+      }
+    }
+
+    const items: SymptomFrequencyItem[] = [];
+    let maxCount: number = 0;
+    countMap.forEach((cnt: number, code: string) => {
+      if (cnt > maxCount) {
+        maxCount = cnt;
+      }
+      let label: string = code;
+      for (let i = 0; i < SYMPTOM_OPTIONS.length; i++) {
+        if (SYMPTOM_OPTIONS[i].code === code) {
+          label = SYMPTOM_OPTIONS[i].label;
+          break;
+        }
+      }
+      items.push(new SymptomFrequencyItem(code, label, cnt, 0));
+    });
+
+    items.sort((a: SymptomFrequencyItem, b: SymptomFrequencyItem): number => b.count - a.count);
+    const top: SymptomFrequencyItem[] = items.length > 5 ? items.slice(0, 5) : items;
+    for (let i = 0; i < top.length; i++) {
+      top[i].ratioPercent = maxCount > 0 ? Math.round((top[i].count / maxCount) * 100) : 0;
+    }
+    return top;
+  }
+
+  private static buildHealthChecks(stats: CycleStats, totalPeriods: number): HealthCheckItem[] {
+    const checks: HealthCheckItem[] = [];
+
+    // 1. 周期长度（医学常见参考 21~35 天）
+    if (stats.completedCyclesCount === 0) {
+      checks.push(new HealthCheckItem(
+        '周期长度',
+        `${stats.averageCycleLength} 天（默认）`,
+        HealthCheckStatus.INSUFFICIENT,
+        '记录至少 2 次经期后自动评估周期长度'
+      ));
+    } else if (stats.averageCycleLength >= 21 && stats.averageCycleLength <= 35) {
+      checks.push(new HealthCheckItem(
+        '周期长度',
+        `${stats.averageCycleLength} 天`,
+        HealthCheckStatus.NORMAL,
+        '落在常见参考区间（21~35 天）内，状态良好'
+      ));
+    } else {
+      checks.push(new HealthCheckItem(
+        '周期长度',
+        `${stats.averageCycleLength} 天`,
+        HealthCheckStatus.ATTENTION,
+        stats.averageCycleLength < 21 ? '周期偏短（<21 天），建议留意作息与黄体状态' : '周期偏长（>35 天），建议持续观察排卵节奏'
+      ));
+    }
+
+    // 2. 经期持续天数（医学常见参考 3~7 天）
+    if (totalPeriods === 0) {
+      checks.push(new HealthCheckItem(
+        '经期时长',
+        `${stats.averagePeriodLength} 天（默认）`,
+        HealthCheckStatus.INSUFFICIENT,
+        '记录经期起止后自动评估行经天数'
+      ));
+    } else if (stats.averagePeriodLength >= 3 && stats.averagePeriodLength <= 7) {
+      checks.push(new HealthCheckItem(
+        '经期时长',
+        `${stats.averagePeriodLength} 天`,
+        HealthCheckStatus.NORMAL,
+        '落在常见参考区间（3~7 天）内，表现平稳'
+      ));
+    } else {
+      checks.push(new HealthCheckItem(
+        '经期时长',
+        `${stats.averagePeriodLength} 天`,
+        HealthCheckStatus.ATTENTION,
+        stats.averagePeriodLength < 3 ? '行经偏短（<3 天），可关注经量变化与休息' : '行经偏长（>7 天），建议记录每日流量便于复查'
+      ));
+    }
+
+    // 3. 周期波动差值（FIGO 参考：最长-最短 <= 7~9 天较稳定）
+    if (stats.completedCyclesCount < 2) {
+      checks.push(new HealthCheckItem(
+        '周期波动',
+        '待累计',
+        HealthCheckStatus.INSUFFICIENT,
+        '累计 2 个完整周期后计算最长与最短差值'
+      ));
+    } else {
+      const span: number = stats.longestCycle - stats.shortestCycle;
+      if (span <= 7) {
+        checks.push(new HealthCheckItem(
+          '周期波动',
+          `差 ${span} 天`,
+          HealthCheckStatus.NORMAL,
+          `周期波动小（${stats.shortestCycle}~${stats.longestCycle} 天），节律很稳定`
+        ));
+      } else {
+        checks.push(new HealthCheckItem(
+          '周期波动',
+          `差 ${span} 天`,
+          HealthCheckStatus.ATTENTION,
+          `周期跨度偏大（${stats.shortestCycle}~${stats.longestCycle} 天），建议配合基础体温锁定排卵`
+        ));
+      }
+    }
+
+    // 4. 近 14 天健康习惯（饮水/叶酸打卡）
+    const h: HabitStatsSummary = stats.habits;
+    if (h.waterDaysLogged === 0 && h.folicDaysLast14 === 0) {
+      checks.push(new HealthCheckItem(
+        '日常养护',
+        '暂未打卡',
+        HealthCheckStatus.INSUFFICIENT,
+        '在「今日」轻点饮水或叶酸打卡，逐步养成好习惯'
+      ));
+    } else {
+      const goodHabit: boolean = h.avgWaterCups >= 6 || h.folicDaysLast14 >= 7;
+      const summaryVal: string = h.folicDaysLast14 > 0
+        ? `叶酸 ${h.folicDaysLast14}天 · 日均${h.avgWaterCups > 0 ? h.avgWaterCups : 0}杯`
+        : `日均饮水 ${h.avgWaterCups} 杯`;
+      checks.push(new HealthCheckItem(
+        '日常养护',
+        summaryVal,
+        goodHabit ? HealthCheckStatus.NORMAL : HealthCheckStatus.ATTENTION,
+        goodHabit ? '近期水分与营养打卡很规律，继续保持' : '可适当增加每日温水摄入（目标 8 杯）与规律叶酸补充'
+      ));
+    }
+
+    return checks;
   }
 
   private static findAnchorPeriod(normalized: PeriodRecord[], today: string): PeriodRecord {

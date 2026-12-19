@@ -91,6 +91,9 @@ export struct DailyRecordSheet {
   @State lhResult: LhTestResult = LhTestResult.NONE;
   @State mucus: MucusType = MucusType.NONE;
   @State note: string = '';
+  @State waterCups: number = 0;
+  @State folicAcidTaken: boolean = false;
+  @State weightKg: number = 0;
 
   aboutToAppear(): void {
     this.syncFromInitialProps();
@@ -107,6 +110,9 @@ export struct DailyRecordSheet {
     this.lhResult = this.initialLog.lhResult;
     this.mucus = this.initialLog.mucus;
     this.note = this.initialLog.note;
+    this.waterCups = this.initialLog.waterCups;
+    this.folicAcidTaken = this.initialLog.folicAcidTaken;
+    this.weightKg = this.initialLog.weightKg;
   }
 
   private toggleSymptom(code: string): void {
@@ -146,6 +152,18 @@ export struct DailyRecordSheet {
     this.bbtTemp = base;
   }
 
+  private adjustWeight(delta: number): void {
+    let base: number = this.weightKg >= 30.0 ? this.weightKg : 52.0;
+    base = Math.round((base + delta) * 10) / 10;
+    if (base < 30.0) {
+      base = 30.0;
+    }
+    if (base > 150.0) {
+      base = 150.0;
+    }
+    this.weightKg = base;
+  }
+
   private handleSave(): void {
     const nextLog: DailyLog = new DailyLog(
       this.targetDate,
@@ -158,7 +176,10 @@ export struct DailyRecordSheet {
       this.lhResult,
       this.mucus,
       this.note.trim(),
-      Date.now()
+      Date.now(),
+      this.waterCups,
+      this.folicAcidTaken,
+      this.weightKg
     );
     this.onSave(this.isPeriodDay, nextLog);
   }
@@ -468,6 +489,129 @@ export struct DailyRecordSheet {
             }, (opt: SymptomOption) => `mood_${opt.code}`)
           }
           .width('100%')
+
+          this.SectionTitle('日常健康打卡', '饮水 · 叶酸 · 体重（纯本机保存）')
+          Column({ space: 10 }) {
+            // 饮水杯数
+            Row({ space: 8 }) {
+              Text('每日饮水')
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(AppColors.INK_PRIMARY)
+                .layoutWeight(1)
+              Button('-1')
+                .height(32)
+                .padding({ left: 10, right: 10 })
+                .fontSize(12)
+                .fontColor(AppColors.INK_PRIMARY)
+                .backgroundColor(AppColors.BG_SOFT)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.waterCups = Math.max(0, this.waterCups - 1);
+                })
+              Text(`${this.waterCups} / 8 杯`)
+                .fontSize(13)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(AppColors.SAGE_DEEP)
+                .width(64)
+                .textAlign(TextAlign.Center)
+                .maxLines(1)
+              Button('+1')
+                .height(32)
+                .padding({ left: 10, right: 10 })
+                .fontSize(12)
+                .fontColor(AppColors.INK_ON_ACCENT)
+                .backgroundColor(AppColors.SAGE)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.waterCups = Math.min(12, this.waterCups + 1);
+                })
+            }
+            .width('100%')
+
+            Divider().color(AppColors.DIVIDER)
+
+            // 每日叶酸开关
+            Row({ space: 12 }) {
+              Column({ space: 2 }) {
+                Text('今日已服叶酸')
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(AppColors.INK_PRIMARY)
+                Text('备孕及孕早期建议规律每日补充')
+                  .fontSize(11)
+                  .fontColor(AppColors.INK_MUTED)
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Start)
+
+              Toggle({ type: ToggleType.Switch, isOn: this.folicAcidTaken })
+                .selectedColor(AppColors.SAGE)
+                .onChange((isOn: boolean) => {
+                  this.folicAcidTaken = isOn;
+                })
+            }
+            .width('100%')
+
+            Divider().color(AppColors.DIVIDER)
+
+            // 轻体重记录
+            Row({ space: 6 }) {
+              Button('-0.1')
+                .height(34)
+                .padding({ left: 10, right: 10 })
+                .fontSize(12)
+                .fontColor(AppColors.INK_PRIMARY)
+                .backgroundColor(AppColors.BG_SOFT)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.adjustWeight(-0.1);
+                })
+
+              Column() {
+                Text(this.weightKg >= 30.0 ? `${this.weightKg.toFixed(1)} kg` : '体重未记录')
+                  .fontSize(15)
+                  .minFontSize(12)
+                  .maxFontSize(15)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.weightKg >= 30.0 ? AppColors.INK_PRIMARY : AppColors.INK_MUTED)
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Center)
+
+              Button('+0.1')
+                .height(34)
+                .padding({ left: 10, right: 10 })
+                .fontSize(12)
+                .fontColor(AppColors.INK_PRIMARY)
+                .backgroundColor(AppColors.BG_SOFT)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.adjustWeight(0.1);
+                })
+
+              if (this.weightKg >= 30.0) {
+                Button('清除')
+                  .height(34)
+                  .padding({ left: 10, right: 10 })
+                  .fontSize(12)
+                  .fontColor(AppColors.INK_SECONDARY)
+                  .backgroundColor(AppColors.BG_CARD)
+                  .border({ width: 1, color: AppColors.BORDER_LIGHT })
+                  .borderRadius(AppMetrics.RADIUS_MD)
+                  .onClick(() => {
+                    this.weightKg = 0;
+                  })
+              }
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding(12)
+          .backgroundColor(AppColors.BG_CARD)
+          .borderRadius(AppMetrics.RADIUS_MD)
+          .border({ width: 1, color: AppColors.BORDER_LIGHT })
 
           this.SectionTitle('私密备注')
           TextArea({ placeholder: '记录今日感受、饮食或医生建议（仅保存在本机）', text: this.note })

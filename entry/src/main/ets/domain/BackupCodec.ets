@@ -32,6 +32,10 @@ interface RawSettingsShape {
   lutealPhaseLength?: number;
   widgetPrivacyMask?: boolean;
   showFertileInPeriodMode?: boolean;
+  periodReminderDays?: number;
+  ovulationReminderEnabled?: boolean;
+  folicReminderEnabled?: boolean;
+  pregnancyLmpDate?: string;
 }
 
 interface RawPeriodShape {
@@ -54,6 +58,9 @@ interface RawDailyLogShape {
   mucus?: string;
   note?: string;
   updatedAt?: number;
+  waterCups?: number;
+  folicAcidTaken?: boolean;
+  weightKg?: number;
 }
 
 interface RawBackupShape {
@@ -123,7 +130,11 @@ export class BackupCodec {
     const restoredSettings: UserSettings = currentSettings.clone();
     if (raw.settings !== undefined && raw.settings !== null) {
       const rs: RawSettingsShape = raw.settings;
-      if (rs.mode === TrackingMode.CONCEPTION || rs.mode === TrackingMode.PERIOD) {
+      if (
+        rs.mode === TrackingMode.CONCEPTION ||
+        rs.mode === TrackingMode.PERIOD ||
+        rs.mode === TrackingMode.PREGNANCY
+      ) {
         restoredSettings.mode = rs.mode as TrackingMode;
       }
       if (typeof rs.defaultCycleLength === 'number' && rs.defaultCycleLength >= 20 && rs.defaultCycleLength <= 60) {
@@ -140,6 +151,18 @@ export class BackupCodec {
       }
       if (typeof rs.showFertileInPeriodMode === 'boolean') {
         restoredSettings.showFertileInPeriodMode = rs.showFertileInPeriodMode;
+      }
+      if (typeof rs.periodReminderDays === 'number' && rs.periodReminderDays >= 0 && rs.periodReminderDays <= 5) {
+        restoredSettings.periodReminderDays = Math.round(rs.periodReminderDays);
+      }
+      if (typeof rs.ovulationReminderEnabled === 'boolean') {
+        restoredSettings.ovulationReminderEnabled = rs.ovulationReminderEnabled;
+      }
+      if (typeof rs.folicReminderEnabled === 'boolean') {
+        restoredSettings.folicReminderEnabled = rs.folicReminderEnabled;
+      }
+      if (typeof rs.pregnancyLmpDate === 'string' && (rs.pregnancyLmpDate.length === 0 || DateUtil.isValidDateString(rs.pregnancyLmpDate))) {
+        restoredSettings.pregnancyLmpDate = rs.pregnancyLmpDate;
       }
     }
 
@@ -195,8 +218,31 @@ export class BackupCodec {
         const mucus: MucusType = BackupCodec.parseMucus(rl.mucus);
         const note: string = typeof rl.note === 'string' ? rl.note.substring(0, 500) : '';
         const updatedAt: number = typeof rl.updatedAt === 'number' ? rl.updatedAt : Date.now();
+        const waterCups: number = (typeof rl.waterCups === 'number' && rl.waterCups >= 0 && rl.waterCups <= 12)
+          ? Math.round(rl.waterCups)
+          : 0;
+        const folicAcid: boolean = typeof rl.folicAcidTaken === 'boolean' ? rl.folicAcidTaken : false;
+        let weightKg: number = 0;
+        if (typeof rl.weightKg === 'number' && rl.weightKg >= 30.0 && rl.weightKg <= 150.0) {
+          weightKg = Math.round(rl.weightKg * 10) / 10;
+        }
 
-        logs.push(new DailyLog(rl.date, flow, pain, symptoms, mood, intimacy, bbt, lh, mucus, note, updatedAt));
+        logs.push(new DailyLog(
+          rl.date,
+          flow,
+          pain,
+          symptoms,
+          mood,
+          intimacy,
+          bbt,
+          lh,
+          mucus,
+          note,
+          updatedAt,
+          waterCups,
+          folicAcid,
+          weightKg
+        ));
       }
     }
 

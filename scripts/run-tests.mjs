@@ -54,6 +54,7 @@ const {
   BbtPoint,
   CyclePhase,
   DailyLog,
+  HealthCheckStatus,
   IntimacyType,
   LhTestResult,
   MucusType,
@@ -334,6 +335,89 @@ test('统计规律度三档评分（非常规律 / 基本规律 / 略有波动�
   assert.equal(sVar.longestCycle, 40);
 });
 
+test('美柚精粹：每日受孕率百分比、离线暖心贴士与提醒横幅精准触发', () => {
+  const periods = [
+    new PeriodRecord('1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('2', '2026-11-29', '2026-12-03')
+  ];
+  const logs = [
+    new DailyLog('2026-12-12', 0, 0, [], 'happy', IntimacyType.UNPROTECTED, 36.22, LhTestResult.PEAK, MucusType.EGGWHITE, '', 0, 6, false, 52.5)
+  ];
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  // LH 强阳当天（排卵前 1 天）受孕率应为 31%，贴士优先响应 LH 强阳，且触发排卵黄金提醒
+  const sPeak = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-12');
+  assert.equal(sPeak.conceptionRatePercent, 31);
+  assert.ok(sPeak.dailyTipTitle.includes('LH'));
+  assert.ok(sPeak.reminderBannerText.includes('排卵'));
+
+  // 排卵日次日（2026-12-13）受孕率应达 33%
+  const sOvul = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-13');
+  assert.equal(sOvul.conceptionRatePercent, 33);
+
+  // 腹痛/中度痛经优先触发暖宫舒缓贴士
+  const crampLogs = [new DailyLog('2026-12-01', 3, 2, ['cramps'], 'tired', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 4, false, 0)];
+  const sCramp = CycleEngine.computeTodaySummary(periods, crampLogs, settings, '2026-12-01');
+  assert.equal(sCramp.conceptionRatePercent, 1);
+  assert.ok(sCramp.dailyTipTitle.includes('暖宫'));
+
+  // 经期提前提醒横幅（距离预计下次经期 2026-12-27 还有 2 天，默认提前 2 天触发）
+  const sRemind = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-25');
+  assert.ok(sRemind.reminderBannerText.includes('经期提前提醒'));
+});
+
+test('美柚精粹：好孕（孕期守护）模式孕周、280天预产期、果蔬比喻与卡片脱敏', () => {
+  const periods = [new PeriodRecord('1', '2026-10-10', '2026-10-14')];
+  const settings = new UserSettings(TrackingMode.PREGNANCY, 28, 5, 14);
+  settings.pregnancyLmpDate = '2026-10-10';
+  settings.widgetPrivacyMask = true;
+
+  // 2026-10-10 -> 2026-12-19 正好 70 天 = 孕 10 周 + 0 天，预产期 2027-07-17
+  const sum = CycleEngine.computeTodaySummary(periods, [], settings, '2026-12-19');
+  assert.equal(sum.phase, CyclePhase.PREGNANCY);
+  assert.equal(sum.gestationWeeks, 10);
+  assert.equal(sum.gestationDaysRemainder, 0);
+  assert.equal(sum.dueDate, '2027-07-17');
+  assert.equal(sum.trimesterLabel, '孕早期');
+  assert.ok(sum.babySizeText.includes('金橘'));
+  assert.ok(sum.reminderBannerText.includes('叶酸'));
+
+  // 孕期日历不应叠加未来预计经期或易孕期
+  const pregCal = CycleEngine.buildMonthCalendar(2026, 12, periods, [], settings, '2026-12-19');
+  assert.equal(pregCal.some(c => c.isPredictedPeriod || c.isFertile || c.isOvulation), false);
+
+  // 孕期桌面卡片开启脱敏后绝不出现“孕/预产期”字样
+  const snap = CycleEngine.buildWidgetSnapshot(sum, settings);
+  assert.equal(snap.isMasked, true);
+  assert.equal(snap.phaseTitle.includes('孕'), false);
+  assert.equal(snap.mainCountText.includes('孕'), false);
+  assert.equal(snap.nextMilestoneText.includes('预产期'), false);
+});
+
+test('美柚精粹：4 维健康体检报告、高频体感 Top 5 与近 14 日饮水/叶酸/体重统计', () => {
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const periods = [
+    new PeriodRecord('1', '2026-09-01', '2026-09-05'),
+    new PeriodRecord('2', '2026-09-29', '2026-10-03'),
+    new PeriodRecord('3', '2026-10-28', '2026-11-01')
+  ];
+  const logs = [
+    new DailyLog('2026-10-28', 2, 1, ['cramps', 'backache'], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 7, true, 52.8),
+    new DailyLog('2026-10-29', 3, 1, ['cramps', 'fatigue'], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 8, true, 52.5),
+    new DailyLog('2026-10-30', 2, 0, ['cramps'], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 6, true, 0)
+  ];
+  const stats = CycleEngine.computeStats(periods, logs, settings, '2026-11-05');
+  assert.equal(stats.healthChecks.length, 4);
+  assert.equal(stats.healthChecks[0].status, HealthCheckStatus.NORMAL); // 周期长度正常
+  assert.equal(stats.healthChecks[1].status, HealthCheckStatus.NORMAL); // 经期时长正常
+  assert.equal(stats.healthChecks[2].status, HealthCheckStatus.NORMAL); // 波动差 1 天 <= 7
+  assert.equal(stats.symptomTop[0].code, 'cramps');
+  assert.equal(stats.symptomTop[0].count, 3);
+  assert.equal(stats.symptomTop[0].ratioPercent, 100);
+  assert.equal(stats.habits.folicDaysLast14, 3);
+  assert.equal(stats.habits.avgWaterCups, 7);
+  assert.equal(stats.habits.latestWeightKg, 52.5);
+});
+
 console.log('\n[3/4] 隐私锁 SHA-256 与离线 JSON 备份边界测试...');
 
 test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => {
@@ -356,39 +440,46 @@ test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => 
   assert.equal(PrivacyHash.verifyPin('2026', s1, ''), false);
 });
 
-test('BackupCodec: 完整往返、PIN 脱敏剥离、本机锁保留与脏数据清洗', () => {
+test('BackupCodec: 完整往返（含打卡/提醒/好孕）、PIN 脱敏剥离、本机锁保留与脏数据清洗', () => {
   const salt = PrivacyHash.generateSalt();
   const hash = PrivacyHash.hashPin('2026', salt);
-  const srcSettings = new UserSettings(TrackingMode.CONCEPTION, 30, 6, 13, true, hash, salt, true, true, false);
+  const srcSettings = new UserSettings(
+    TrackingMode.PREGNANCY, 30, 6, 13, true, hash, salt, true, true, false,
+    3, false, true, '2026-10-10'
+  );
   const periods = [new PeriodRecord('p1', '2026-11-01', '2026-11-06', true, '正常')];
-  const logs = [new DailyLog('2026-11-15', 0, 1, ['cramps'], 'calm', IntimacyType.UNPROTECTED, 36.45, LhTestResult.PEAK, MucusType.EGGWHITE, '一切顺利', 1700000000)];
+  const logs = [new DailyLog('2026-11-15', 0, 1, ['cramps'], 'calm', IntimacyType.UNPROTECTED, 36.45, LhTestResult.PEAK, MucusType.EGGWHITE, '一切顺利', 1700000000, 8, true, 52.4)];
 
   const exported = BackupCodec.encode(srcSettings, periods, logs, '2026-12-19');
   assert.equal(exported.includes(hash), false);
   assert.equal(exported.includes(salt), false);
 
-  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置
+  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置，并完整还原新扩展字段
   const targetSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14, true, 'local_hash', 'local_salt', true, false, true);
   const decoded = BackupCodec.decode(exported, targetSettings);
   assert.equal(decoded.ok, true);
   assert.equal(decoded.payload.settings.privacyLockEnabled, true);
   assert.equal(decoded.payload.settings.pinHash, 'local_hash');
-  assert.equal(decoded.payload.settings.mode, TrackingMode.CONCEPTION);
-  assert.equal(decoded.payload.settings.defaultCycleLength, 30);
-  assert.equal(decoded.payload.settings.lutealPhaseLength, 13);
+  assert.equal(decoded.payload.settings.mode, TrackingMode.PREGNANCY);
+  assert.equal(decoded.payload.settings.periodReminderDays, 3);
+  assert.equal(decoded.payload.settings.ovulationReminderEnabled, false);
+  assert.equal(decoded.payload.settings.pregnancyLmpDate, '2026-10-10');
   assert.equal(decoded.payload.dailyLogs[0].bbtTemp, 36.45);
+  assert.equal(decoded.payload.dailyLogs[0].waterCups, 8);
+  assert.equal(decoded.payload.dailyLogs[0].folicAcidTaken, true);
+  assert.equal(decoded.payload.dailyLogs[0].weightKg, 52.4);
 
-  // 脏数据清洗：重复日期、非法 BBT、非法枚举、越界参数
+  // 脏数据清洗：重复日期、非法 BBT、非法饮水/体重/提醒越界参数
   const dirtyJson = JSON.stringify({
     schemaVersion: 1,
     appName: 'PureMoon',
-    settings: { defaultCycleLength: 999, lutealPhaseLength: 3 },
+    settings: { defaultCycleLength: 999, lutealPhaseLength: 3, periodReminderDays: 99, pregnancyLmpDate: '2026-02-30' },
     periods: [
       { startDate: '2026-02-29', endDate: '2026-03-03' },
       { startDate: '2026-12-01', endDate: '2026-12-05' }
     ],
     dailyLogs: [
-      { date: '2026-12-01', bbtTemp: 45.2, flowLevel: 99, intimacy: 'hack', lhResult: 'weird' },
+      { date: '2026-12-01', bbtTemp: 45.2, flowLevel: 99, intimacy: 'hack', lhResult: 'weird', waterCups: 99, weightKg: 999 },
       { date: '2026-12-01', bbtTemp: 36.5 } // 重复日期应去重
     ]
   });
@@ -399,7 +490,11 @@ test('BackupCodec: 完整往返、PIN 脱敏剥离、本机锁保留与脏数据
   assert.equal(cleaned.payload.dailyLogs[0].bbtTemp, 0);
   assert.equal(cleaned.payload.dailyLogs[0].flowLevel, 0);
   assert.equal(cleaned.payload.dailyLogs[0].intimacy, IntimacyType.NONE);
+  assert.equal(cleaned.payload.dailyLogs[0].waterCups, 0);
+  assert.equal(cleaned.payload.dailyLogs[0].weightKg, 0);
   assert.equal(cleaned.payload.settings.defaultCycleLength, 28);
+  assert.equal(cleaned.payload.settings.periodReminderDays, 2);
+  assert.equal(cleaned.payload.settings.pregnancyLmpDate, '');
 
   // 异常拒绝
   assert.equal(BackupCodec.decode('', new UserSettings()).ok, false);
@@ -448,6 +543,8 @@ test('隐私红线：零网络权限、加密数据库启用 S2 + encrypt:true',
   const dbCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
   assert.ok(dbCode.includes('SecurityLevel.S2'));
   assert.ok(dbCode.includes('encrypt: true'));
+  assert.ok(dbCode.includes('water_cups') && dbCode.includes('folic_acid') && dbCode.includes('weight_kg'));
+  assert.ok(dbCode.includes('ALTER TABLE daily_logs ADD COLUMN'));
 });
 
 test('资源引用完整性：$string / $color / $media / $profile 全量解析到位', () => {

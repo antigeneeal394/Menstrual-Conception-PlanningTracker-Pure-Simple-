@@ -182,6 +182,33 @@ export class AppRepository {
     await this.syncWidgets();
   }
 
+  async adjustWaterCups(date: string, delta: number): Promise<DailyLog> {
+    const log: DailyLog = this.getLogForDate(date);
+    const nextVal: number = Math.max(0, Math.min(12, log.waterCups + delta));
+    log.waterCups = nextVal;
+    await this.saveDailyLog(log);
+    return log;
+  }
+
+  async toggleFolicAcid(date: string): Promise<DailyLog> {
+    const log: DailyLog = this.getLogForDate(date);
+    log.folicAcidTaken = !log.folicAcidTaken;
+    await this.saveDailyLog(log);
+    return log;
+  }
+
+  async quickUpdateFlowPain(date: string, flowLevel: number, painLevel: number): Promise<DailyLog> {
+    const log: DailyLog = this.getLogForDate(date);
+    if (flowLevel >= 0 && flowLevel <= 4) {
+      log.flowLevel = flowLevel;
+    }
+    if (painLevel >= 0 && painLevel <= 3) {
+      log.painLevel = painLevel;
+    }
+    await this.saveDailyLog(log);
+    return log;
+  }
+
   async updateSettings(next: UserSettings): Promise<void> {
     this.settings = next.clone();
     await this.settingsStore.saveSettings(this.settings);
@@ -253,7 +280,7 @@ export class AppRepository {
   }
 
   /**
-   * 写入本地示例数据，方便首次体验日历、备孕体温曲线与趋势图（可随时一键清空）
+   * 写入本地示例数据，方便首次体验日历、备孕体温曲线、健康自检报告与打卡（可随时一键清空）
    */
   async loadDemoData(today: string = DateUtil.todayString()): Promise<void> {
     // 构造最近 4 个真实感较强的经期周期（假设当前处于第 13 天易孕期窗口）
@@ -270,7 +297,11 @@ export class AppRepository {
     ];
 
     const demoLogs: DailyLog[] = [];
-    // 为当前周期写入前 12 天基础体温 + 排卵试纸 + 同房记录，展现完整备孕视图
+    // 上一周期补两条典型体感日志，让高频症状报告更有层次
+    demoLogs.push(new DailyLog(p3Start, 3, 2, ['cramps', 'backache'], 'tired', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', Date.now(), 6, true, 52.8));
+    demoLogs.push(new DailyLog(DateUtil.addDays(p3Start, 1), 3, 1, ['cramps', 'fatigue'], 'calm', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', Date.now(), 7, true, 52.6));
+
+    // 为当前周期写入前 13 天基础体温 + 排卵试纸 + 同房 + 饮水/叶酸/体重打卡
     const temps: number[] = [
       36.38, 36.35, 36.32, 36.36, 36.31,
       36.28, 36.33, 36.29, 36.26, 36.30,
@@ -280,7 +311,14 @@ export class AppRepository {
       const d: string = DateUtil.addDays(p4Start, i);
       const flow: number = i < 5 ? (i === 1 || i === 2 ? 3 : (i === 0 ? 2 : 1)) : 0;
       const pain: number = i === 0 || i === 1 ? 1 : 0;
-      const symptoms: string[] = i === 0 ? ['cramps', 'fatigue'] : (i === 1 ? ['backache'] : []);
+      let symptoms: string[] = [];
+      if (i === 0) {
+        symptoms = ['cramps', 'fatigue'];
+      } else if (i === 1) {
+        symptoms = ['backache', 'cramps'];
+      } else if (i === 11) {
+        symptoms = ['breast'];
+      }
       const mood: string = i === 0 ? 'tired' : (i >= 10 ? 'happy' : 'calm');
       let lh: LhTestResult = LhTestResult.NONE;
       if (i === 9 || i === 10) {
@@ -293,8 +331,14 @@ export class AppRepository {
       const intimacy: IntimacyType = (i === 10 || i === 12) ? IntimacyType.UNPROTECTED : IntimacyType.NONE;
       const mucus: MucusType = i >= 10 ? MucusType.EGGWHITE : (i >= 6 ? MucusType.CREAMY : MucusType.NONE);
       const note: string = i === 12 ? '排卵试纸测到强阳，晚间安排备孕' : '';
+      const waterCups: number = i === 12 ? 5 : (6 + (i % 3));
+      const folicTaken: boolean = i < 12 ? true : true;
+      const weightKg: number = i === 12 ? 52.3 : (i % 4 === 0 ? Math.round((52.6 - i * 0.02) * 10) / 10 : 0);
 
-      demoLogs.push(new DailyLog(d, flow, pain, symptoms, mood, intimacy, temps[i], lh, mucus, note, Date.now()));
+      demoLogs.push(new DailyLog(
+        d, flow, pain, symptoms, mood, intimacy, temps[i], lh, mucus, note, Date.now(),
+        waterCups, folicTaken, weightKg
+      ));
     }
 
     this.periods = CycleEngine.normalizePeriods(demoPeriods);
@@ -306,6 +350,7 @@ export class AppRepository {
 
     const nextSettings: UserSettings = this.settings.clone();
     nextSettings.mode = TrackingMode.CONCEPTION;
+    nextSettings.pregnancyLmpDate = p2Start;
     await this.updateSettings(nextSettings);
   }
 

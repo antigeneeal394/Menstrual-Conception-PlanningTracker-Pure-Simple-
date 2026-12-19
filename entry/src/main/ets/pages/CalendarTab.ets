@@ -51,6 +51,8 @@ export struct CalendarTab {
   onJumpToday: () => void = () => {};
   onSelectDate: (date: string) => void = (_d: string) => {};
   onTogglePeriodOnSelected: () => void = () => {};
+  onStartPeriodOnSelected: () => void = () => {};
+  onEndPeriodOnSelected: () => void = () => {};
   onOpenSheetForSelected: () => void = () => {};
 
   private findSelectedCell(): DayCalendarInfo | null {
@@ -60,6 +62,13 @@ export struct CalendarTab {
       }
     }
     return null;
+  }
+
+  private modeBadgeLabel(): string {
+    if (this.mode === TrackingMode.PREGNANCY) {
+      return '好孕视图';
+    }
+    return this.mode === TrackingMode.CONCEPTION ? '备孕视图' : '经期视图';
   }
 
   private phaseTagText(cell: DayCalendarInfo | null): string {
@@ -154,10 +163,12 @@ export struct CalendarTab {
             .fontWeight(FontWeight.Bold)
             .fontColor(AppColors.INK_PRIMARY)
           Blank()
-          Text(this.mode === TrackingMode.CONCEPTION ? '备孕视图' : '经期视图')
+          Text(this.modeBadgeLabel())
             .fontSize(12)
-            .fontColor(this.mode === TrackingMode.CONCEPTION ? AppColors.SAGE_DEEP : AppColors.CORAL_DEEP)
-            .backgroundColor(this.mode === TrackingMode.CONCEPTION ? AppColors.SAGE_SOFT : AppColors.CORAL_SOFT)
+            .fontColor(this.mode === TrackingMode.CONCEPTION ? AppColors.SAGE_DEEP
+              : (this.mode === TrackingMode.PREGNANCY ? AppColors.AMBER : AppColors.CORAL_DEEP))
+            .backgroundColor(this.mode === TrackingMode.CONCEPTION ? AppColors.SAGE_SOFT
+              : (this.mode === TrackingMode.PREGNANCY ? AppColors.AMBER_SOFT : AppColors.CORAL_SOFT))
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(AppMetrics.RADIUS_PILL)
         }
@@ -196,9 +207,17 @@ export struct CalendarTab {
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .maxLines(1)
               }
-              Text(this.selectedDate)
-                .fontSize(11)
-                .fontColor(AppColors.INK_MUTED)
+              Row({ space: 8 }) {
+                Text(this.selectedDate)
+                  .fontSize(11)
+                  .fontColor(AppColors.INK_MUTED)
+                if (this.mode !== TrackingMode.PREGNANCY && (this.findSelectedCell()?.conceptionRate ?? 0) > 0) {
+                  Text(`估算受孕率 ${this.findSelectedCell()?.conceptionRate ?? 0}%`)
+                    .fontSize(11)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor((this.findSelectedCell()?.conceptionRate ?? 0) >= 15 ? AppColors.SAGE_DEEP : AppColors.INK_SECONDARY)
+                }
+              }
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)
@@ -216,28 +235,58 @@ export struct CalendarTab {
           }
           .width('100%')
 
-          // 一键切换经期标记（整行热区响应，避免窄文本难以点中）
-          Row({ space: 8 }) {
-            Text(this.findSelectedCell()?.isRecordedPeriod ? '当日已标记为经期' : '未标记经期')
-              .fontSize(13)
-              .fontColor(AppColors.INK_SECONDARY)
-              .layoutWeight(1)
-            Text(this.findSelectedCell()?.isRecordedPeriod ? '取消当日经期' : '+ 标记当日经期')
-              .fontSize(13)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(AppColors.CORAL_DEEP)
-              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-              .backgroundColor(AppColors.CORAL_SOFT)
-              .borderRadius(AppMetrics.RADIUS_PILL)
+          if (this.mode !== TrackingMode.PREGNANCY) {
+            // 一键切换经期标记（整行热区响应，避免窄文本难以点中）
+            Row({ space: 8 }) {
+              Text(this.findSelectedCell()?.isRecordedPeriod ? '当日已标记为经期' : '未标记经期')
+                .fontSize(13)
+                .fontColor(AppColors.INK_SECONDARY)
+                .layoutWeight(1)
+              Text(this.findSelectedCell()?.isRecordedPeriod ? '取消当日经期' : '+ 标记当日经期')
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(AppColors.CORAL_DEEP)
+                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                .backgroundColor(AppColors.CORAL_SOFT)
+                .borderRadius(AppMetrics.RADIUS_PILL)
+            }
+            .width('100%')
+            .constraintSize({ minHeight: 44 })
+            .padding({ left: 12, right: 10, top: 6, bottom: 6 })
+            .backgroundColor(AppColors.BG_SOFT)
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .onClick(() => {
+              this.onTogglePeriodOnSelected();
+            })
+
+            // 美柚经典精确起止快捷按钮：设为这天大姨妈来了 / 这天大姨妈走了
+            Row({ space: 8 }) {
+              Button('这天大姨妈来了')
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(AppColors.CORAL_DEEP)
+                .backgroundColor(AppColors.CORAL_SOFT)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.onStartPeriodOnSelected();
+                })
+
+              Button('这天大姨妈走了')
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(AppColors.SAGE_DEEP)
+                .backgroundColor(AppColors.SAGE_SOFT)
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.onEndPeriodOnSelected();
+                })
+            }
+            .width('100%')
           }
-          .width('100%')
-          .constraintSize({ minHeight: 44 })
-          .padding({ left: 12, right: 10, top: 6, bottom: 6 })
-          .backgroundColor(AppColors.BG_SOFT)
-          .borderRadius(AppMetrics.RADIUS_MD)
-          .onClick(() => {
-            this.onTogglePeriodOnSelected();
-          })
 
           if (this.selectedLog.hasAnyContent()) {
             Column() {
@@ -269,6 +318,27 @@ export struct CalendarTab {
                   accent: AppColors.SAGE_DEEP
                 })
               }
+              if (this.selectedLog.waterCups > 0) {
+                DayDetailRow({
+                  label: '饮水打卡',
+                  value: `${this.selectedLog.waterCups} 杯`,
+                  accent: AppColors.SAGE_DEEP
+                })
+              }
+              if (this.selectedLog.folicAcidTaken) {
+                DayDetailRow({
+                  label: '每日叶酸',
+                  value: '已打卡',
+                  accent: AppColors.SAGE_DEEP
+                })
+              }
+              if (this.selectedLog.weightKg >= 30.0) {
+                DayDetailRow({
+                  label: '体重记录',
+                  value: `${this.selectedLog.weightKg.toFixed(1)} kg`,
+                  accent: AppColors.INK_PRIMARY
+                })
+              }
               if (this.selectedLog.symptoms.length > 0) {
                 DayDetailRow({
                   label: '身体体感',
@@ -287,7 +357,7 @@ export struct CalendarTab {
             .width('100%')
             .padding({ top: 4 })
           } else {
-            Text('当日暂无体温、试纸或体感记录，点击右上角「编辑记录」补记。')
+            Text('当日暂无体温、试纸、打卡或体感记录，点击右上角「编辑记录」补记。')
               .fontSize(12)
               .fontColor(AppColors.INK_MUTED)
               .width('100%')

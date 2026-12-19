@@ -182,9 +182,43 @@ struct Index {
     }
     const next: UserSettings = this.settings.clone();
     next.mode = mode;
+    if (mode === TrackingMode.PREGNANCY && next.pregnancyLmpDate.length === 0) {
+      const periods = this.repo.getPeriods();
+      if (periods.length > 0) {
+        next.pregnancyLmpDate = periods[periods.length - 1].startDate;
+      } else {
+        next.pregnancyLmpDate = DateUtil.addDays(this.today, -42);
+      }
+    }
     await this.repo.updateSettings(next);
     this.refreshViewState();
-    this.showToast(mode === TrackingMode.CONCEPTION ? '已切换至科学备孕模式' : '已切换至经期守护模式');
+    let msg: string = '已切换至经期守护模式';
+    if (mode === TrackingMode.CONCEPTION) {
+      msg = '已切换至科学备孕模式';
+    } else if (mode === TrackingMode.PREGNANCY) {
+      msg = '已开启好孕守护模式，祝平安顺遂';
+    }
+    this.showToast(msg);
+  }
+
+  private async handleAdjustTodayWater(delta: number): Promise<void> {
+    const updated: DailyLog = await this.repo.adjustWaterCups(this.today, delta);
+    this.refreshViewState();
+    if (delta > 0 && updated.waterCups === 8) {
+      this.showToast('太棒了！今日 8 杯温水目标已达成');
+    }
+  }
+
+  private async handleToggleTodayFolic(): Promise<void> {
+    const updated: DailyLog = await this.repo.toggleFolicAcid(this.today);
+    this.refreshViewState();
+    this.showToast(updated.folicAcidTaken ? '今日叶酸已打卡' : '已取消今日叶酸打卡');
+  }
+
+  private async handleQuickFlowPain(flowLevel: number, painLevel: number): Promise<void> {
+    await this.repo.quickUpdateFlowPain(this.today, flowLevel, painLevel);
+    this.refreshViewState();
+    this.showToast('已更新今日经期状态');
   }
 
   private async handleUpdateSettings(next: UserSettings): Promise<void> {
@@ -229,7 +263,7 @@ struct Index {
   private async handleLoadDemo(): Promise<void> {
     await this.repo.loadDemoData(this.today);
     this.refreshViewState();
-    this.showToast('已载入示例经期与备孕体温数据');
+    this.showToast('已载入示例经期、备孕体温与健康打卡数据');
   }
 
   private confirmClearAllData(): void {
@@ -333,6 +367,15 @@ struct Index {
               },
               onLoadDemo: () => {
                 this.handleLoadDemo();
+              },
+              onAdjustWater: (delta: number) => {
+                this.handleAdjustTodayWater(delta);
+              },
+              onToggleFolic: () => {
+                this.handleToggleTodayFolic();
+              },
+              onQuickFlowPain: (flowLevel: number, painLevel: number) => {
+                this.handleQuickFlowPain(flowLevel, painLevel);
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[0]))
@@ -367,6 +410,18 @@ struct Index {
                 this.repo.togglePeriodDay(this.selectedDate).then(() => {
                   this.refreshViewState();
                   this.showToast('已更新当日经期标记');
+                });
+              },
+              onStartPeriodOnSelected: () => {
+                this.repo.startPeriod(this.selectedDate).then(() => {
+                  this.refreshViewState();
+                  this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期开始`);
+                });
+              },
+              onEndPeriodOnSelected: () => {
+                this.repo.endPeriod(this.selectedDate).then(() => {
+                  this.refreshViewState();
+                  this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期结束`);
                 });
               },
               onOpenSheetForSelected: () => {

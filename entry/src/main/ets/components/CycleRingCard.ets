@@ -46,7 +46,28 @@ export struct CycleRingCard {
     const cycleLen: number = Math.max(20, this.summary.cycleLength);
     const periodLen: number = Math.max(2, Math.min(10, this.summary.periodLength));
 
-    if (this.summary.phase !== CyclePhase.EMPTY) {
+    if (this.summary.phase === CyclePhase.PREGNANCY) {
+      // 孕期进度弧（莫兰迪鼠尾草绿）
+      const endAngle: number = startBase + Math.PI * 2 * Math.max(0.04, Math.min(1.0, this.summary.ringProgress));
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, radius, startBase, endAngle);
+      this.ctx.strokeStyle = AppColors.SAGE;
+      this.ctx.lineWidth = lineWidth;
+      this.ctx.lineCap = 'round';
+      this.ctx.stroke();
+
+      const tx: number = cx + Math.cos(endAngle) * radius;
+      const ty: number = cy + Math.sin(endAngle) * radius;
+      this.ctx.beginPath();
+      this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+      this.ctx.fillStyle = '#FFFFFF';
+      this.ctx.fill();
+
+      this.ctx.beginPath();
+      this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+      this.ctx.fillStyle = AppColors.SAGE;
+      this.ctx.fill();
+    } else if (this.summary.phase !== CyclePhase.EMPTY) {
       // 2. 经期弧段（莫兰迪珊瑚粉）
       const periodRatio: number = periodLen / cycleLen;
       this.ctx.beginPath();
@@ -105,7 +126,7 @@ export struct CycleRingCard {
     if (this.summary.phase === CyclePhase.PERIOD || this.summary.phase === CyclePhase.DELAYED) {
       return AppColors.CORAL_SOFT;
     }
-    if (this.summary.phase === CyclePhase.FERTILE) {
+    if (this.summary.phase === CyclePhase.FERTILE || this.summary.phase === CyclePhase.PREGNANCY) {
       return AppColors.SAGE_SOFT;
     }
     if (this.summary.phase === CyclePhase.OVULATION) {
@@ -138,14 +159,21 @@ export struct CycleRingCard {
 
           Text(this.summary.headline)
             .fontSize(25)
-            .minFontSize(17)
+            .minFontSize(16)
             .maxFontSize(25)
             .fontWeight(FontWeight.Bold)
             .fontColor(AppColors.INK_PRIMARY)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
-          if (this.summary.cycleDay > 0) {
+          if (this.summary.phase === CyclePhase.PREGNANCY) {
+            Text(this.summary.daysUntilDue > 0
+              ? `距预产期 ${this.summary.daysUntilDue} 天`
+              : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
+              .fontSize(12)
+              .fontColor(AppColors.SAGE_DEEP)
+              .maxLines(1)
+          } else if (this.summary.cycleDay > 0) {
             Text(`周期第 ${this.summary.cycleDay} / ${this.summary.cycleLength} 天`)
               .fontSize(12)
               .fontColor(AppColors.INK_SECONDARY)
@@ -155,11 +183,15 @@ export struct CycleRingCard {
               .fontColor(AppColors.INK_MUTED)
           }
 
-          if (this.mode === TrackingMode.CONCEPTION && this.summary.phase !== CyclePhase.EMPTY) {
-            Text(`受孕几率：${this.summary.conceptionChance}`)
+          if (this.summary.phase !== CyclePhase.EMPTY && this.summary.phase !== CyclePhase.PREGNANCY && this.summary.conceptionRatePercent > 0) {
+            Text(this.mode === TrackingMode.CONCEPTION
+              ? `受孕几率 ${this.summary.conceptionRatePercent}% · ${this.summary.conceptionChance}`
+              : `估算受孕几率 ${this.summary.conceptionRatePercent}%`)
               .fontSize(11)
-              .fontColor(AppColors.SAGE_DEEP)
-              .margin({ top: 2 })
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.summary.conceptionRatePercent >= 15 ? AppColors.SAGE_DEEP : AppColors.INK_MUTED)
+              .maxLines(1)
+              .margin({ top: 1 })
           }
         }
         .alignItems(HorizontalAlign.Center)
@@ -176,33 +208,48 @@ export struct CycleRingCard {
         .padding({ left: 12, right: 12 })
 
       // 快捷操作按钮区
-      Row({ space: 12 }) {
-        Button(this.summary.isInPeriod ? '大姨妈走了' : '大姨妈来了')
-          .layoutWeight(1)
+      if (this.summary.phase === CyclePhase.PREGNANCY) {
+        Button('记今日好孕状态 / 体感')
+          .width('100%')
           .height(44)
           .fontSize(15)
           .fontWeight(FontWeight.Medium)
           .fontColor(AppColors.INK_ON_ACCENT)
-          .backgroundColor(this.summary.isInPeriod ? AppColors.SAGE : AppColors.CORAL)
+          .backgroundColor(AppColors.SAGE)
           .borderRadius(AppMetrics.RADIUS_PILL)
-          .onClick(() => {
-            this.onPeriodAction();
-          })
-
-        Button('记今日状态')
-          .layoutWeight(1)
-          .height(44)
-          .fontSize(15)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(AppColors.INK_PRIMARY)
-          .backgroundColor(AppColors.BG_SOFT)
-          .borderRadius(AppMetrics.RADIUS_PILL)
+          .margin({ top: 4 })
           .onClick(() => {
             this.onQuickLog();
           })
+      } else {
+        Row({ space: 12 }) {
+          Button(this.summary.isInPeriod ? '大姨妈走了' : '大姨妈来了')
+            .layoutWeight(1)
+            .height(44)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(AppColors.INK_ON_ACCENT)
+            .backgroundColor(this.summary.isInPeriod ? AppColors.SAGE : AppColors.CORAL)
+            .borderRadius(AppMetrics.RADIUS_PILL)
+            .onClick(() => {
+              this.onPeriodAction();
+            })
+
+          Button('记今日状态')
+            .layoutWeight(1)
+            .height(44)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(AppColors.INK_PRIMARY)
+            .backgroundColor(AppColors.BG_SOFT)
+            .borderRadius(AppMetrics.RADIUS_PILL)
+            .onClick(() => {
+              this.onQuickLog();
+            })
+        }
+        .width('100%')
+        .padding({ top: 4 })
       }
-      .width('100%')
-      .padding({ top: 4 })
 
       if (this.summary.phase === CyclePhase.EMPTY) {
         Text('初次体验？点此载入示例周期数据（可随时清空）')

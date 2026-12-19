@@ -5,6 +5,7 @@ import {
   DailyLog,
   IntimacyType,
   LhTestResult,
+  MucusType,
   PeriodRecord,
   TrackingMode,
   UserSettings
@@ -101,6 +102,44 @@ export default function cycleEngineTest(): void {
       const decoded = BackupCodec.decode(encoded, new UserSettings());
       expect(decoded.ok).assertTrue();
       expect(decoded.payload !== null).assertTrue();
+    });
+
+    it('computes_pregnancy_mode_weeks_due_date_and_masked_widget', 0, () => {
+      const settings: UserSettings = new UserSettings(TrackingMode.PREGNANCY, 28, 5, 14);
+      settings.pregnancyLmpDate = '2026-10-10';
+      settings.widgetPrivacyMask = true;
+      const summary = CycleEngine.computeTodaySummary([], [], settings, '2026-12-19');
+      expect(summary.phase).assertEqual(CyclePhase.PREGNANCY);
+      expect(summary.gestationWeeks).assertEqual(10);
+      expect(summary.gestationDaysRemainder).assertEqual(0);
+      expect(summary.dueDate).assertEqual('2027-07-17');
+
+      const snap = CycleEngine.buildWidgetSnapshot(summary, settings);
+      expect(snap.isMasked).assertTrue();
+      expect(snap.phaseTitle.indexOf('孕')).assertEqual(-1);
+      expect(snap.nextMilestoneText.indexOf('预产期')).assertEqual(-1);
+    });
+
+    it('computes_conception_rate_health_checks_and_symptom_top', 0, () => {
+      const periods: PeriodRecord[] = [
+        new PeriodRecord('p1', '2026-10-01', '2026-10-05'),
+        new PeriodRecord('p2', '2026-10-29', '2026-11-02'),
+        new PeriodRecord('p3', '2026-11-26', '2026-11-30')
+      ];
+      const logs: DailyLog[] = [
+        new DailyLog('2026-12-09', 0, 0, ['cramps', 'fatigue'], 'calm', IntimacyType.UNPROTECTED, 36.25, LhTestResult.PEAK, MucusType.NONE, '', 0, 7, true, 52.4),
+        new DailyLog('2026-12-10', 0, 0, ['cramps'], 'happy', IntimacyType.NONE, 36.45, LhTestResult.NONE, MucusType.NONE, '', 0, 8, true, 52.3)
+      ];
+      const settings: UserSettings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+      const summary = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-10');
+      expect(summary.conceptionRatePercent).assertEqual(33);
+
+      const stats = CycleEngine.computeStats(periods, logs, settings, '2026-12-10');
+      expect(stats.healthChecks.length).assertEqual(4);
+      expect(stats.symptomTop[0].code).assertEqual('cramps');
+      expect(stats.symptomTop[0].count).assertEqual(2);
+      expect(stats.habits.folicDaysLast14).assertEqual(2);
+      expect(stats.habits.latestWeightKg).assertEqual(52.3);
     });
   });
 }
