@@ -258,42 +258,47 @@ export struct SettingsTab {
           .backgroundColor(this.theme.bgSoft)
           .borderRadius(AppMetrics.RADIUS_PILL)
 
-          // 5 套精选配色选择
-          Flex({ wrap: FlexWrap.Wrap }) {
+          // 5 套精选配色选择（对称 2 列紧凑卡片：上行双色点+完整名称、下行完整副标题，360vp 窄屏零截断）
+          Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
             ForEach(THEME_SWATCHES, (swatch: ThemeSwatchMeta) => {
-              Row({ space: 8 }) {
-                Row({ space: 3 }) {
-                  Row()
-                    .width(12)
-                    .height(12)
-                    .borderRadius(6)
-                    .backgroundColor(swatch.primaryHex)
-                  Row()
-                    .width(10)
-                    .height(10)
-                    .borderRadius(5)
-                    .backgroundColor(swatch.secondaryHex)
-                }
-                .padding({ left: 5, right: 5, top: 4, bottom: 4 })
-                .backgroundColor(this.theme.isDark ? swatch.canvasDarkHex : swatch.canvasLightHex)
-                .borderRadius(AppMetrics.RADIUS_PILL)
-                .border({ width: 1, color: this.theme.borderLight })
+              Column({ space: 4 }) {
+                Row({ space: 6 }) {
+                  Row({ space: 3 }) {
+                    Row()
+                      .width(10)
+                      .height(10)
+                      .borderRadius(5)
+                      .backgroundColor(swatch.primaryHex)
+                    Row()
+                      .width(8)
+                      .height(8)
+                      .borderRadius(4)
+                      .backgroundColor(swatch.secondaryHex)
+                  }
 
-                Column({ space: 1 }) {
                   Text(swatch.name)
+                    .layoutWeight(1)
                     .fontSize(12)
+                    .minFontSize(10)
+                    .maxFontSize(12)
                     .fontWeight(this.settings.themePalette === swatch.id ? FontWeight.Bold : FontWeight.Medium)
                     .fontColor(this.settings.themePalette === swatch.id ? this.theme.coralDeep : this.theme.inkPrimary)
                     .maxLines(1)
-                  Text(swatch.tagline)
-                    .fontSize(10)
-                    .fontColor(this.theme.inkMuted)
-                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }
-                .alignItems(HorizontalAlign.Start)
+                .width('100%')
+
+                Text(swatch.tagline)
+                  .width('100%')
+                  .fontSize(10)
+                  .fontColor(this.theme.inkMuted)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
               }
-              .padding({ left: 10, right: 12, top: 8, bottom: 8 })
-              .margin({ right: 8, bottom: 8 })
+              .width('48.5%')
+              .alignItems(HorizontalAlign.Start)
+              .padding({ left: 10, right: 10, top: 9, bottom: 9 })
+              .margin({ bottom: 8 })
               .backgroundColor(this.settings.themePalette === swatch.id ? this.theme.coralSoft : this.theme.bgSoft)
               .borderRadius(AppMetrics.RADIUS_MD)
               .border({
@@ -599,6 +604,8 @@ export struct SettingsTab {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
               .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
 
             Text('手机克隆 · 系统云备份')
               .fontSize(10)
@@ -607,6 +614,7 @@ export struct SettingsTab {
               .backgroundColor(this.theme.sageSoft)
               .padding({ left: 8, right: 8, top: 3, bottom: 3 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .maxLines(1)
           }
           .width('100%')
 

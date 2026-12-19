@@ -685,6 +685,8 @@ test('鸿蒙原生 BackupExtensionAbility（手机克隆 + 系统整机云备份
   assert.ok(backupCode.includes('extends BackupExtensionAbility'));
   assert.ok(backupCode.includes('async onBackupEx(') && backupCode.includes('async onRestoreEx('));
   assert.ok(backupCode.includes('BackupCodec.encode') && backupCode.includes('BackupCodec.decode'));
+  assert.ok(backupCode.includes('trimTrailingSlash('), 'BackupExtensionAbility 应规范化 backupDir/filesDir 尾部斜杠');
+  assert.ok(backupCode.includes('saveWidgetSnapshot('), 'onRestoreEx 恢复完成后应通过纯 ArkTS 引擎预热桌面卡片快照');
   // 严格遵守 BackupExtensionAbility 受限模块导入规范，禁止引入 FormKit / ArkUI / UserAuthenticationKit / AppRepository
   assert.equal(backupCode.includes('@kit.FormKit'), false, 'BackupExtensionAbility 禁止导入 @kit.FormKit');
   assert.equal(backupCode.includes('@kit.ArkUI'), false, 'BackupExtensionAbility 禁止导入 @kit.ArkUI');
@@ -794,7 +796,7 @@ test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用�
   assert.deepEqual(issues, [], `发现 ArkTS 规范问题:\n${issues.join('\n')}`);
 });
 
-test('ArkUI 响应性、系统色调响应与符号防裁切最佳实践检查', () => {
+test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最佳实践检查', () => {
   const issues = [];
 
   // 检查页面与组件中的动态 @Builder 值传参反模式
@@ -812,10 +814,39 @@ test('ArkUI 响应性、系统色调响应与符号防裁切最佳实践检查',
     }
   }
 
-  // 检查 DailyRecordSheet 是否监听 targetDate 变化
+  // 检查 DailyRecordSheet 是否监听 targetDate 变化且所有交互 ForEach 键包含选中态
   const sheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
   if (!sheetCode.includes("@Watch('syncFromInitialProps')")) {
     issues.push('DailyRecordSheet.ets: 应通过 @Watch 监听 targetDate/initialLog 变化以支持跨日期复用');
+  }
+  const sheetKeys = [
+    'flow_${item.level}_${this.flowLevel === item.level}',
+    'intimacy_${item.value}_${this.intimacy === item.value}',
+    'lh_${item.value}_${this.lhResult === item.value}',
+    'mucus_${item.value}_${this.mucus === item.value}',
+    'pain_${item.level}_${this.painLevel === item.level}',
+    'mood_${opt.code}_${this.mood === opt.code}'
+  ];
+  for (const keyFrag of sheetKeys) {
+    if (!sheetCode.includes(keyFrag)) {
+      issues.push(`DailyRecordSheet.ets: ForEach key 须包含选中态 (${keyFrag}) 以防 ArkUI 跳过重绘`);
+    }
+  }
+
+  // 检查 TodayTab 交互 ForEach 键含选中态 + 经血行采用可换行 Flex
+  const todayCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  const todayKeys = [
+    'inline_flow_${item.level}_${this.todayLog.flowLevel === item.level}',
+    'inline_pain_${item.level}_${this.todayLog.painLevel === item.level}',
+    'water_slot_${slot}_${this.todayLog.waterCups >= slot}'
+  ];
+  for (const keyFrag of todayKeys) {
+    if (!todayCode.includes(keyFrag)) {
+      issues.push(`TodayTab.ets: ForEach key 须包含状态布尔值 (${keyFrag})`);
+    }
+  }
+  if (!todayCode.includes('Flex({ wrap: FlexWrap.Wrap })')) {
+    issues.push('TodayTab.ets: 经血血色与性状快捷行应采用可换行 Flex 防止 360vp 窄屏拥挤');
   }
 
   // 检查 AppRepository init 并发去重
@@ -824,13 +855,17 @@ test('ArkUI 响应性、系统色调响应与符号防裁切最佳实践检查',
     issues.push('AppRepository.ets: 应使用 initPromise 防止 EntryAbility 与 Index 并发初始化竞态');
   }
 
-  // 检查 EntryAbility 系统色调监听与安全区读取
+  // 检查 EntryAbility & ThemeRuntimeService 系统色调监听、DARK->SYSTEM 同步与安全区读取
   const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
   if (!abilityCode.includes('getUIContext().px2vp')) {
     issues.push('EntryAbility.ets: 应在 loadContent 后通过 win.getUIContext().px2vp 读取安全区');
   }
   if (!abilityCode.includes('onConfigurationUpdate(') || !abilityCode.includes('ThemeRuntimeService')) {
     issues.push('EntryAbility.ets: 应实现 onConfigurationUpdate 并接入 ThemeRuntimeService 以实时跟随系统深浅色');
+  }
+  const themeSvcCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/ThemeRuntimeService.ets'), 'utf8');
+  if (!themeSvcCode.includes('currentColorMode?: ConfigurationConstant.ColorMode')) {
+    issues.push('ThemeRuntimeService.ets: applySettings 应支持 currentColorMode 以修复 DARK->SYSTEM 回切不同步');
   }
 
   // 检查圆形符号按钮防裁切（显式 .padding(0) + borderStrong 高对比描边）
@@ -852,23 +887,43 @@ test('ArkUI 响应性、系统色调响应与符号防裁切最佳实践检查',
   if (/^\s*import\s+/m.test(cardCode)) issues.push('CycleWidgetCard.ets: 卡片不应导入外部模块');
   if (/\bsetTimeout\b|\bsetInterval\b/.test(cardCode)) issues.push('CycleWidgetCard.ets: 卡片禁止使用定时器');
 
-  // 检查层级点击与排版防穿透/防滑动冲突保护
+  // 检查 PrivacyLockOverlay：独立全屏 Block 遮罩与键盘层在 Stack 中同级，严禁将 HitTestMode.Block 挂在包裹子按钮的根 Column 上
   const lockCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
-  if (!lockCode.includes('HitTestMode.Block') || !lockCode.includes('.zIndex(')) {
-    issues.push('PrivacyLockOverlay.ets: 锁屏遮罩需配置 HitTestMode.Block 与高 zIndex 防止底层点击穿透');
+  const blockIdx = lockCode.indexOf('HitTestMode.Block');
+  const keypadIdx = lockCode.indexOf('ForEach(KEY_ROWS');
+  if (!lockCode.includes('Stack()') || blockIdx < 0 || !lockCode.includes('.zIndex(') || blockIdx > keypadIdx) {
+    issues.push('PrivacyLockOverlay.ets: 必须在 Stack 中将 HitTestMode.Block 置于独立同级背景层（位于键盘层之前），避免阻断子数字键点击');
   }
+
   const indexCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   if (!indexCode.includes('onAppLockedChanged')) {
     issues.push('Index.ets: 锁屏时应自动关闭已打开的 bindSheet 模态抽屉');
   }
+  if (!indexCode.includes('onPageShow()')) {
+    issues.push('Index.ets: 应实现 onPageShow() 在跨午夜或系统恢复后回前台自动刷新今日日期与状态');
+  }
+
   const calCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
   if (!calCode.includes('enableScrollInteraction(false)')) {
     issues.push('MonthCalendarView.ets: 日历 Grid 应关闭内部滑动避免与外层 Scroll 抢占手势');
   }
+  if (!calCode.includes('${wk}_${this.theme.id}_${this.theme.isDark}')) {
+    issues.push('MonthCalendarView.ets: 星期标题 ForEach key 应包含 theme.id/isDark 确保切换主题立即刷新');
+  }
+
   const calTabCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
   if (!calTabCode.includes('minHeight: 44')) {
     issues.push('CalendarTab.ets: 经期快捷切换行应保留 >=44vp 整行点击热区');
   }
+  if (!calTabCode.includes('.flexShrink(1)') || !calTabCode.includes('TextAlign.End')) {
+    issues.push('CalendarTab.ets: DayDetailRow 右侧长症状文案应支持 flexShrink(1) 与右对齐换行');
+  }
+
+  const settingsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  if (!settingsCode.includes(".width('48.5%')") || !settingsCode.includes('FlexAlign.SpaceBetween')) {
+    issues.push('SettingsTab.ets: 5 套主题配色卡片应采用对称 2 列布局（48.5% + SpaceBetween）防止窄屏参差换行');
+  }
+
   const bbtChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
   if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap')) {
     issues.push('BbtCurveChart.ets: 应同步 ctx.width 并使用可换行 Flex 图例避免窄屏溢出');

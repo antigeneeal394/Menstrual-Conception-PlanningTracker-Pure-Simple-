@@ -35,7 +35,11 @@ export default class EntryAbility extends UIAbility {
     const repo: AppRepository = AppRepository.getInstance();
     repo.init(this.context).then(() => {
       const savedSettings: UserSettings = repo.getSettings();
-      const activePalette: ThemePalette = ThemeRuntimeService.applySettings(this.context, savedSettings);
+      const activePalette: ThemePalette = ThemeRuntimeService.applySettings(
+        this.context,
+        savedSettings,
+        this.context.config.colorMode
+      );
       if (savedSettings.privacyLockEnabled) {
         AppStorage.setOrCreate('appLocked', true);
       }

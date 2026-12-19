@@ -182,7 +182,7 @@ export struct MonthCalendarView {
             .textAlign(TextAlign.Center)
             .fontSize(12)
             .fontColor(this.theme.inkMuted)
-        }, (wk: string) => wk)
+        }, (wk: string) => `${wk}_${this.theme.id}_${this.theme.isDark}`)
       }
       .width('100%')
 

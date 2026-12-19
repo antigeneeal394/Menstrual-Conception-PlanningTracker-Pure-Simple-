@@ -105,18 +105,34 @@ struct Index {
     this.selectedDate = this.today;
     this.biometricAvailable = BiometricAuthService.isBiometricAvailable();
 
-    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
     if (!this.repo.isInitialized()) {
       await this.repo.init(ctx);
     }
 
-    ThemeRuntimeService.applySettings(ctx, this.repo.getSettings());
+    ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
     this.refreshViewState();
     if (this.settings.privacyLockEnabled) {
       this.appLocked = true;
     }
     this.applyPendingTab();
     this.ready = true;
+  }
+
+  onPageShow(): void {
+    if (this.repo.isInitialized()) {
+      const prevToday: string = this.today;
+      const latestToday: string = DateUtil.todayString();
+      if (latestToday !== prevToday) {
+        if (this.selectedDate === prevToday || this.selectedDate.length === 0) {
+          this.selectedDate = latestToday;
+        }
+        const parts: DateParts = DateUtil.parseDateParts(latestToday);
+        this.calYear = parts.year;
+        this.calMonth = parts.month;
+      }
+      this.refreshViewState();
+    }
   }
 
   onPendingTabChanged(): void {
@@ -239,11 +255,11 @@ struct Index {
   }
 
   private async handleUpdateSettings(next: UserSettings): Promise<void> {
-    const ctx: common.Context = this.getUIContext().getHostContext() as common.Context;
+    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
       next.colorSchemeMode !== this.settings.colorSchemeMode;
     if (themeChanged) {
-      ThemeRuntimeService.applySettings(ctx, next);
+      ThemeRuntimeService.applySettings(ctx, next, ctx.config.colorMode);
     }
     await this.repo.updateSettings(next);
     this.refreshViewState();
@@ -276,7 +292,7 @@ struct Index {
     const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const outcome: ImportOutcome = await this.repo.importBackup(ctx);
     if (outcome.ok) {
-      ThemeRuntimeService.applySettings(ctx, this.repo.getSettings());
+      ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
       this.refreshViewState();
     }
     if (!outcome.cancelled) {

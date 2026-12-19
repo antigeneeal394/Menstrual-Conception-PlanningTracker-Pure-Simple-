@@ -23,22 +23,28 @@ struct DayDetailRow {
   @Prop swatchHex: string = '';
 
   build() {
-    Row({ space: 6 }) {
+    Row({ space: 10 }) {
       Text(this.label)
         .fontSize(13)
         .fontColor(this.theme.inkSecondary)
-      Blank()
-      if (this.swatchHex.length > 0) {
-        Row()
-          .width(9)
-          .height(9)
-          .borderRadius(5)
-          .backgroundColor(this.swatchHex)
+      Row({ space: 6 }) {
+        if (this.swatchHex.length > 0) {
+          Row()
+            .width(9)
+            .height(9)
+            .borderRadius(5)
+            .backgroundColor(this.swatchHex)
+        }
+        Text(this.value)
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.accent)
+          .textAlign(TextAlign.End)
+          .flexShrink(1)
       }
-      Text(this.value)
-        .fontSize(13)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.accent)
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.End)
+      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
     .alignItems(VerticalAlign.Center)

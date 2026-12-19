@@ -329,7 +329,7 @@ export struct DailyRecordSheet {
                   .onClick(() => {
                     this.flowLevel = item.level;
                   })
-              }, (item: FlowItem) => `flow_${item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: FlowItem) => `flow_${item.level}_${this.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
@@ -348,6 +348,8 @@ export struct DailyRecordSheet {
                     })
                   Text(opt.label)
                     .fontSize(11)
+                    .minFontSize(10)
+                    .maxFontSize(11)
                     .fontWeight(this.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
                     .fontColor(this.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                     .maxLines(1)
@@ -449,24 +451,29 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.intimacy = item.value;
                 })
-            }, (item: IntimacyItem) => `intimacy_${item.value}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: IntimacyItem) => `intimacy_${item.value}_${this.intimacy === item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
           SheetSectionTitle({ title: '基础体温 BBT', subtitle: '晨起静息舌下测量，用于绘制双相升温线' })
           Row({ space: 6 }) {
-            Button('−0.05')
-              .height(36)
-              .padding({ left: 12, right: 12 })
-              .fontSize(13)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme.inkPrimary)
-              .backgroundColor(this.theme.bgSoft)
-              .border({ width: 1.2, color: this.theme.borderStrong })
-              .borderRadius(AppMetrics.RADIUS_MD)
-              .onClick(() => {
-                this.adjustBbt(-0.05);
-              })
+            Button({ type: ButtonType.Normal, stateEffect: true }) {
+              Text('−0.05')
+                .fontSize(13)
+                .minFontSize(11)
+                .maxFontSize(13)
+                .maxLines(1)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+            }
+            .height(36)
+            .padding({ left: 10, right: 10 })
+            .backgroundColor(this.theme.bgSoft)
+            .border({ width: 1.2, color: this.theme.borderStrong })
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .onClick(() => {
+              this.adjustBbt(-0.05);
+            })
 
             Column() {
               Text(this.bbtTemp >= 35.0 ? `${this.bbtTemp.toFixed(2)} ℃` : '未记录')
@@ -480,31 +487,41 @@ export struct DailyRecordSheet {
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Center)
 
-            Button('+0.05')
-              .height(36)
-              .padding({ left: 12, right: 12 })
-              .fontSize(13)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.theme.inkPrimary)
-              .backgroundColor(this.theme.bgSoft)
-              .border({ width: 1.2, color: this.theme.borderStrong })
-              .borderRadius(AppMetrics.RADIUS_MD)
-              .onClick(() => {
-                this.adjustBbt(0.05);
-              })
+            Button({ type: ButtonType.Normal, stateEffect: true }) {
+              Text('+0.05')
+                .fontSize(13)
+                .minFontSize(11)
+                .maxFontSize(13)
+                .maxLines(1)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+            }
+            .height(36)
+            .padding({ left: 10, right: 10 })
+            .backgroundColor(this.theme.bgSoft)
+            .border({ width: 1.2, color: this.theme.borderStrong })
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .onClick(() => {
+              this.adjustBbt(0.05);
+            })
 
             if (this.bbtTemp >= 35.0) {
-              Button('清除')
-                .height(36)
-                .padding({ left: 10, right: 10 })
-                .fontSize(12)
-                .fontColor(this.theme.inkSecondary)
-                .backgroundColor(this.theme.bgCard)
-                .border({ width: 1, color: this.theme.borderLight })
-                .borderRadius(AppMetrics.RADIUS_MD)
-                .onClick(() => {
-                  this.bbtTemp = 0;
-                })
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                Text('清除')
+                  .fontSize(12)
+                  .minFontSize(10)
+                  .maxFontSize(12)
+                  .maxLines(1)
+                  .fontColor(this.theme.inkSecondary)
+              }
+              .height(36)
+              .padding({ left: 9, right: 9 })
+              .backgroundColor(this.theme.bgCard)
+              .border({ width: 1, color: this.theme.borderStrong })
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .onClick(() => {
+                this.bbtTemp = 0;
+              })
             }
           }
           .width('100%')
@@ -531,7 +548,7 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.lhResult = item.value;
                 })
-            }, (item: LhItem) => `lh_${item.value}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: LhItem) => `lh_${item.value}_${this.lhResult === item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
@@ -551,7 +568,7 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.mucus = item.value;
                 })
-            }, (item: MucusItem) => `mucus_${item.value}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: MucusItem) => `mucus_${item.value}_${this.mucus === item.value}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
@@ -571,7 +588,7 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.painLevel = item.level;
                 })
-            }, (item: FlowItem) => `pain_${item.level}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: FlowItem) => `pain_${item.level}_${this.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
@@ -614,7 +631,7 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.mood = this.mood === opt.code ? '' : opt.code;
                 })
-            }, (opt: SymptomOption) => `mood_${opt.code}_${this.theme.id}_${this.theme.isDark}`)
+            }, (opt: SymptomOption) => `mood_${opt.code}_${this.mood === opt.code}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 
@@ -627,18 +644,21 @@ export struct DailyRecordSheet {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
-              Button('−1')
-                .height(32)
-                .padding({ left: 12, right: 12 })
-                .fontSize(13)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.inkPrimary)
-                .backgroundColor(this.theme.bgSoft)
-                .border({ width: 1.2, color: this.theme.borderStrong })
-                .borderRadius(AppMetrics.RADIUS_MD)
-                .onClick(() => {
-                  this.waterCups = Math.max(0, this.waterCups - 1);
-                })
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                Text('−1')
+                  .fontSize(13)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.inkPrimary)
+              }
+              .height(32)
+              .padding({ left: 11, right: 11 })
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .onClick(() => {
+                this.waterCups = Math.max(0, this.waterCups - 1);
+              })
               Text(`${this.waterCups} / 8 杯`)
                 .fontSize(13)
                 .fontWeight(FontWeight.Bold)
@@ -646,17 +666,20 @@ export struct DailyRecordSheet {
                 .width(64)
                 .textAlign(TextAlign.Center)
                 .maxLines(1)
-              Button('+1')
-                .height(32)
-                .padding({ left: 12, right: 12 })
-                .fontSize(13)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.inkOnAccent)
-                .backgroundColor(this.theme.sage)
-                .borderRadius(AppMetrics.RADIUS_MD)
-                .onClick(() => {
-                  this.waterCups = Math.min(12, this.waterCups + 1);
-                })
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                Text('+1')
+                  .fontSize(13)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.inkOnAccent)
+              }
+              .height(32)
+              .padding({ left: 11, right: 11 })
+              .backgroundColor(this.theme.sage)
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .onClick(() => {
+                this.waterCups = Math.min(12, this.waterCups + 1);
+              })
             }
             .width('100%')
 
@@ -688,18 +711,23 @@ export struct DailyRecordSheet {
 
             // 轻体重记录
             Row({ space: 6 }) {
-              Button('−0.1')
-                .height(34)
-                .padding({ left: 12, right: 12 })
-                .fontSize(13)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.inkPrimary)
-                .backgroundColor(this.theme.bgSoft)
-                .border({ width: 1.2, color: this.theme.borderStrong })
-                .borderRadius(AppMetrics.RADIUS_MD)
-                .onClick(() => {
-                  this.adjustWeight(-0.1);
-                })
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                Text('−0.1')
+                  .fontSize(13)
+                  .minFontSize(11)
+                  .maxFontSize(13)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.inkPrimary)
+              }
+              .height(34)
+              .padding({ left: 10, right: 10 })
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .onClick(() => {
+                this.adjustWeight(-0.1);
+              })
 
               Column() {
                 Text(this.weightKg >= 30.0 ? `${this.weightKg.toFixed(1)} kg` : '体重未记录')
@@ -713,31 +741,41 @@ export struct DailyRecordSheet {
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Center)
 
-              Button('+0.1')
-                .height(34)
-                .padding({ left: 12, right: 12 })
-                .fontSize(13)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.inkPrimary)
-                .backgroundColor(this.theme.bgSoft)
-                .border({ width: 1.2, color: this.theme.borderStrong })
-                .borderRadius(AppMetrics.RADIUS_MD)
-                .onClick(() => {
-                  this.adjustWeight(0.1);
-                })
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                Text('+0.1')
+                  .fontSize(13)
+                  .minFontSize(11)
+                  .maxFontSize(13)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.inkPrimary)
+              }
+              .height(34)
+              .padding({ left: 10, right: 10 })
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .onClick(() => {
+                this.adjustWeight(0.1);
+              })
 
               if (this.weightKg >= 30.0) {
-                Button('清除')
-                  .height(34)
-                  .padding({ left: 10, right: 10 })
-                  .fontSize(12)
-                  .fontColor(this.theme.inkSecondary)
-                  .backgroundColor(this.theme.bgCard)
-                  .border({ width: 1, color: this.theme.borderLight })
-                  .borderRadius(AppMetrics.RADIUS_MD)
-                  .onClick(() => {
-                    this.weightKg = 0;
-                  })
+                Button({ type: ButtonType.Normal, stateEffect: true }) {
+                  Text('清除')
+                    .fontSize(12)
+                    .minFontSize(10)
+                    .maxFontSize(12)
+                    .maxLines(1)
+                    .fontColor(this.theme.inkSecondary)
+                }
+                .height(34)
+                .padding({ left: 9, right: 9 })
+                .backgroundColor(this.theme.bgCard)
+                .border({ width: 1, color: this.theme.borderStrong })
+                .borderRadius(AppMetrics.RADIUS_MD)
+                .onClick(() => {
+                  this.weightKg = 0;
+                })
               }
             }
             .width('100%')

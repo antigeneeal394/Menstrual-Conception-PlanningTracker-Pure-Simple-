@@ -38,7 +38,11 @@ export class ThemeRuntimeService {
     return ThemeRuntimeService.publishTheme(settings);
   }
 
-  static applySettings(context: common.Context, settings: UserSettings): ThemePalette {
+  static applySettings(
+    context: common.Context,
+    settings: UserSettings,
+    currentColorMode?: ConfigurationConstant.ColorMode
+  ): ThemePalette {
     try {
       const appCtx: common.ApplicationContext = context.getApplicationContext();
       if (settings.colorSchemeMode === ColorSchemeMode.DARK) {
@@ -47,6 +51,17 @@ export class ThemeRuntimeService {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT);
       } else {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
+        // 若此前手动锁深/浅色且系统色调恰好一致，onConfigurationUpdate 可能不会再次触发；
+        // 先以当前 config.colorMode 同步一次，若实际系统色调不同则 1 帧后由 onConfigurationUpdate 自动校正。
+        if (currentColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
+          ThemeRuntimeService.lastSystemIsDark = true;
+          AppStorage.setOrCreate('systemIsDark', true);
+          AppStorage.set('systemIsDark', true);
+        } else if (currentColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT) {
+          ThemeRuntimeService.lastSystemIsDark = false;
+          AppStorage.setOrCreate('systemIsDark', false);
+          AppStorage.set('systemIsDark', false);
+        }
       }
     } catch (_err) {
       // ignore if applicationContext colorMode switch is unavailable in previewer

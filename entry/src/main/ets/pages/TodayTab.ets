@@ -285,7 +285,7 @@ export struct TodayTab {
                   .onClick(() => {
                     this.onQuickFlowPain(item.level, this.todayLog.painLevel);
                   })
-              }, (item: QuickChoiceItem) => `inline_flow_${item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: QuickChoiceItem) => `inline_flow_${item.level}_${this.todayLog.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
@@ -308,83 +308,91 @@ export struct TodayTab {
                   .onClick(() => {
                     this.onQuickFlowPain(this.todayLog.flowLevel, item.level);
                   })
-              }, (item: QuickChoiceItem) => `inline_pain_${item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: QuickChoiceItem) => `inline_pain_${item.level}_${this.todayLog.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
-            // 经血颜色快捷行（带真实色点）
-            Row({ space: 5 }) {
+            // 经血颜色快捷行（自动换行 Flex 胶囊，窄屏不挤压裁切）
+            Row({ space: 6 }) {
               Text('血色')
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-              ForEach(BLOOD_COLOR_OPTIONS, (opt: BloodColorOption) => {
-                Row({ space: 3 }) {
-                  Row()
-                    .width(8)
-                    .height(8)
-                    .borderRadius(4)
-                    .backgroundColor(opt.swatchHex)
-                    .border({
-                      width: this.todayLog.bloodColor === opt.value ? 1 : 0,
-                      color: this.theme.inkOnAccent
-                    })
-                  Text(opt.label)
-                    .fontSize(11)
-                    .minFontSize(9)
-                    .maxFontSize(11)
-                    .maxLines(1)
-                    .fontWeight(this.todayLog.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
-                    .fontColor(this.todayLog.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
-                }
-                .layoutWeight(1)
-                .height(32)
-                .justifyContent(FlexAlign.Center)
-                .alignItems(VerticalAlign.Center)
-                .backgroundColor(this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.bgCard)
-                .borderRadius(AppMetrics.RADIUS_PILL)
-                .border({
-                  width: 1,
-                  color: this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.coralTint
-                })
-                .onClick(() => {
-                  const nextColor: BloodColor = this.todayLog.bloodColor === opt.value ? BloodColor.NONE : opt.value;
-                  this.onQuickBlood(nextColor, this.todayLog.bloodTexture);
-                })
-              }, (opt: BloodColorOption) => `inline_bcolor_${opt.value}_${this.todayLog.bloodColor === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+                .padding({ top: 7 })
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(BLOOD_COLOR_OPTIONS, (opt: BloodColorOption) => {
+                  Row({ space: 4 }) {
+                    Row()
+                      .width(9)
+                      .height(9)
+                      .borderRadius(5)
+                      .backgroundColor(opt.swatchHex)
+                      .border({
+                        width: this.todayLog.bloodColor === opt.value ? 1 : 0,
+                        color: this.theme.inkOnAccent
+                      })
+                    Text(opt.label)
+                      .fontSize(12)
+                      .maxLines(1)
+                      .fontWeight(this.todayLog.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                      .fontColor(this.todayLog.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                  }
+                  .height(30)
+                  .padding({ left: 9, right: 10 })
+                  .margin({ right: 6, bottom: 6 })
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center)
+                  .backgroundColor(this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.bgCard)
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .border({
+                    width: 1,
+                    color: this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.coralTint
+                  })
+                  .onClick(() => {
+                    const nextColor: BloodColor = this.todayLog.bloodColor === opt.value ? BloodColor.NONE : opt.value;
+                    this.onQuickBlood(nextColor, this.todayLog.bloodTexture);
+                  })
+                }, (opt: BloodColorOption) => `inline_bcolor_${opt.value}_${this.todayLog.bloodColor === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+              }
+              .layoutWeight(1)
             }
             .width('100%')
+            .alignItems(VerticalAlign.Top)
 
-            // 经血性状/血块快捷行
-            Row({ space: 5 }) {
+            // 经血性状/血块快捷行（自动换行 Flex 胶囊，避免 3 字文案缩小失真）
+            Row({ space: 6 }) {
               Text('性状')
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-              ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
-                Text(opt.shortLabel)
-                  .layoutWeight(1)
-                  .height(32)
-                  .textAlign(TextAlign.Center)
-                  .fontSize(11)
-                  .minFontSize(9)
-                  .maxFontSize(11)
-                  .maxLines(1)
-                  .fontWeight(this.todayLog.bloodTexture === opt.value ? FontWeight.Bold : FontWeight.Normal)
-                  .fontColor(this.todayLog.bloodTexture === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
-                  .backgroundColor(this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.bgCard)
-                  .borderRadius(AppMetrics.RADIUS_PILL)
-                  .border({
-                    width: 1,
-                    color: this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.coralTint
-                  })
-                  .onClick(() => {
-                    const nextTex: BloodTexture = this.todayLog.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
-                    this.onQuickBlood(this.todayLog.bloodColor, nextTex);
-                  })
-              }, (opt: BloodTextureOption) => `inline_btex_${opt.value}_${this.todayLog.bloodTexture === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+                .padding({ top: 7 })
+              Flex({ wrap: FlexWrap.Wrap }) {
+                ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
+                  Text(opt.shortLabel)
+                    .height(30)
+                    .padding({ left: 10, right: 10 })
+                    .margin({ right: 6, bottom: 6 })
+                    .textAlign(TextAlign.Center)
+                    .fontSize(12)
+                    .maxLines(1)
+                    .fontWeight(this.todayLog.bloodTexture === opt.value ? FontWeight.Bold : FontWeight.Normal)
+                    .fontColor(this.todayLog.bloodTexture === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
+                    .backgroundColor(this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.bgCard)
+                    .borderRadius(AppMetrics.RADIUS_PILL)
+                    .border({
+                      width: 1,
+                      color: this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.coralTint
+                    })
+                    .onClick(() => {
+                      const nextTex: BloodTexture = this.todayLog.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
+                      this.onQuickBlood(this.todayLog.bloodColor, nextTex);
+                    })
+                }, (opt: BloodTextureOption) => `inline_btex_${opt.value}_${this.todayLog.bloodTexture === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+              }
+              .layoutWeight(1)
             }
             .width('100%')
+            .alignItems(VerticalAlign.Top)
 
             if (this.bloodHintLine().length > 0) {
               Text(this.bloodHintLine())
@@ -574,7 +582,7 @@ export struct TodayTab {
                 .height(6)
                 .borderRadius(3)
                 .backgroundColor(this.todayLog.waterCups >= slot ? this.theme.sage : this.theme.bgSoft)
-            }, (slot: number) => `water_slot_${slot}_${this.theme.id}_${this.theme.isDark}`)
+            }, (slot: number) => `water_slot_${slot}_${this.todayLog.waterCups >= slot}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 

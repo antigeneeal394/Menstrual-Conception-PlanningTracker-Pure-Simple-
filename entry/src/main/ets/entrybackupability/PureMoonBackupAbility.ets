@@ -5,8 +5,17 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CycleDatabase } from '../data/CycleDatabase';
 import { SettingsStore } from '../data/SettingsStore';
 import { BackupCodec, BackupDecodeResult } from '../domain/BackupCodec';
+import { CycleEngine } from '../domain/CycleEngine';
 import { DateUtil } from '../domain/DateUtil';
-import { DailyLog, PeriodRecord, UserSettings } from '../model/CycleModels';
+import {
+  ColorSchemeMode,
+  CycleSummary,
+  DailyLog,
+  PeriodRecord,
+  UserSettings,
+  WidgetSnapshot
+} from '../model/CycleModels';
+import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 const LOG_DOMAIN: number = 0x1024;
 const LOG_TAG: string = 'PureMoonSysBackup';
@@ -30,7 +39,7 @@ interface BackupErrorInfo {
  * 2. 本扩展在 onBackupEx 阶段于源机解密读取经期、每日记录（含经血描述/习惯/备孕指标）与外观设置，
  *    通过 BackupCodec 生成自动剥离隐私锁 PIN 哈希与盐值的跨设备可移植快照，由系统备份框架安全迁移。
  * 3. 在目标机 onRestoreEx 阶段从 fullBackupOnly 隔离恢复区读取并严格校验快照，重新写入目标机
- *    全新的 S2 硬件加密库与 Preferences，随后清理临时快照文件。
+ *    全新的 S2 硬件加密库、Preferences 及最新桌面卡片缓存快照，随后清理临时快照文件。
  * 4. 全程零网络权限（应用不申请 INTERNET），严格遵循 BackupExtensionAbility 模块导入约束。
  */
 export default class PureMoonBackupAbility extends BackupExtensionAbility {
@@ -53,7 +62,8 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
         DateUtil.todayString()
       );
 
-      const backupDir: string = `${this.context.filesDir}/${BACKUP_DIR_NAME}`;
+      const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
+      const backupDir: string = `${filesRoot}/${BACKUP_DIR_NAME}`;
       const tmpDir: string = `${backupDir}/${BACKUP_TMP_DIR_NAME}`;
       this.ensureDir(backupDir);
       this.ensureDir(tmpDir);
@@ -80,12 +90,14 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
   }
 
   async onRestoreEx(bundleVersion: BundleVersion, restoreInfo: string): Promise<string> {
+    const versionName: string = bundleVersion.name !== undefined ? bundleVersion.name : '';
+    const versionCode: number = bundleVersion.code !== undefined ? bundleVersion.code : 0;
     hilog.info(
       LOG_DOMAIN,
       LOG_TAG,
       'onRestoreEx start, sourceVersion=%{public}s(%{public}d), infoLen=%{public}d',
-      bundleVersion.name,
-      bundleVersion.code,
+      versionName,
+      versionCode,
       restoreInfo.length
     );
     try {
@@ -117,6 +129,20 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
       await db.replaceAllDailyLogs(decoded.payload.dailyLogs);
       await settingsStore.saveSettings(decoded.payload.settings);
 
+      // 使用纯 ArkTS 引擎预热新机桌面卡片缓存快照（零 FormKit/ArkUI 依赖）
+      const today: string = DateUtil.todayString();
+      const restoredSettings: UserSettings = decoded.payload.settings;
+      const summary: CycleSummary = CycleEngine.computeTodaySummary(
+        decoded.payload.periods,
+        decoded.payload.dailyLogs,
+        restoredSettings,
+        today
+      );
+      const isDark: boolean = restoredSettings.colorSchemeMode === ColorSchemeMode.DARK;
+      const palette: ThemePalette = ThemeRegistry.resolve(restoredSettings.themePalette, isDark);
+      const widgetSnapshot: WidgetSnapshot = CycleEngine.buildWidgetSnapshot(summary, restoredSettings, palette);
+      await settingsStore.saveWidgetSnapshot(widgetSnapshot);
+
       this.cleanupSnapshotFiles(snapshotPath);
 
       hilog.info(
@@ -133,6 +159,14 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
       hilog.error(LOG_DOMAIN, LOG_TAG, 'onRestoreEx failed: %{public}s', msg);
       return this.buildResult(13900004, `PureMoon restore failed: ${msg}`);
     }
+  }
+
+  private trimTrailingSlash(path: string): string {
+    let end: number = path.length;
+    while (end > 1 && path.charAt(end - 1) === '/') {
+      end--;
+    }
+    return path.substring(0, end);
   }
 
   private buildResult(errorCode: number, errorInfo: string): string {
@@ -165,12 +199,13 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
   }
 
   private findRestoredSnapshotPath(): string {
-    const backupRoot: string = this.context.backupDir;
+    const backupRoot: string = this.trimTrailingSlash(this.context.backupDir);
+    const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
     const candidates: string[] = [
       `${backupRoot}/restore/data/storage/el2/base/haps/entry/files/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`,
       `${backupRoot}/restore/data/storage/el2/base/files/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`,
       `${backupRoot}/restore/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`,
-      `${this.context.filesDir}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`
+      `${filesRoot}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`
     ];
     for (let i = 0; i < candidates.length; i++) {
       try {
@@ -216,9 +251,10 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
   }
 
   private cleanupSnapshotFiles(restoredPath: string): void {
+    const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
     const pathsToRemove: string[] = [
       restoredPath,
-      `${this.context.filesDir}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`
+      `${filesRoot}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`
     ];
     for (let i = 0; i < pathsToRemove.length; i++) {
       try {
