@@ -2,6 +2,7 @@ import {
   BloodColor,
   BloodMetaHelper,
   BloodTexture,
+  CalendarViewStyle,
   DailyLog,
   DayCalendarInfo,
   IntimacyType,
@@ -13,6 +14,17 @@ import {
 import { DateUtil } from '../domain/DateUtil';
 import { MonthCalendarView } from '../components/MonthCalendarView';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
+
+interface CalendarStyleOption {
+  value: CalendarViewStyle;
+  label: string;
+}
+
+const CALENDAR_STYLE_OPTIONS: CalendarStyleOption[] = [
+  { value: CalendarViewStyle.CLASSIC, label: '圆点月历' },
+  { value: CalendarViewStyle.MONTH_CARDS, label: '卡片月历' },
+  { value: CalendarViewStyle.WEEK_CARDS, label: '周卡片' }
+];
 
 @Component
 struct DayDetailRow {
@@ -54,7 +66,7 @@ struct DayDetailRow {
 
 /**
  * 「日历」标签页
- * 完整月视图预测与单日详情卡片，支持快速开关某日经期、查看经血特征或编辑完整记录。
+ * 支持在页面内直接切换「圆点月历 / 卡片月历 / 周卡片」三种展示形式，并提供单日详情与快捷标记。
  */
 @Component
 export struct CalendarTab {
@@ -65,11 +77,15 @@ export struct CalendarTab {
   @Prop cells: DayCalendarInfo[] = [];
   @Prop selectedLog: DailyLog = new DailyLog('');
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
+  @Prop calendarViewStyle: CalendarViewStyle = CalendarViewStyle.CLASSIC;
 
   onPrevMonth: () => void = () => {};
   onNextMonth: () => void = () => {};
+  onPrevWeek: () => void = () => {};
+  onNextWeek: () => void = () => {};
   onJumpToday: () => void = () => {};
   onSelectDate: (date: string) => void = (_d: string) => {};
+  onChangeCalendarStyle: (style: CalendarViewStyle) => void = (_s: CalendarViewStyle) => {};
   onTogglePeriodOnSelected: () => void = () => {};
   onStartPeriodOnSelected: () => void = () => {};
   onEndPeriodOnSelected: () => void = () => {};
@@ -208,14 +224,43 @@ export struct CalendarTab {
         .width('100%')
         .padding({ top: 6 })
 
-        // 月视图网格
+        // 页内就地选择日历展示形式（圆点月历 / 卡片月历 / 周卡片）
+        Row({ space: 4 }) {
+          ForEach(CALENDAR_STYLE_OPTIONS, (opt: CalendarStyleOption) => {
+            Text(opt.label)
+              .layoutWeight(1)
+              .height(34)
+              .textAlign(TextAlign.Center)
+              .fontSize(12)
+              .minFontSize(11)
+              .maxFontSize(12)
+              .maxLines(1)
+              .fontWeight(this.calendarViewStyle === opt.value ? FontWeight.Bold : FontWeight.Medium)
+              .fontColor(this.calendarViewStyle === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
+              .backgroundColor(this.calendarViewStyle === opt.value ? this.theme.coral : '#00000000')
+              .borderRadius(AppMetrics.RADIUS_PILL)
+              .onClick(() => {
+                this.onChangeCalendarStyle(opt.value);
+              })
+          }, (opt: CalendarStyleOption) => `cal_style_${opt.value}_${this.calendarViewStyle === opt.value}_${this.theme.id}_${this.theme.isDark}`)
+        }
+        .width('100%')
+        .padding(3)
+        .backgroundColor(this.theme.bgCard)
+        .borderRadius(AppMetrics.RADIUS_PILL)
+        .border({ width: 1, color: this.theme.borderLight })
+
+        // 日历主体（支持圆点月历 / 卡片月历 / 周卡片三种样式）
         MonthCalendarView({
           year: this.year,
           month: this.month,
           selectedDate: this.selectedDate,
           cells: this.cells,
+          viewStyle: this.calendarViewStyle,
           onPrevMonth: this.onPrevMonth,
           onNextMonth: this.onNextMonth,
+          onPrevWeek: this.onPrevWeek,
+          onNextWeek: this.onNextWeek,
           onJumpToday: this.onJumpToday,
           onSelectDate: this.onSelectDate
         })
@@ -244,11 +289,13 @@ export struct CalendarTab {
                 Text(this.selectedDate)
                   .fontSize(11)
                   .fontColor(this.theme.inkMuted)
+                  .maxLines(1)
                 if (this.mode !== TrackingMode.PREGNANCY && (this.findSelectedCell()?.conceptionRate ?? 0) > 0) {
                   Text(`估算受孕率 ${this.findSelectedCell()?.conceptionRate ?? 0}%`)
                     .fontSize(11)
                     .fontWeight(FontWeight.Medium)
                     .fontColor((this.findSelectedCell()?.conceptionRate ?? 0) >= 15 ? this.theme.sageDeep : this.theme.inkSecondary)
+                    .maxLines(1)
                 }
               }
             }

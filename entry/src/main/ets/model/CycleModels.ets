@@ -73,6 +73,12 @@ export enum ColorSchemeMode {
   DARK = 'dark'
 }
 
+export enum CalendarViewStyle {
+  CLASSIC = 'classic',
+  MONTH_CARDS = 'month_cards',
+  WEEK_CARDS = 'week_cards'
+}
+
 export class BloodColorOption {
   value: BloodColor;
   label: string;
@@ -346,6 +352,7 @@ export class UserSettings {
   pregnancyLmpDate: string; // 好孕模式末次经期首日（YYYY-MM-DD）
   themePalette: ThemePaletteId; // 主题色板
   colorSchemeMode: ColorSchemeMode; // 浅色 / 深色 / 跟随系统
+  calendarViewStyle: CalendarViewStyle; // 日历展示样式：圆点月历 / 卡片月历 / 周卡片
 
   constructor(
     mode: TrackingMode = TrackingMode.PERIOD,
@@ -363,7 +370,8 @@ export class UserSettings {
     folicReminderEnabled: boolean = true,
     pregnancyLmpDate: string = '',
     themePalette: ThemePaletteId = ThemePaletteId.CORAL,
-    colorSchemeMode: ColorSchemeMode = ColorSchemeMode.SYSTEM
+    colorSchemeMode: ColorSchemeMode = ColorSchemeMode.SYSTEM,
+    calendarViewStyle: CalendarViewStyle = CalendarViewStyle.CLASSIC
   ) {
     this.mode = mode;
     this.defaultCycleLength = defaultCycleLength;
@@ -381,6 +389,7 @@ export class UserSettings {
     this.pregnancyLmpDate = pregnancyLmpDate;
     this.themePalette = themePalette;
     this.colorSchemeMode = colorSchemeMode;
+    this.calendarViewStyle = calendarViewStyle;
   }
 
   clone(): UserSettings {
@@ -400,7 +409,8 @@ export class UserSettings {
       this.folicReminderEnabled,
       this.pregnancyLmpDate,
       this.themePalette,
-      this.colorSchemeMode
+      this.colorSchemeMode,
+      this.calendarViewStyle
     );
   }
 }

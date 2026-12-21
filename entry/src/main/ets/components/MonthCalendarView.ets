@@ -1,8 +1,16 @@
-import { BloodColor, BloodMetaHelper, DayCalendarInfo, IntimacyType, LhTestResult } from '../model/CycleModels';
-import { DateUtil } from '../domain/DateUtil';
+import {
+  BloodColor,
+  BloodMetaHelper,
+  CalendarViewStyle,
+  DayCalendarInfo,
+  IntimacyType,
+  LhTestResult
+} from '../model/CycleModels';
+import { DateParts, DateUtil } from '../domain/DateUtil';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 const WEEKDAY_HEADERS: string[] = ['一', '二', '三', '四', '五', '六', '日'];
+const WEEKDAY_FULL_LABELS: string[] = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
 @Component
 struct CalendarLegendDot {
@@ -31,21 +39,99 @@ struct CalendarLegendDot {
 }
 
 /**
- * 交互式经期与备孕月视图日历
- * 支持展示已记录经期、预测经期、易孕期、排卵日，以及经血色点/同房/基础体温/排卵试纸标记点。
+ * 交互式经期与备孕日历组件
+ * 支持三种展示样式就地切换：
+ * 1. CLASSIC（圆点月历）：经典紧凑 6×7 圆形月视图
+ * 2. MONTH_CARDS（卡片月历）：每格为独立圆角日历卡，直接展示阶段微标签与状态微点
+ * 3. WEEK_CARDS（周卡片）：大尺寸横向滑动单日卡片，一眼纵览本周详情并与下方详情卡同屏展示
  */
 @Component
 export struct MonthCalendarView {
   @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop year: number = 2026;
   @Prop month: number = 12;
-  @Prop selectedDate: string = '';
+  @Prop @Watch('onSelectedDateOrStyleChanged') selectedDate: string = '';
   @Prop cells: DayCalendarInfo[] = [];
+  @Prop @Watch('onSelectedDateOrStyleChanged') viewStyle: CalendarViewStyle = CalendarViewStyle.CLASSIC;
 
   onPrevMonth: () => void = () => {};
   onNextMonth: () => void = () => {};
+  onPrevWeek: () => void = () => {};
+  onNextWeek: () => void = () => {};
   onJumpToday: () => void = () => {};
   onSelectDate: (date: string) => void = (_date: string) => {};
+
+  private weekScroller: Scroller = new Scroller();
+
+  onSelectedDateOrStyleChanged(): void {
+    if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
+      this.scrollSelectedWeekCardIntoView();
+    }
+  }
+
+  private scrollSelectedWeekCardIntoView(): void {
+    const weekCells: DayCalendarInfo[] = this.getActiveWeekCells();
+    let idx: number = 0;
+    for (let i = 0; i < weekCells.length; i++) {
+      if (weekCells[i].date === this.selectedDate) {
+        idx = i;
+        break;
+      }
+    }
+    const targetOffset: number = Math.max(0, (idx - 1) * 86);
+    try {
+      this.weekScroller.scrollTo({ xOffset: targetOffset, yOffset: 0, animation: true });
+    } catch (_err) {
+      // ignore if scroller is not yet attached
+    }
+  }
+
+  private getActiveWeekCells(): DayCalendarInfo[] {
+    if (this.cells.length < 7) {
+      return this.cells;
+    }
+    let anchorIdx: number = -1;
+    for (let i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].date === this.selectedDate) {
+        anchorIdx = i;
+        break;
+      }
+    }
+    if (anchorIdx < 0) {
+      for (let i = 0; i < this.cells.length; i++) {
+        if (this.cells[i].isToday) {
+          anchorIdx = i;
+          break;
+        }
+      }
+    }
+    if (anchorIdx < 0) {
+      for (let i = 0; i < this.cells.length; i++) {
+        if (this.cells[i].inCurrentMonth && this.cells[i].dayOfMonth === 1) {
+          anchorIdx = i;
+          break;
+        }
+      }
+    }
+    if (anchorIdx < 0) {
+      anchorIdx = 0;
+    }
+    const rowStart: number = Math.floor(anchorIdx / 7) * 7;
+    return this.cells.slice(rowStart, Math.min(rowStart + 7, this.cells.length));
+  }
+
+  private weekRangeTitle(): string {
+    const weekCells: DayCalendarInfo[] = this.getActiveWeekCells();
+    if (weekCells.length === 0) {
+      return DateUtil.formatMonthTitle(this.year, this.month);
+    }
+    const firstParts: DateParts = DateUtil.parseDateParts(weekCells[0].date);
+    const lastParts: DateParts = DateUtil.parseDateParts(weekCells[weekCells.length - 1].date);
+    if (firstParts.month === lastParts.month) {
+      return `${firstParts.month}/${firstParts.day}–${lastParts.day}`;
+    }
+    return `${firstParts.month}/${firstParts.day}–${lastParts.month}/${lastParts.day}`;
+  }
 
   private cellBgColor(cell: DayCalendarInfo): string {
     if (cell.isRecordedPeriod) {
@@ -63,8 +149,27 @@ export struct MonthCalendarView {
     return '#00000000';
   }
 
-  private cellTextColor(cell: DayCalendarInfo): string {
-    if (!cell.inCurrentMonth) {
+  private cardTileBgColor(cell: DayCalendarInfo, isWeekCard: boolean): string {
+    if (!isWeekCard && !cell.inCurrentMonth) {
+      return '#00000000';
+    }
+    if (cell.isRecordedPeriod) {
+      return this.theme.coral;
+    }
+    if (cell.isPredictedPeriod) {
+      return this.theme.coralSoft;
+    }
+    if (cell.isOvulation) {
+      return this.theme.sageTint;
+    }
+    if (cell.isFertile) {
+      return this.theme.sageSoft;
+    }
+    return this.theme.bgSoft;
+  }
+
+  private cellTextColor(cell: DayCalendarInfo, ignoreOutOfMonth: boolean = false): string {
+    if (!ignoreOutOfMonth && !cell.inCurrentMonth) {
       return this.theme.inkDisabled;
     }
     if (cell.isRecordedPeriod) {
@@ -82,7 +187,7 @@ export struct MonthCalendarView {
     return this.theme.inkPrimary;
   }
 
-  private cellBorderColor(cell: DayCalendarInfo): string {
+  private cellBorderColor(cell: DayCalendarInfo, isCardSurface: boolean = false): string {
     if (cell.date === this.selectedDate) {
       return this.theme.inkPrimary;
     }
@@ -95,15 +200,21 @@ export struct MonthCalendarView {
     if (cell.isToday) {
       return this.theme.coral;
     }
+    if (isCardSurface && cell.inCurrentMonth && !cell.isRecordedPeriod) {
+      return this.theme.borderLight;
+    }
     return '#00000000';
   }
 
-  private cellBorderWidth(cell: DayCalendarInfo): number {
+  private cellBorderWidth(cell: DayCalendarInfo, isCardSurface: boolean = false): number {
     if (cell.date === this.selectedDate) {
       return 1.8;
     }
     if (cell.isOvulation || cell.isPredictedPeriod || cell.isToday) {
       return 1.2;
+    }
+    if (isCardSurface && cell.inCurrentMonth && !cell.isRecordedPeriod) {
+      return 0.8;
     }
     return 0;
   }
@@ -115,10 +226,121 @@ export struct MonthCalendarView {
     return BorderStyle.Solid;
   }
 
+  private cardMicroLabel(cell: DayCalendarInfo): string {
+    if (!cell.inCurrentMonth) {
+      return '';
+    }
+    if (cell.isRecordedPeriod) {
+      return '经期';
+    }
+    if (cell.isPredictedPeriod) {
+      return '预测';
+    }
+    if (cell.isOvulation) {
+      return '排卵';
+    }
+    if (cell.isPeakFertile) {
+      return '高峰';
+    }
+    if (cell.isFertile) {
+      return '易孕';
+    }
+    if (cell.isToday) {
+      return '今天';
+    }
+    return '';
+  }
+
+  private cardMicroLabelColor(cell: DayCalendarInfo): string {
+    if (cell.isRecordedPeriod) {
+      return this.theme.inkOnAccent;
+    }
+    if (cell.isPredictedPeriod || cell.isToday) {
+      return this.theme.coralDeep;
+    }
+    if (cell.isOvulation) {
+      return this.theme.amber;
+    }
+    if (cell.isFertile) {
+      return this.theme.sageDeep;
+    }
+    return this.theme.inkMuted;
+  }
+
+  private weekCardPhaseText(cell: DayCalendarInfo): string {
+    if (cell.isRecordedPeriod) {
+      return '经期';
+    }
+    if (cell.isPredictedPeriod) {
+      return '预测经期';
+    }
+    if (cell.isOvulation) {
+      return '排卵日';
+    }
+    if (cell.isPeakFertile) {
+      return '易孕高峰';
+    }
+    if (cell.isFertile) {
+      return '易孕期';
+    }
+    return '平稳日';
+  }
+
+  private weekCardPhaseBg(cell: DayCalendarInfo): string {
+    if (cell.isRecordedPeriod) {
+      return '#33FFFFFF';
+    }
+    if (cell.isPredictedPeriod) {
+      return this.theme.bgCard;
+    }
+    if (cell.isOvulation) {
+      return this.theme.amberSoft;
+    }
+    if (cell.isFertile) {
+      return this.theme.bgCard;
+    }
+    return this.theme.bgCard;
+  }
+
+  private weekCardPhaseColor(cell: DayCalendarInfo): string {
+    if (cell.isRecordedPeriod) {
+      return this.theme.inkOnAccent;
+    }
+    if (cell.isPredictedPeriod) {
+      return this.theme.coralDeep;
+    }
+    if (cell.isOvulation) {
+      return this.theme.amber;
+    }
+    if (cell.isFertile) {
+      return this.theme.sageDeep;
+    }
+    return this.theme.inkSecondary;
+  }
+
+  private weekCardSubHint(cell: DayCalendarInfo): string {
+    if (cell.bloodColor !== BloodColor.NONE) {
+      return BloodMetaHelper.colorLabel(cell.bloodColor);
+    }
+    if (cell.lhResult === LhTestResult.PEAK) {
+      return 'LH强阳';
+    }
+    if (cell.lhResult === LhTestResult.POSITIVE) {
+      return 'LH阳性';
+    }
+    if (cell.conceptionRate > 0) {
+      return `率${cell.conceptionRate}%`;
+    }
+    if (cell.hasBbt) {
+      return '已测温';
+    }
+    return '轻点记录';
+  }
+
   build() {
     Column({ space: 12 }) {
-      // 月份导航栏（圆形符号按钮显式 padding(0) + 子 Text 居中 + 清晰描边，杜绝鸿蒙默认内边距裁切）
-      Row() {
+      // 导航栏（月视图按月切换，周卡片按周切换；圆形符号按钮显式 padding(0) + borderStrong 清晰描边）
+      Row({ space: 6 }) {
         Row({ space: 6 }) {
           Button({ type: ButtonType.Circle, stateEffect: true }) {
             Text('‹')
@@ -132,14 +354,25 @@ export struct MonthCalendarView {
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
           .onClick(() => {
-            this.onPrevMonth();
+            if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
+              this.onPrevWeek();
+            } else {
+              this.onPrevMonth();
+            }
           })
 
-          Text(DateUtil.formatMonthTitle(this.year, this.month))
-            .fontSize(17)
+          Text(this.viewStyle === CalendarViewStyle.WEEK_CARDS
+            ? this.weekRangeTitle()
+            : DateUtil.formatMonthTitle(this.year, this.month))
+            .fontSize(this.viewStyle === CalendarViewStyle.WEEK_CARDS ? 14 : 17)
+            .minFontSize(11)
+            .maxFontSize(this.viewStyle === CalendarViewStyle.WEEK_CARDS ? 14 : 17)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)
-            .margin({ left: 6, right: 6 })
+            .margin({ left: 4, right: 4 })
 
           Button({ type: ButtonType.Circle, stateEffect: true }) {
             Text('›')
@@ -153,12 +386,15 @@ export struct MonthCalendarView {
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
           .onClick(() => {
-            this.onNextMonth();
+            if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
+              this.onNextWeek();
+            } else {
+              this.onNextMonth();
+            }
           })
         }
+        .layoutWeight(1)
         .alignItems(VerticalAlign.Center)
-
-        Blank()
 
         Text('回今天')
           .fontSize(12)
@@ -167,6 +403,7 @@ export struct MonthCalendarView {
           .backgroundColor(this.theme.coralSoft)
           .padding({ left: 11, right: 11, top: 6, bottom: 6 })
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .maxLines(1)
           .onClick(() => {
             this.onJumpToday();
           })
@@ -174,114 +411,345 @@ export struct MonthCalendarView {
       .width('100%')
       .alignItems(VerticalAlign.Center)
 
-      // 星期表头
-      Row() {
-        ForEach(WEEKDAY_HEADERS, (wk: string) => {
-          Text(wk)
-            .layoutWeight(1)
-            .textAlign(TextAlign.Center)
-            .fontSize(12)
-            .fontColor(this.theme.inkMuted)
-        }, (wk: string) => `${wk}_${this.theme.id}_${this.theme.isDark}`)
-      }
-      .width('100%')
+      if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
+        // 样式 3：周卡片（横向滑动大卡片，与下方详情卡一屏呈现）
+        Scroll(this.weekScroller) {
+          Row({ space: 8 }) {
+            ForEach(this.getActiveWeekCells(), (cell: DayCalendarInfo, idx: number) => {
+              Column({ space: 5 }) {
+                Row({ space: 4 }) {
+                  Text(WEEKDAY_FULL_LABELS[idx % 7])
+                    .fontSize(11)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkSecondary)
+                  if (cell.isToday) {
+                    Text('今')
+                      .fontSize(9)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(cell.isRecordedPeriod ? this.theme.coralDeep : this.theme.inkOnAccent)
+                      .backgroundColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.coral)
+                      .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+                      .borderRadius(6)
+                  }
+                }
+                .justifyContent(FlexAlign.Center)
 
-      // 6x7 日期网格（关闭内部滚动避免与外层 Scroll 手势冲突）
-      Grid() {
-        ForEach(this.cells, (cell: DayCalendarInfo) => {
-          GridItem() {
-            Column({ space: 2 }) {
-              Stack({ alignContent: Alignment.Center }) {
-                Column()
+                Row({ space: 2 }) {
+                  Text(`${cell.dayOfMonth}`)
+                    .fontSize(22)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.cellTextColor(cell, true))
+                  if (cell.isOvulation) {
+                    Text('✦')
+                      .fontSize(10)
+                      .fontColor(this.theme.amber)
+                  }
+                }
+                .alignItems(VerticalAlign.Top)
+
+                Text(this.weekCardPhaseText(cell))
+                  .fontSize(10)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.weekCardPhaseColor(cell))
+                  .backgroundColor(this.weekCardPhaseBg(cell))
+                  .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .maxLines(1)
+                  .minFontSize(9)
+                  .maxFontSize(10)
+
+                Text(this.weekCardSubHint(cell))
+                  .fontSize(10)
+                  .fontColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkMuted)
+                  .maxLines(1)
+                  .minFontSize(9)
+                  .maxFontSize(10)
+
+                Row({ space: 3 }) {
+                  if (cell.bloodColor !== BloodColor.NONE) {
+                    Row()
+                      .width(6)
+                      .height(6)
+                      .borderRadius(3)
+                      .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
+                      .border(cell.isRecordedPeriod ? { width: 1, color: '#CCFFFFFF' } : { width: 0 })
+                  }
+                  if (cell.intimacy === IntimacyType.UNPROTECTED) {
+                    Row()
+                      .width(5)
+                      .height(5)
+                      .borderRadius(3)
+                      .backgroundColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.coral)
+                  } else if (cell.intimacy === IntimacyType.PROTECTED) {
+                    Row()
+                      .width(5)
+                      .height(5)
+                      .borderRadius(3)
+                      .border({ width: 1, color: cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.stone })
+                  }
+                  if (cell.hasBbt) {
+                    Row()
+                      .width(5)
+                      .height(5)
+                      .borderRadius(3)
+                      .backgroundColor(cell.isRecordedPeriod ? '#E2F5E9' : this.theme.sage)
+                  }
+                  if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
+                    Row()
+                      .width(5)
+                      .height(5)
+                      .borderRadius(3)
+                      .backgroundColor(this.theme.amber)
+                  }
+                }
+                .height(6)
+                .justifyContent(FlexAlign.Center)
+              }
+              .width(78)
+              .height(118)
+              .padding({ left: 6, right: 6, top: 9, bottom: 8 })
+              .justifyContent(FlexAlign.SpaceBetween)
+              .alignItems(HorizontalAlign.Center)
+              .backgroundColor(this.cardTileBgColor(cell, true))
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .border({
+                width: cell.date === this.selectedDate ? 2 : (cell.isOvulation || cell.isPredictedPeriod || cell.isToday ? 1.2 : 1),
+                color: cell.date === this.selectedDate
+                  ? this.theme.inkPrimary
+                  : (cell.isOvulation
+                    ? this.theme.amber
+                    : (cell.isPredictedPeriod
+                      ? this.theme.coralPredictBorder
+                      : (cell.isToday ? this.theme.coral : (cell.isRecordedPeriod ? this.theme.coral : this.theme.borderLight)))),
+                style: this.cellBorderStyle(cell)
+              })
+              .onClick(() => {
+                this.onSelectDate(cell.date);
+              })
+            }, (cell: DayCalendarInfo) =>
+              `wkcard_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.conceptionRate}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+            )
+          }
+          .padding({ left: 2, right: 2, top: 2, bottom: 4 })
+        }
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .nestedScroll({
+          scrollForward: NestedScrollMode.SELF_FIRST,
+          scrollBackward: NestedScrollMode.SELF_FIRST
+        })
+        .width('100%')
+      } else {
+        // 星期表头（圆点月历 & 卡片月历共用）
+        Row() {
+          ForEach(WEEKDAY_HEADERS, (wk: string) => {
+            Text(wk)
+              .layoutWeight(1)
+              .textAlign(TextAlign.Center)
+              .fontSize(12)
+              .fontColor(this.theme.inkMuted)
+          }, (wk: string) => `${wk}_${this.theme.id}_${this.theme.isDark}`)
+        }
+        .width('100%')
+
+        if (this.viewStyle === CalendarViewStyle.MONTH_CARDS) {
+          // 样式 2：卡片月历（每格独立圆角卡片，直接展示阶段微标签 + 状态微点）
+          Grid() {
+            ForEach(this.cells, (cell: DayCalendarInfo) => {
+              GridItem() {
+                Column({ space: 2 }) {
+                  Row({ space: 1 }) {
+                    Text(`${cell.dayOfMonth}`)
+                      .fontSize(13)
+                      .fontWeight(cell.isToday || cell.date === this.selectedDate || cell.isRecordedPeriod
+                        ? FontWeight.Bold
+                        : FontWeight.Medium)
+                      .fontColor(this.cellTextColor(cell))
+                      .maxLines(1)
+                    if (cell.isOvulation && cell.inCurrentMonth) {
+                      Text('✦')
+                        .fontSize(8)
+                        .fontColor(this.theme.amber)
+                        .hitTestBehavior(HitTestMode.None)
+                    }
+                  }
+                  .justifyContent(FlexAlign.Center)
+
+                  Text(this.cardMicroLabel(cell))
+                    .fontSize(9)
+                    .minFontSize(8)
+                    .maxFontSize(9)
+                    .maxLines(1)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.cardMicroLabelColor(cell))
+                    .height(12)
+
+                  Row({ space: 2.5 }) {
+                    if (cell.bloodColor !== BloodColor.NONE) {
+                      Row()
+                        .width(5)
+                        .height(5)
+                        .borderRadius(3)
+                        .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
+                        .border(cell.isRecordedPeriod ? { width: 0.8, color: '#CCFFFFFF' } : { width: 0 })
+                    }
+                    if (cell.intimacy === IntimacyType.UNPROTECTED) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.coral)
+                    } else if (cell.intimacy === IntimacyType.PROTECTED) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .border({ width: 1, color: cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.stone })
+                    }
+                    if (cell.hasBbt) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(cell.isRecordedPeriod ? '#E2F5E9' : this.theme.sage)
+                    }
+                    if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(this.theme.amber)
+                    }
+                  }
+                  .height(6)
+                  .justifyContent(FlexAlign.Center)
+                }
+                .width('100%')
+                .height(58)
+                .padding({ top: 5, bottom: 5, left: 2, right: 2 })
+                .justifyContent(FlexAlign.SpaceBetween)
+                .alignItems(HorizontalAlign.Center)
+                .backgroundColor(this.cardTileBgColor(cell, false))
+                .borderRadius(10)
+                .border({
+                  width: this.cellBorderWidth(cell, true),
+                  color: this.cellBorderColor(cell, true),
+                  style: this.cellBorderStyle(cell)
+                })
+                .onClick(() => {
+                  this.onSelectDate(cell.date);
+                })
+              }
+            }, (cell: DayCalendarInfo) =>
+              `mcard_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+            )
+          }
+          .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+          .columnsGap(4)
+          .rowsGap(5)
+          .scrollBar(BarState.Off)
+          .enableScrollInteraction(false)
+          .width('100%')
+          .height(378)
+        } else {
+          // 样式 1：经典圆点 6×7 日期网格（关闭内部滚动避免与外层 Scroll 手势冲突）
+          Grid() {
+            ForEach(this.cells, (cell: DayCalendarInfo) => {
+              GridItem() {
+                Column({ space: 2 }) {
+                  Stack({ alignContent: Alignment.Center }) {
+                    Column()
+                      .width(36)
+                      .height(36)
+                      .borderRadius(18)
+                      .backgroundColor(this.cellBgColor(cell))
+                      .border({
+                        width: this.cellBorderWidth(cell, false),
+                        color: this.cellBorderColor(cell, false),
+                        style: this.cellBorderStyle(cell)
+                      })
+
+                    Text(`${cell.dayOfMonth}`)
+                      .fontSize(14)
+                      .fontWeight(cell.isToday || cell.date === this.selectedDate || cell.isRecordedPeriod
+                        ? FontWeight.Bold
+                        : FontWeight.Medium)
+                      .fontColor(this.cellTextColor(cell))
+
+                    if (cell.isOvulation && cell.inCurrentMonth) {
+                      Text('✦')
+                        .fontSize(8)
+                        .fontColor(this.theme.amber)
+                        .position({ x: 24, y: 1 })
+                        .hitTestBehavior(HitTestMode.None)
+                    }
+                  }
                   .width(36)
                   .height(36)
-                  .borderRadius(18)
-                  .backgroundColor(this.cellBgColor(cell))
-                  .border({
-                    width: this.cellBorderWidth(cell),
-                    color: this.cellBorderColor(cell),
-                    style: this.cellBorderStyle(cell)
-                  })
 
-                Text(`${cell.dayOfMonth}`)
-                  .fontSize(14)
-                  .fontWeight(cell.isToday || cell.date === this.selectedDate || cell.isRecordedPeriod
-                    ? FontWeight.Bold
-                    : FontWeight.Medium)
-                  .fontColor(this.cellTextColor(cell))
+                  // 底部状态微点（经血色点 / 同房 / 体温 / 排卵试纸）
+                  Row({ space: 3 }) {
+                    if (cell.bloodColor !== BloodColor.NONE) {
+                      Row()
+                        .width(5)
+                        .height(5)
+                        .borderRadius(3)
+                        .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
+                    }
 
-                if (cell.isOvulation && cell.inCurrentMonth) {
-                  Text('✦')
-                    .fontSize(8)
-                    .fontColor(this.theme.amber)
-                    .position({ x: 24, y: 1 })
-                    .hitTestBehavior(HitTestMode.None)
+                    if (cell.intimacy === IntimacyType.UNPROTECTED) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(this.theme.coral)
+                    } else if (cell.intimacy === IntimacyType.PROTECTED) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .border({ width: 1, color: this.theme.stone })
+                    }
+
+                    if (cell.hasBbt) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(this.theme.sage)
+                    }
+
+                    if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
+                      Row()
+                        .width(4.5)
+                        .height(4.5)
+                        .borderRadius(3)
+                        .backgroundColor(this.theme.amber)
+                    }
+                  }
+                  .height(6)
+                  .justifyContent(FlexAlign.Center)
                 }
+                .width('100%')
+                .height(48)
+                .justifyContent(FlexAlign.Center)
+                .alignItems(HorizontalAlign.Center)
+                .onClick(() => {
+                  this.onSelectDate(cell.date);
+                })
               }
-              .width(36)
-              .height(36)
-
-              // 底部状态微点（经血色点 / 同房 / 体温 / 排卵试纸）
-              Row({ space: 3 }) {
-                if (cell.bloodColor !== BloodColor.NONE) {
-                  Row()
-                    .width(5)
-                    .height(5)
-                    .borderRadius(3)
-                    .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
-                }
-
-                if (cell.intimacy === IntimacyType.UNPROTECTED) {
-                  Row()
-                    .width(4.5)
-                    .height(4.5)
-                    .borderRadius(3)
-                    .backgroundColor(this.theme.coral)
-                } else if (cell.intimacy === IntimacyType.PROTECTED) {
-                  Row()
-                    .width(4.5)
-                    .height(4.5)
-                    .borderRadius(3)
-                    .border({ width: 1, color: this.theme.stone })
-                }
-
-                if (cell.hasBbt) {
-                  Row()
-                    .width(4.5)
-                    .height(4.5)
-                    .borderRadius(3)
-                    .backgroundColor(this.theme.sage)
-                }
-
-                if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
-                  Row()
-                    .width(4.5)
-                    .height(4.5)
-                    .borderRadius(3)
-                    .backgroundColor(this.theme.amber)
-                }
-              }
-              .height(6)
-              .justifyContent(FlexAlign.Center)
-            }
-            .width('100%')
-            .height(48)
-            .justifyContent(FlexAlign.Center)
-            .alignItems(HorizontalAlign.Center)
-            .onClick(() => {
-              this.onSelectDate(cell.date);
-            })
+            }, (cell: DayCalendarInfo) =>
+              `classic_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+            )
           }
-        }, (cell: DayCalendarInfo) =>
-          `${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
-        )
+          .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
+          .rowsGap(4)
+          .scrollBar(BarState.Off)
+          .enableScrollInteraction(false)
+          .width('100%')
+          .height(320)
+        }
       }
-      .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
-      .rowsGap(4)
-      .scrollBar(BarState.Off)
-      .enableScrollInteraction(false)
-      .width('100%')
-      .height(320)
 
       // 图例行
       Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.SpaceBetween }) {
@@ -296,7 +764,7 @@ export struct MonthCalendarView {
       .border({ width: { top: 1 }, color: this.theme.divider })
     }
     .width('100%')
-    .padding(16)
+    .padding(this.viewStyle === CalendarViewStyle.MONTH_CARDS ? 12 : 16)
     .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_LG)
     .border({ width: 1, color: this.theme.borderLight })

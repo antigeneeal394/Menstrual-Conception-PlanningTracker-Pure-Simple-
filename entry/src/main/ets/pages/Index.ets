@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import {
   BloodColor,
   BloodTexture,
+  CalendarViewStyle,
   CycleStats,
   CycleSummary,
   DailyLog,
@@ -272,6 +273,37 @@ struct Index {
     this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
   }
 
+  private shiftCalendarWeek(deltaWeeks: number): void {
+    const baseDate: string = this.selectedDate.length > 0 ? this.selectedDate : this.today;
+    const nextDate: string = DateUtil.addDays(baseDate, deltaWeeks * 7);
+    this.selectedDate = nextDate;
+    const parts: DateParts = DateUtil.parseDateParts(nextDate);
+    this.calYear = parts.year;
+    this.calMonth = parts.month;
+    this.refreshViewState();
+  }
+
+  private async handleChangeCalendarStyle(style: CalendarViewStyle): Promise<void> {
+    if (this.settings.calendarViewStyle === style) {
+      return;
+    }
+    if (style === CalendarViewStyle.WEEK_CARDS) {
+      const selParts: DateParts = DateUtil.parseDateParts(this.selectedDate.length > 0 ? this.selectedDate : this.today);
+      if (selParts.year !== this.calYear || selParts.month !== this.calMonth) {
+        const todayParts: DateParts = DateUtil.parseDateParts(this.today);
+        if (todayParts.year === this.calYear && todayParts.month === this.calMonth) {
+          this.selectedDate = this.today;
+        } else {
+          this.selectedDate = DateUtil.formatDateParts(this.calYear, this.calMonth, 1);
+        }
+      }
+    }
+    const next: UserSettings = this.settings.clone();
+    next.calendarViewStyle = style;
+    await this.repo.updateSettings(next);
+    this.refreshViewState();
+  }
+
   private jumpCalendarToToday(): void {
     const parts: DateParts = DateUtil.parseDateParts(this.today);
     this.calYear = parts.year;
@@ -431,11 +463,18 @@ struct Index {
               cells: this.calendarCells,
               selectedLog: this.selectedLog,
               mode: this.settings.mode,
+              calendarViewStyle: this.settings.calendarViewStyle,
               onPrevMonth: () => {
                 this.shiftCalendarMonth(-1);
               },
               onNextMonth: () => {
                 this.shiftCalendarMonth(1);
+              },
+              onPrevWeek: () => {
+                this.shiftCalendarWeek(-1);
+              },
+              onNextWeek: () => {
+                this.shiftCalendarWeek(1);
               },
               onJumpToday: () => {
                 this.jumpCalendarToToday();
@@ -448,6 +487,9 @@ struct Index {
                   this.calMonth = p.month;
                 }
                 this.refreshViewState();
+              },
+              onChangeCalendarStyle: (style: CalendarViewStyle) => {
+                this.handleChangeCalendarStyle(style);
               },
               onTogglePeriodOnSelected: () => {
                 this.repo.togglePeriodDay(this.selectedDate).then(() => {

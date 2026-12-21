@@ -1,6 +1,13 @@
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { ColorSchemeMode, ThemePaletteId, TrackingMode, UserSettings, WidgetSnapshot } from '../model/CycleModels';
+import {
+  CalendarViewStyle,
+  ColorSchemeMode,
+  ThemePaletteId,
+  TrackingMode,
+  UserSettings,
+  WidgetSnapshot
+} from '../model/CycleModels';
 
 const PREFS_NAME: string = 'puremoon_settings_v1';
 const KEY_MODE: string = 'mode';
@@ -19,6 +26,7 @@ const KEY_FOLIC_REMIND: string = 'folic_reminder_enabled';
 const KEY_PREG_LMP: string = 'pregnancy_lmp_date';
 const KEY_THEME_PALETTE: string = 'theme_palette';
 const KEY_COLOR_SCHEME_MODE: string = 'color_scheme_mode';
+const KEY_CALENDAR_VIEW_STYLE: string = 'calendar_view_style';
 const KEY_WIDGET_SNAPSHOT: string = 'widget_snapshot_json';
 
 /**
@@ -79,6 +87,16 @@ export class SettingsStore {
     return ColorSchemeMode.SYSTEM;
   }
 
+  private parseCalendarViewStyle(raw: string): CalendarViewStyle {
+    if (raw === CalendarViewStyle.MONTH_CARDS) {
+      return CalendarViewStyle.MONTH_CARDS;
+    }
+    if (raw === CalendarViewStyle.WEEK_CARDS) {
+      return CalendarViewStyle.WEEK_CARDS;
+    }
+    return CalendarViewStyle.CLASSIC;
+  }
+
   async loadSettings(): Promise<UserSettings> {
     const p: preferences.Preferences = this.requirePrefs();
     const modeVal: string = (await p.get(KEY_MODE, TrackingMode.PERIOD)) as string;
@@ -103,6 +121,7 @@ export class SettingsStore {
     const pregLmp: string = (await p.get(KEY_PREG_LMP, '')) as string;
     const paletteRaw: string = (await p.get(KEY_THEME_PALETTE, ThemePaletteId.CORAL)) as string;
     const schemeRaw: string = (await p.get(KEY_COLOR_SCHEME_MODE, ColorSchemeMode.SYSTEM)) as string;
+    const calStyleRaw: string = (await p.get(KEY_CALENDAR_VIEW_STYLE, CalendarViewStyle.CLASSIC)) as string;
 
     return new UserSettings(
       mode,
@@ -120,7 +139,8 @@ export class SettingsStore {
       folicRemind,
       pregLmp,
       this.parsePalette(paletteRaw),
-      this.parseColorScheme(schemeRaw)
+      this.parseColorScheme(schemeRaw),
+      this.parseCalendarViewStyle(calStyleRaw)
     );
   }
 
@@ -142,6 +162,7 @@ export class SettingsStore {
     await p.put(KEY_PREG_LMP, settings.pregnancyLmpDate);
     await p.put(KEY_THEME_PALETTE, settings.themePalette);
     await p.put(KEY_COLOR_SCHEME_MODE, settings.colorSchemeMode);
+    await p.put(KEY_CALENDAR_VIEW_STYLE, settings.calendarViewStyle);
     await p.flush();
   }
 

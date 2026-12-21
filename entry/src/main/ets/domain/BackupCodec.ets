@@ -2,6 +2,7 @@ import {
   BackupPayload,
   BloodColor,
   BloodTexture,
+  CalendarViewStyle,
   ColorSchemeMode,
   DailyLog,
   IntimacyType,
@@ -42,6 +43,7 @@ interface RawSettingsShape {
   pregnancyLmpDate?: string;
   themePalette?: string;
   colorSchemeMode?: string;
+  calendarViewStyle?: string;
 }
 
 interface RawPeriodShape {
@@ -184,6 +186,12 @@ export class BackupCodec {
           restoredSettings.colorSchemeMode = parsedScheme;
         }
       }
+      if (typeof rs.calendarViewStyle === 'string') {
+        const parsedCalStyle: CalendarViewStyle | null = BackupCodec.parseCalendarViewStyle(rs.calendarViewStyle);
+        if (parsedCalStyle !== null) {
+          restoredSettings.calendarViewStyle = parsedCalStyle;
+        }
+      }
     }
 
     const periods: PeriodRecord[] = [];
@@ -306,6 +314,19 @@ export class BackupCodec {
         return ColorSchemeMode.LIGHT;
       case ColorSchemeMode.DARK:
         return ColorSchemeMode.DARK;
+      default:
+        return null;
+    }
+  }
+
+  private static parseCalendarViewStyle(val: string | undefined): CalendarViewStyle | null {
+    switch (val) {
+      case CalendarViewStyle.CLASSIC:
+        return CalendarViewStyle.CLASSIC;
+      case CalendarViewStyle.MONTH_CARDS:
+        return CalendarViewStyle.MONTH_CARDS;
+      case CalendarViewStyle.WEEK_CARDS:
+        return CalendarViewStyle.WEEK_CARDS;
       default:
         return null;
     }

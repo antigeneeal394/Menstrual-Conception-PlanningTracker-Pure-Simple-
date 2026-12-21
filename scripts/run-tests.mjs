@@ -58,6 +58,7 @@ const {
   BloodColor,
   BloodMetaHelper,
   BloodTexture,
+  CalendarViewStyle,
   ColorSchemeMode,
   CyclePhase,
   DailyLog,
@@ -534,12 +535,13 @@ test('PrivacyHash: NIST 标准向量、UTF-8 编码与盐值 PIN 验证', () => 
   assert.equal(PrivacyHash.verifyPin('2026', s1, ''), false);
 });
 
-test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN 剥离、本机锁保留与脏数据清洗', () => {
+test('BackupCodec: 完整往返（含主题/日历样式/经血/打卡/提醒/好孕）、PIN 剥离、本机锁保留与脏数据清洗', () => {
   const salt = PrivacyHash.generateSalt();
   const hash = PrivacyHash.hashPin('2026', salt);
   const srcSettings = new UserSettings(
     TrackingMode.PREGNANCY, 30, 6, 13, true, hash, salt, true, true, false,
-    3, false, true, '2026-10-10', ThemePaletteId.LAVENDER, ColorSchemeMode.DARK
+    3, false, true, '2026-10-10', ThemePaletteId.LAVENDER, ColorSchemeMode.DARK,
+    CalendarViewStyle.MONTH_CARDS
   );
   const periods = [new PeriodRecord('p1', '2026-11-01', '2026-11-06', true, '正常')];
   const logs = [new DailyLog(
@@ -552,7 +554,7 @@ test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN
   assert.equal(exported.includes(hash), false);
   assert.equal(exported.includes(salt), false);
 
-  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置，并完整还原主题与经血字段
+  // 导入到已开启本机隐私锁的设备时，应保留目标设备隐私锁配置，并完整还原主题、日历样式与经血字段
   const targetSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14, true, 'local_hash', 'local_salt', true, false, true);
   const decoded = BackupCodec.decode(exported, targetSettings);
   assert.equal(decoded.ok, true);
@@ -564,6 +566,7 @@ test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN
   assert.equal(decoded.payload.settings.pregnancyLmpDate, '2026-10-10');
   assert.equal(decoded.payload.settings.themePalette, ThemePaletteId.LAVENDER);
   assert.equal(decoded.payload.settings.colorSchemeMode, ColorSchemeMode.DARK);
+  assert.equal(decoded.payload.settings.calendarViewStyle, CalendarViewStyle.MONTH_CARDS);
   assert.equal(decoded.payload.dailyLogs[0].bbtTemp, 36.45);
   assert.equal(decoded.payload.dailyLogs[0].waterCups, 8);
   assert.equal(decoded.payload.dailyLogs[0].folicAcidTaken, true);
@@ -571,7 +574,7 @@ test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN
   assert.equal(decoded.payload.dailyLogs[0].bloodColor, BloodColor.DARK_RED);
   assert.equal(decoded.payload.dailyLogs[0].bloodTexture, BloodTexture.SMALL_CLOTS);
 
-  // 脏数据清洗：重复日期、非法 BBT、非法饮水/体重/提醒/主题/经血枚举
+  // 脏数据清洗：重复日期、非法 BBT、非法饮水/体重/提醒/主题/日历样式/经血枚举
   const dirtyJson = JSON.stringify({
     schemaVersion: 1,
     appName: 'PureMoon',
@@ -581,7 +584,8 @@ test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN
       periodReminderDays: 99,
       pregnancyLmpDate: '2026-02-30',
       themePalette: 'neon_unknown',
-      colorSchemeMode: 'ultra_dark'
+      colorSchemeMode: 'ultra_dark',
+      calendarViewStyle: 'hologram_3d'
     },
     periods: [
       { startDate: '2026-02-29', endDate: '2026-03-03' },
@@ -611,6 +615,7 @@ test('BackupCodec: 完整往返（含主题/经血/打卡/提醒/好孕）、PIN
   assert.equal(cleaned.payload.settings.pregnancyLmpDate, '');
   assert.equal(cleaned.payload.settings.themePalette, ThemePaletteId.CORAL);
   assert.equal(cleaned.payload.settings.colorSchemeMode, ColorSchemeMode.SYSTEM);
+  assert.equal(cleaned.payload.settings.calendarViewStyle, CalendarViewStyle.CLASSIC);
 
   // 异常拒绝
   assert.equal(BackupCodec.decode('', new UserSettings()).ok, false);
@@ -910,6 +915,12 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最�
   if (!calCode.includes('${wk}_${this.theme.id}_${this.theme.isDark}')) {
     issues.push('MonthCalendarView.ets: 星期标题 ForEach key 应包含 theme.id/isDark 确保切换主题立即刷新');
   }
+  if (!calCode.includes('CalendarViewStyle.MONTH_CARDS') || !calCode.includes('CalendarViewStyle.WEEK_CARDS')) {
+    issues.push('MonthCalendarView.ets: 应支持卡片月历与周卡片视图切换');
+  }
+  if (!calCode.includes('NestedScrollMode.SELF_FIRST') || !calCode.includes('mcard_${cell.date}') || !calCode.includes('wkcard_${cell.date}')) {
+    issues.push('MonthCalendarView.ets: 周卡片横向滚动应配置 NestedScrollMode.SELF_FIRST 且卡片 ForEach key 包含选中态与主题态');
+  }
 
   const calTabCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
   if (!calTabCode.includes('minHeight: 44')) {
@@ -917,6 +928,9 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最�
   }
   if (!calTabCode.includes('.flexShrink(1)') || !calTabCode.includes('TextAlign.End')) {
     issues.push('CalendarTab.ets: DayDetailRow 右侧长症状文案应支持 flexShrink(1) 与右对齐换行');
+  }
+  if (!calTabCode.includes('CALENDAR_STYLE_OPTIONS') || !calTabCode.includes('cal_style_${opt.value}_${this.calendarViewStyle === opt.value}')) {
+    issues.push('CalendarTab.ets: 周期日历页应内置日历样式选择器且 ForEach key 包含当前选中态');
   }
 
   const settingsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
