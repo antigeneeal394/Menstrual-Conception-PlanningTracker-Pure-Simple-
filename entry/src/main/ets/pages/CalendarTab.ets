@@ -7,8 +7,8 @@ import {
   DayCalendarInfo,
   IntimacyType,
   LhTestResult,
+  LogLabelHelper,
   MucusType,
-  SYMPTOM_OPTIONS,
   TrackingMode
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
@@ -147,59 +147,15 @@ export struct CalendarTab {
 
   private flowPainText(): string {
     const parts: string[] = [];
-    if (this.selectedLog.flowLevel > 0) {
-      const flows: string[] = ['', '点滴', '偏少', '适中', '偏多'];
-      parts.push(`经量${flows[this.selectedLog.flowLevel]}`);
+    const flowText: string = LogLabelHelper.flowLabel(this.selectedLog.flowLevel);
+    if (flowText.length > 0) {
+      parts.push(`经量${flowText}`);
     }
-    if (this.selectedLog.painLevel > 0) {
-      const pains: string[] = ['', '轻微痛经', '中度痛经', '明显痛经'];
-      parts.push(pains[this.selectedLog.painLevel]);
+    const painText: string = LogLabelHelper.painLabel(this.selectedLog.painLevel);
+    if (painText.length > 0) {
+      parts.push(painText);
     }
     return parts.join(' · ');
-  }
-
-  private symptomNames(): string {
-    const names: string[] = [];
-    for (let i = 0; i < this.selectedLog.symptoms.length; i++) {
-      const code: string = this.selectedLog.symptoms[i];
-      for (let j = 0; j < SYMPTOM_OPTIONS.length; j++) {
-        if (SYMPTOM_OPTIONS[j].code === code) {
-          names.push(SYMPTOM_OPTIONS[j].label);
-          break;
-        }
-      }
-    }
-    return names.join('、');
-  }
-
-  private lhText(): string {
-    switch (this.selectedLog.lhResult) {
-      case LhTestResult.NEGATIVE:
-        return '阴性';
-      case LhTestResult.WEAK:
-        return '弱阳';
-      case LhTestResult.POSITIVE:
-        return '阳性';
-      case LhTestResult.PEAK:
-        return '强阳';
-      default:
-        return '';
-    }
-  }
-
-  private mucusText(): string {
-    switch (this.selectedLog.mucus) {
-      case MucusType.DRY:
-        return '干燥';
-      case MucusType.STICKY:
-        return '粘稠';
-      case MucusType.CREAMY:
-        return '乳状';
-      case MucusType.EGGWHITE:
-        return '蛋清拉丝';
-      default:
-        return '';
-    }
   }
 
   build() {
@@ -396,21 +352,21 @@ export struct CalendarTab {
               if (this.selectedLog.lhResult !== LhTestResult.NONE) {
                 DayDetailRow({
                   label: '排卵试纸 LH',
-                  value: this.lhText(),
+                  value: LogLabelHelper.lhLabel(this.selectedLog.lhResult),
                   accent: this.theme.amber
                 })
               }
               if (this.selectedLog.intimacy !== IntimacyType.NONE) {
                 DayDetailRow({
                   label: '同房记录',
-                  value: this.selectedLog.intimacy === IntimacyType.UNPROTECTED ? '无措施 · 备孕' : '有防护',
+                  value: LogLabelHelper.intimacyLabel(this.selectedLog.intimacy),
                   accent: this.theme.coralDeep
                 })
               }
               if (this.selectedLog.mucus !== MucusType.NONE) {
                 DayDetailRow({
                   label: '宫颈黏液',
-                  value: this.mucusText(),
+                  value: LogLabelHelper.mucusLabel(this.selectedLog.mucus),
                   accent: this.theme.sageDeep
                 })
               }
@@ -438,7 +394,7 @@ export struct CalendarTab {
               if (this.selectedLog.symptoms.length > 0) {
                 DayDetailRow({
                   label: '身体体感',
-                  value: this.symptomNames(),
+                  value: LogLabelHelper.symptomNames(this.selectedLog.symptoms),
                   accent: this.theme.inkPrimary
                 })
               }

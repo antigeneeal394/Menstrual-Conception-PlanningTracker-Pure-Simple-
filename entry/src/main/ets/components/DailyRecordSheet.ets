@@ -7,21 +7,19 @@ import {
   BloodTexture,
   BloodTextureOption,
   DailyLog,
+  FLOW_LEVEL_OPTIONS,
   IntimacyType,
+  LevelChoiceOption,
   LhTestResult,
   MOOD_OPTIONS,
   MucusType,
+  PAIN_LEVEL_OPTIONS,
   SYMPTOM_OPTIONS,
   SymptomOption,
   TrackingMode
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
-
-interface FlowItem {
-  level: number;
-  label: string;
-}
 
 interface LhItem {
   value: LhTestResult;
@@ -37,20 +35,6 @@ interface IntimacyItem {
   value: IntimacyType;
   label: string;
 }
-
-const FLOW_ITEMS: FlowItem[] = [
-  { level: 1, label: '点滴' },
-  { level: 2, label: '偏少' },
-  { level: 3, label: '适中' },
-  { level: 4, label: '偏多' }
-];
-
-const PAIN_ITEMS: FlowItem[] = [
-  { level: 0, label: '无痛' },
-  { level: 1, label: '轻微' },
-  { level: 2, label: '中度' },
-  { level: 3, label: '明显' }
-];
 
 const LH_ITEMS: LhItem[] = [
   { value: LhTestResult.NONE, label: '未测' },
@@ -315,7 +299,7 @@ export struct DailyRecordSheet {
           if (this.isPeriodDay) {
             SheetSectionTitle({ title: '经量记录' })
             Row({ space: 8 }) {
-              ForEach(FLOW_ITEMS, (item: FlowItem) => {
+              ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
                   .height(36)
@@ -329,7 +313,7 @@ export struct DailyRecordSheet {
                   .onClick(() => {
                     this.flowLevel = item.level;
                   })
-              }, (item: FlowItem) => `flow_${item.level}_${this.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: LevelChoiceOption) => `flow_${item.level}_${this.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
@@ -575,7 +559,7 @@ export struct DailyRecordSheet {
           // 3. 痛经程度与身体症状
           SheetSectionTitle({ title: '痛经程度' })
           Row({ space: 8 }) {
-            ForEach(PAIN_ITEMS, (item: FlowItem) => {
+            ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
               Text(item.label)
                 .layoutWeight(1)
                 .height(34)
@@ -588,7 +572,7 @@ export struct DailyRecordSheet {
                 .onClick(() => {
                   this.painLevel = item.level;
                 })
-            }, (item: FlowItem) => `pain_${item.level}_${this.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: LevelChoiceOption) => `pain_${item.level}_${this.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
 

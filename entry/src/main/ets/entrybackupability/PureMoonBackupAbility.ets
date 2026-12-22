@@ -1,8 +1,8 @@
 import { BackupExtensionAbility, BundleVersion, fileIo } from '@kit.CoreFileKit';
-import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { CycleDatabase } from '../data/CycleDatabase';
+import { LocalFileUtil } from '../data/LocalFileUtil';
 import { SettingsStore } from '../data/SettingsStore';
 import { BackupCodec, BackupDecodeResult } from '../domain/BackupCodec';
 import { CycleEngine } from '../domain/CycleEngine';
@@ -22,7 +22,6 @@ const LOG_TAG: string = 'PureMoonSysBackup';
 const BACKUP_DIR_NAME: string = 'puremoon_sys_backup';
 const BACKUP_TMP_DIR_NAME: string = 'tmp';
 const SNAPSHOT_FILE_NAME: string = 'puremoon_snapshot.json';
-const MAX_SNAPSHOT_BYTES: number = 10 * 1024 * 1024;
 
 interface BackupErrorInfo {
   type: string;
@@ -62,15 +61,15 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
         DateUtil.todayString()
       );
 
-      const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
+      const filesRoot: string = LocalFileUtil.trimTrailingSlash(this.context.filesDir);
       const backupDir: string = `${filesRoot}/${BACKUP_DIR_NAME}`;
       const tmpDir: string = `${backupDir}/${BACKUP_TMP_DIR_NAME}`;
-      this.ensureDir(backupDir);
-      this.ensureDir(tmpDir);
+      LocalFileUtil.ensureDir(backupDir);
+      LocalFileUtil.ensureDir(tmpDir);
 
       const tmpFilePath: string = `${tmpDir}/${SNAPSHOT_FILE_NAME}.tmp`;
       const targetFilePath: string = `${backupDir}/${SNAPSHOT_FILE_NAME}`;
-      this.writeUtf8Atomically(tmpFilePath, targetFilePath, jsonText);
+      LocalFileUtil.writeUtf8Atomically(tmpFilePath, targetFilePath, jsonText);
 
       hilog.info(
         LOG_DOMAIN,
@@ -107,7 +106,7 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
         return this.buildResult(0, 'No snapshot found; skipped.');
       }
 
-      const jsonText: string = this.readUtf8File(snapshotPath);
+      const jsonText: string = LocalFileUtil.readUtf8File(snapshotPath);
       if (jsonText.length === 0) {
         hilog.warn(LOG_DOMAIN, LOG_TAG, 'Restored snapshot is empty or unreadable.');
         return this.buildResult(13900002, 'Restored snapshot file is empty or exceeds size limit');
@@ -160,14 +159,6 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
     }
   }
 
-  private trimTrailingSlash(path: string): string {
-    let end: number = path.length;
-    while (end > 1 && path.charAt(end - 1) === '/') {
-      end--;
-    }
-    return path.substring(0, end);
-  }
-
   private buildResult(errorCode: number, errorInfo: string): string {
     const info: BackupErrorInfo = {
       type: 'ErrorInfo',
@@ -177,29 +168,9 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
     return JSON.stringify(info);
   }
 
-  private ensureDir(dirPath: string): void {
-    if (!fileIo.accessSync(dirPath)) {
-      fileIo.mkdirSync(dirPath, true);
-    }
-  }
-
-  private writeUtf8Atomically(tmpFilePath: string, targetFilePath: string, content: string): void {
-    const file: fileIo.File = fileIo.openSync(
-      tmpFilePath,
-      fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC
-    );
-    try {
-      fileIo.writeSync(file.fd, content);
-      fileIo.fsyncSync(file.fd);
-    } finally {
-      fileIo.closeSync(file);
-    }
-    fileIo.renameSync(tmpFilePath, targetFilePath);
-  }
-
   private findRestoredSnapshotPath(): string {
-    const backupRoot: string = this.trimTrailingSlash(this.context.backupDir);
-    const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
+    const backupRoot: string = LocalFileUtil.trimTrailingSlash(this.context.backupDir);
+    const filesRoot: string = LocalFileUtil.trimTrailingSlash(this.context.filesDir);
     const candidates: string[] = [
       `${backupRoot}/restore/data/storage/el2/base/haps/entry/files/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`,
       `${backupRoot}/restore/data/storage/el2/base/files/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`,
@@ -218,51 +189,9 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
     return '';
   }
 
-  private readUtf8File(filePath: string): string {
-    const file: fileIo.File = fileIo.openSync(filePath, fileIo.OpenMode.READ_ONLY);
-    try {
-      const stat: fileIo.Stat = fileIo.statSync(file.fd);
-      if (stat.size <= 0 || stat.size > MAX_SNAPSHOT_BYTES) {
-        return '';
-      }
-      const totalSize: number = stat.size;
-      const fullBytes: Uint8Array = new Uint8Array(totalSize);
-      let offset: number = 0;
-      const chunkBuf: ArrayBuffer = new ArrayBuffer(Math.min(totalSize, 65536));
-      while (offset < totalSize) {
-        const remain: number = totalSize - offset;
-        const readLen: number = fileIo.readSync(file.fd, chunkBuf, {
-          offset: offset,
-          length: Math.min(chunkBuf.byteLength, remain)
-        });
-        if (readLen <= 0) {
-          break;
-        }
-        const chunkView: Uint8Array = new Uint8Array(chunkBuf, 0, readLen);
-        fullBytes.set(chunkView, offset);
-        offset += readLen;
-      }
-      const decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
-      return decoder.decodeToString(fullBytes.subarray(0, offset));
-    } finally {
-      fileIo.closeSync(file);
-    }
-  }
-
   private cleanupSnapshotFiles(restoredPath: string): void {
-    const filesRoot: string = this.trimTrailingSlash(this.context.filesDir);
-    const pathsToRemove: string[] = [
-      restoredPath,
-      `${filesRoot}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`
-    ];
-    for (let i = 0; i < pathsToRemove.length; i++) {
-      try {
-        if (fileIo.accessSync(pathsToRemove[i])) {
-          fileIo.unlinkSync(pathsToRemove[i]);
-        }
-      } catch (_err) {
-        // best-effort cleanup
-      }
-    }
+    const filesRoot: string = LocalFileUtil.trimTrailingSlash(this.context.filesDir);
+    LocalFileUtil.unlinkIfExists(restoredPath);
+    LocalFileUtil.unlinkIfExists(`${filesRoot}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`);
   }
 }

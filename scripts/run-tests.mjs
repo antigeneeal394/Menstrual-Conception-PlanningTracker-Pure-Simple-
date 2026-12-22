@@ -63,9 +63,11 @@ const {
   ColorSchemeMode,
   CyclePhase,
   DailyLog,
+  EnumParsers,
   HealthCheckStatus,
   IntimacyType,
   LhTestResult,
+  LogLabelHelper,
   MucusType,
   PeriodRecord,
   ThemePaletteId,
@@ -639,6 +641,49 @@ function readJson(relPath) {
   return JSON.parse(fs.readFileSync(path.join(ROOT, relPath), 'utf8'));
 }
 
+test('公共 EnumParsers 与 LogLabelHelper 统一解析与文案映射（防多文件漂移）', () => {
+  assert.equal(EnumParsers.parseTrackingMode('conception'), TrackingMode.CONCEPTION);
+  assert.equal(EnumParsers.parseTrackingMode('pregnancy'), TrackingMode.PREGNANCY);
+  assert.equal(EnumParsers.parseTrackingMode('invalid'), TrackingMode.PERIOD);
+  assert.equal(EnumParsers.parseTrackingModeOrNull('unknown'), null);
+
+  assert.equal(EnumParsers.parseThemePalette('lavender'), ThemePaletteId.LAVENDER);
+  assert.equal(EnumParsers.parseThemePalette('nope'), ThemePaletteId.CORAL);
+  assert.equal(EnumParsers.parseThemePaletteOrNull('nope'), null);
+
+  assert.equal(EnumParsers.parseColorScheme('dark'), ColorSchemeMode.DARK);
+  assert.equal(EnumParsers.parseColorScheme('invalid'), ColorSchemeMode.SYSTEM);
+  assert.equal(EnumParsers.parseColorSchemeOrNull('invalid'), null);
+
+  assert.equal(EnumParsers.parseCalendarViewStyle('week_cards'), CalendarViewStyle.WEEK_CARDS);
+  assert.equal(EnumParsers.parseCalendarViewStyle('month_cards'), CalendarViewStyle.MONTH_CARDS);
+  assert.equal(EnumParsers.parseCalendarViewStyle('bad'), CalendarViewStyle.CLASSIC);
+  assert.equal(EnumParsers.parseCalendarViewStyleOrNull('bad'), null);
+
+  assert.equal(EnumParsers.parseIntimacy('unprotected'), IntimacyType.UNPROTECTED);
+  assert.equal(EnumParsers.parseIntimacy('protected'), IntimacyType.PROTECTED);
+  assert.equal(EnumParsers.parseIntimacy(undefined), IntimacyType.NONE);
+
+  assert.equal(EnumParsers.parseLh('peak'), LhTestResult.PEAK);
+  assert.equal(EnumParsers.parseLh('weird'), LhTestResult.NONE);
+  assert.equal(EnumParsers.parseMucus('eggwhite'), MucusType.EGGWHITE);
+  assert.equal(EnumParsers.parseMucus('weird'), MucusType.NONE);
+  assert.equal(EnumParsers.parseBloodColor('bright_red'), BloodColor.BRIGHT_RED);
+  assert.equal(EnumParsers.parseBloodColor('invalid'), BloodColor.NONE);
+  assert.equal(EnumParsers.parseBloodTexture('small_clots'), BloodTexture.SMALL_CLOTS);
+  assert.equal(EnumParsers.parseBloodTexture('invalid'), BloodTexture.NONE);
+
+  assert.equal(LogLabelHelper.flowLabel(3), '适中');
+  assert.equal(LogLabelHelper.flowLabel(0), '');
+  assert.equal(LogLabelHelper.painLabel(2), '中度痛经');
+  assert.equal(LogLabelHelper.lhLabel(LhTestResult.PEAK, true), '强阳 · 黄金窗');
+  assert.equal(LogLabelHelper.lhLabel(LhTestResult.PEAK, false), '强阳');
+  assert.equal(LogLabelHelper.lhLabel(LhTestResult.NONE, true, '点击记录'), '点击记录');
+  assert.equal(LogLabelHelper.mucusLabel(MucusType.EGGWHITE), '蛋清拉丝');
+  assert.equal(LogLabelHelper.intimacyLabel(IntimacyType.UNPROTECTED), '无措施 · 备孕');
+  assert.equal(LogLabelHelper.symptomNames(['cramps', 'fatigue']), '小腹隐痛、容易疲倦');
+});
+
 test('全部 JSON / JSON5 配置文件语法正确（含深色资源与 backup_config）', () => {
   const files = [
     'build-profile.json5',
@@ -654,7 +699,6 @@ test('全部 JSON / JSON5 配置文件语法正确（含深色资源与 backup_c
     'entry/src/main/resources/base/element/color.json',
     'entry/src/main/resources/dark/element/color.json',
     'entry/src/main/resources/base/element/string.json',
-    'entry/src/main/resources/base/element/float.json',
     'entry/src/main/resources/zh_CN/element/string.json',
     'entry/src/main/resources/base/profile/main_pages.json',
     'entry/src/main/resources/base/profile/form_config.json',
@@ -790,14 +834,17 @@ test('鸿蒙原生 BackupExtensionAbility（手机克隆 + 系统整机云备份
   assert.ok(backupCode.includes('replaceAllDataAtomically('), 'onRestoreEx 应以单事务原子写入经期与日志表');
   assert.ok(backupCode.includes('trimTrailingSlash('), 'BackupExtensionAbility 应规范化 backupDir/filesDir 尾部斜杠');
   assert.ok(backupCode.includes('saveWidgetSnapshot('), 'onRestoreEx 恢复完成后应通过纯 ArkTS 引擎预热桌面卡片快照');
-  // 严格遵守 BackupExtensionAbility 受限模块导入规范，禁止引入 FormKit / ArkUI / UserAuthenticationKit / AppRepository
-  assert.equal(backupCode.includes('@kit.FormKit'), false, 'BackupExtensionAbility 禁止导入 @kit.FormKit');
-  assert.equal(backupCode.includes('@kit.ArkUI'), false, 'BackupExtensionAbility 禁止导入 @kit.ArkUI');
-  assert.equal(backupCode.includes('@kit.UserAuthenticationKit'), false, 'BackupExtensionAbility 禁止导入 @kit.UserAuthenticationKit');
-  assert.equal(backupCode.includes('AppRepository'), false, 'BackupExtensionAbility 不得经由 AppRepository 间接引入受限模块');
+  // 严格遵守 BackupExtensionAbility 受限模块导入规范（含公共依赖 LocalFileUtil），禁止引入 FormKit / ArkUI / UserAuthenticationKit / AppRepository
+  const fileUtilCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/LocalFileUtil.ets'), 'utf8');
+  for (const [label, src] of [['PureMoonBackupAbility', backupCode], ['LocalFileUtil', fileUtilCode]]) {
+    assert.equal(src.includes('@kit.FormKit'), false, `${label} 禁止导入 @kit.FormKit`);
+    assert.equal(src.includes('@kit.ArkUI'), false, `${label} 禁止导入 @kit.ArkUI`);
+    assert.equal(src.includes('@kit.UserAuthenticationKit'), false, `${label} 禁止导入 @kit.UserAuthenticationKit`);
+    assert.equal(src.includes('AppRepository'), false, `${label} 不得经由 AppRepository 间接引入受限模块`);
+  }
 });
 
-test('资源引用完整性：$string / $color（含深色限定词）/ $media / $profile 全量解析到位', () => {
+test('资源引用完整性与零冗余键：$string / $color（含深色限定词）/ $media / $profile 全量解析到位', () => {
   const appCfg = readJson('AppScope/app.json5');
   const modCfg = readJson('entry/src/main/module.json5');
   const formCfg = readJson('entry/src/main/resources/base/profile/form_config.json');
@@ -809,17 +856,29 @@ test('资源引用完整性：$string / $color（含深色限定词）/ $media /
   const entryColors = new Set(readJson('entry/src/main/resources/base/element/color.json').color.map(c => c.name));
   const darkColors = new Set(readJson('entry/src/main/resources/dark/element/color.json').color.map(c => c.name));
 
+  const usedEntryStrings = new Set();
+  const usedEntryColors = new Set();
+
   assert.ok(appStrings.has(appCfg.app.label.replace('$string:', '')));
   assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/layered_image.json')));
   assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/background.png')));
   assert.ok(fs.existsSync(path.join(ROOT, 'AppScope/resources/base/media/foreground.png')));
 
-  assert.ok(entryStrings.has(modCfg.module.description.replace('$string:', '')));
+  const modDescKey = modCfg.module.description.replace('$string:', '');
+  assert.ok(entryStrings.has(modDescKey));
+  usedEntryStrings.add(modDescKey);
+
   const ab = modCfg.module.abilities[0];
-  assert.ok(entryStrings.has(ab.label.replace('$string:', '')));
-  assert.ok(entryStrings.has(ab.description.replace('$string:', '')));
-  assert.ok(entryColors.has(ab.startWindowBackground.replace('$color:', '')));
-  assert.ok(darkColors.has(ab.startWindowBackground.replace('$color:', '')), 'dark 限定词色表需包含 start_window_background 防止深色冷启白屏');
+  const abLblKey = ab.label.replace('$string:', '');
+  const abDescKey = ab.description.replace('$string:', '');
+  const abBgKey = ab.startWindowBackground.replace('$color:', '');
+  assert.ok(entryStrings.has(abLblKey));
+  assert.ok(entryStrings.has(abDescKey));
+  assert.ok(entryColors.has(abBgKey));
+  assert.ok(darkColors.has(abBgKey), 'dark 限定词色表需包含 start_window_background 防止深色冷启白屏');
+  usedEntryStrings.add(abLblKey);
+  usedEntryStrings.add(abDescKey);
+  usedEntryColors.add(abBgKey);
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', ab.srcEntry)));
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main/resources/base/media/startIcon.png')));
 
@@ -829,6 +888,8 @@ test('资源引用完整性：$string / $color（含深色限定词）/ $media /
     const descKey = ext.description.replace('$string:', '');
     assert.ok(entryStrings.has(lblKey) && zhStrings.has(lblKey), `缺少字串: ${lblKey}`);
     assert.ok(entryStrings.has(descKey) && zhStrings.has(descKey), `缺少字串: ${descKey}`);
+    usedEntryStrings.add(lblKey);
+    usedEntryStrings.add(descKey);
     for (const meta of (ext.metadata || [])) {
       if (meta.resource && meta.resource.startsWith('$profile:')) {
         const profName = meta.resource.replace('$profile:', '');
@@ -839,8 +900,26 @@ test('资源引用完整性：$string / $color（含深色限定词）/ $media /
 
   const form = formCfg.forms[0];
   assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main', form.src)));
-  assert.ok(entryStrings.has(form.displayName.replace('$string:', '')));
-  assert.ok(entryStrings.has(form.description.replace('$string:', '')));
+  const formNameKey = form.displayName.replace('$string:', '');
+  const formDescKey = form.description.replace('$string:', '');
+  assert.ok(entryStrings.has(formNameKey));
+  assert.ok(entryStrings.has(formDescKey));
+  usedEntryStrings.add(formNameKey);
+  usedEntryStrings.add(formDescKey);
+
+  // 确保 base/zh_CN string.json 与 base/dark color.json 中没有冗余未引用键
+  for (const k of entryStrings) {
+    assert.ok(usedEntryStrings.has(k), `base/string.json 存在未引用冗余键: ${k}`);
+  }
+  for (const k of zhStrings) {
+    assert.ok(usedEntryStrings.has(k), `zh_CN/string.json 存在未引用冗余键: ${k}`);
+  }
+  for (const k of entryColors) {
+    assert.ok(usedEntryColors.has(k), `base/color.json 存在未引用冗余键: ${k}`);
+  }
+  for (const k of darkColors) {
+    assert.ok(usedEntryColors.has(k), `dark/color.json 存在未引用冗余键: ${k}`);
+  }
 
   for (const page of pagesCfg.src) {
     assert.ok(fs.existsSync(path.join(ROOT, 'entry/src/main/ets', `${page}.ets`)));
@@ -861,9 +940,10 @@ function walkEts(dir, out = []) {
 
 const etsFiles = walkEts(path.join(ROOT, 'entry/src/main/ets'));
 
-test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用语法与悬空导入`, () => {
+test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用语法、悬空导入与未使用导入`, () => {
   const issues = [];
-  const importRegex = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g;
+  const relImportRegex = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g;
+  const anyImportRegex = /import\s+\{([^}]+)\}\s+from\s+['"][^'"]+['"]/g;
 
   for (const file of etsFiles) {
     const rel = path.relative(ROOT, file);
@@ -878,8 +958,8 @@ test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用�
     if (/Color\.Transparent\.toString\(\)/.test(stripped)) issues.push(`${rel}: 禁止对枚举 Color.Transparent 调用 toString()`);
 
     let match;
-    importRegex.lastIndex = 0;
-    while ((match = importRegex.exec(code)) !== null) {
+    relImportRegex.lastIndex = 0;
+    while ((match = relImportRegex.exec(code)) !== null) {
       const symbols = match[1].split(',').map(s => s.trim().split(/\s+as\s+/)[0].trim()).filter(Boolean);
       const targetRel = match[2];
       const resolved = path.resolve(path.dirname(file), targetRel.endsWith('.ets') ? targetRel : `${targetRel}.ets`);
@@ -895,11 +975,30 @@ test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用�
         }
       }
     }
+
+    anyImportRegex.lastIndex = 0;
+    while ((match = anyImportRegex.exec(stripped)) !== null) {
+      const localSyms = match[1]
+        .split(',')
+        .map(s => {
+          const trimmed = s.trim();
+          if (!trimmed) return '';
+          const parts = trimmed.split(/\s+as\s+/);
+          return (parts[1] || parts[0]).trim();
+        })
+        .filter(Boolean);
+      const bodyWithoutThisImport = stripped.replace(match[0], '');
+      for (const sym of localSyms) {
+        if (!new RegExp(`\\b${sym}\\b`).test(bodyWithoutThisImport)) {
+          issues.push(`${rel}: 存在未使用的冗余导入 ${sym}`);
+        }
+      }
+    }
   }
   assert.deepEqual(issues, [], `发现 ArkTS 规范问题:\n${issues.join('\n')}`);
 });
 
-test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最佳实践检查', () => {
+test('ArkUI 响应性、系统色调响应、层级点击防阻断、Canvas 生命周期与排版最佳实践检查', () => {
   const issues = [];
 
   // 检查页面与组件中的动态 @Builder 值传参反模式
@@ -952,19 +1051,34 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最�
     issues.push('TodayTab.ets: 经血血色与性状快捷行应采用可换行 Flex 防止 360vp 窄屏拥挤');
   }
 
-  // 检查 AppRepository init 并发去重
+  // 检查 AppRepository init 并发去重与 registerWidgetForm 透传 palette
   const repoCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
   if (!repoCode.includes('initPromise')) {
     issues.push('AppRepository.ets: 应使用 initPromise 防止 EntryAbility 与 Index 并发初始化竞态');
   }
+  if (!repoCode.includes('registerWidgetForm(formId: string, dimension: string, palette?: ThemePalette)')) {
+    issues.push('AppRepository.ets: registerWidgetForm 应接受可选 palette 参数避免卡片进程首次推送错主题');
+  }
 
-  // 检查 EntryAbility & ThemeRuntimeService 系统色调监听、DARK->SYSTEM 同步与安全区读取
+  // 检查 CycleFormAbility 系统色调同步、单次注册推送与缓存兜底
+  const formAbilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryformability/CycleFormAbility.ets'), 'utf8');
+  if (!formAbilityCode.includes('onConfigurationUpdate(')) {
+    issues.push('CycleFormAbility.ets: 应实现 onConfigurationUpdate 在系统深浅色切换时同步刷新桌面卡片');
+  }
+  if (!formAbilityCode.includes('loadCachedWidgetSnapshot(')) {
+    issues.push('CycleFormAbility.ets: 应在数据库读取失败时回退至 SettingsStore 缓存卡片快照');
+  }
+
+  // 检查 EntryAbility & ThemeRuntimeService 系统色调监听、DARK->SYSTEM 同步、安全区读取与窗口解绑
   const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
   if (!abilityCode.includes('getUIContext().px2vp')) {
     issues.push('EntryAbility.ets: 应在 loadContent 后通过 win.getUIContext().px2vp 读取安全区');
   }
   if (!abilityCode.includes('onConfigurationUpdate(') || !abilityCode.includes('ThemeRuntimeService')) {
     issues.push('EntryAbility.ets: 应实现 onConfigurationUpdate 并接入 ThemeRuntimeService 以实时跟随系统深浅色');
+  }
+  if (!abilityCode.includes('detachWindow()')) {
+    issues.push('EntryAbility.ets: 应在 onWindowStageDestroy/onDestroy 释放窗口引用防止泄漏');
   }
   const themeSvcCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/ThemeRuntimeService.ets'), 'utf8');
   if (!themeSvcCode.includes('currentColorMode?: ConfigurationConstant.ColorMode')) {
@@ -1035,14 +1149,26 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断与排版最�
   if (!settingsCode.includes(".width('48.5%')") || !settingsCode.includes('FlexAlign.SpaceBetween')) {
     issues.push('SettingsTab.ets: 5 套主题配色卡片应采用对称 2 列布局（48.5% + SpaceBetween）防止窄屏参差换行');
   }
+  if (!settingsCode.includes('CURRENT_DB_SCHEMA_VERSION')) {
+    issues.push('SettingsTab.ets: 应引用 CURRENT_DB_SCHEMA_VERSION 动态展示版本号而非硬编码');
+  }
 
+  const insightsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  if (!insightsCode.includes('${sym.code}_${sym.count}_${sym.ratioPercent}')) {
+    issues.push('InsightsTab.ets: 常见体感排行 ForEach key 应包含 ratioPercent 确保进度条宽度同步更新');
+  }
+
+  const ringCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  if (!ringCode.includes('.onDisappear(')) {
+    issues.push('CycleRingCard.ets: Canvas 应绑定 onDisappear 重置就绪态');
+  }
   const bbtChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
-  if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap')) {
-    issues.push('BbtCurveChart.ets: 应同步 ctx.width 并使用可换行 Flex 图例避免窄屏溢出');
+  if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap') || !bbtChartCode.includes('.onDisappear(') || !bbtChartCode.includes('this.shiftDate')) {
+    issues.push('BbtCurveChart.ets: 应同步 ctx.width、绑定 onDisappear、展示 shiftDate 并使用可换行 Flex 图例');
   }
   const trendChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleTrendChart.ets'), 'utf8');
-  if (!trendChartCode.includes('this.ctx.width')) {
-    issues.push('CycleTrendChart.ets: 应在 onReady 中同步 ctx.width 避免首帧宽度错位');
+  if (!trendChartCode.includes('this.ctx.width') || !trendChartCode.includes('.onDisappear(')) {
+    issues.push('CycleTrendChart.ets: 应在 onReady 中同步 ctx.width 并绑定 onDisappear 重置就绪态');
   }
   const widgetPrevCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/WidgetPreviewCard.ets'), 'utf8');
   if (!widgetPrevCode.includes('.layoutWeight(5)') || !widgetPrevCode.includes('.layoutWeight(7)')) {

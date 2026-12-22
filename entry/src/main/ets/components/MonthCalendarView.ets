@@ -38,6 +38,60 @@ struct CalendarLegendDot {
   }
 }
 
+@Component
+struct DayStatusDots {
+  @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
+  @Prop bloodColor: BloodColor = BloodColor.NONE;
+  @Prop intimacy: IntimacyType = IntimacyType.NONE;
+  @Prop hasBbt: boolean = false;
+  @Prop lhResult: LhTestResult = LhTestResult.NONE;
+  @Prop onPeriodSurface: boolean = false;
+  @Prop dotSize: number = 4.5;
+  @Prop dotSpace: number = 3;
+
+  build() {
+    Row({ space: this.dotSpace }) {
+      if (this.bloodColor !== BloodColor.NONE) {
+        Row()
+          .width(this.dotSize + 0.5)
+          .height(this.dotSize + 0.5)
+          .borderRadius(3)
+          .backgroundColor(BloodMetaHelper.colorSwatch(this.bloodColor))
+          .border(this.onPeriodSurface ? { width: 0.8, color: '#CCFFFFFF' } : { width: 0 })
+      }
+      if (this.intimacy === IntimacyType.UNPROTECTED) {
+        Row()
+          .width(this.dotSize)
+          .height(this.dotSize)
+          .borderRadius(3)
+          .backgroundColor(this.onPeriodSurface ? this.theme.inkOnAccent : this.theme.coral)
+      } else if (this.intimacy === IntimacyType.PROTECTED) {
+        Row()
+          .width(this.dotSize)
+          .height(this.dotSize)
+          .borderRadius(3)
+          .border({ width: 1, color: this.onPeriodSurface ? this.theme.inkOnAccent : this.theme.stone })
+      }
+      if (this.hasBbt) {
+        Row()
+          .width(this.dotSize)
+          .height(this.dotSize)
+          .borderRadius(3)
+          .backgroundColor(this.onPeriodSurface ? '#E2F5E9' : this.theme.sage)
+      }
+      if (this.lhResult === LhTestResult.POSITIVE || this.lhResult === LhTestResult.PEAK) {
+        Row()
+          .width(this.dotSize)
+          .height(this.dotSize)
+          .borderRadius(3)
+          .backgroundColor(this.theme.amber)
+      }
+    }
+    .height(6)
+    .justifyContent(FlexAlign.Center)
+  }
+}
+
 /**
  * 交互式经期与备孕日历组件
  * 支持三种展示样式就地切换：
@@ -318,6 +372,32 @@ export struct MonthCalendarView {
     return this.theme.inkSecondary;
   }
 
+  private weekCardBorderColor(cell: DayCalendarInfo): string {
+    if (cell.date === this.selectedDate) {
+      return this.theme.inkPrimary;
+    }
+    if (cell.isOvulation) {
+      return this.theme.amber;
+    }
+    if (cell.isPredictedPeriod) {
+      return this.theme.coralPredictBorder;
+    }
+    if (cell.isToday || cell.isRecordedPeriod) {
+      return this.theme.coral;
+    }
+    return this.theme.borderLight;
+  }
+
+  private weekCardBorderWidth(cell: DayCalendarInfo): number {
+    if (cell.date === this.selectedDate) {
+      return 2;
+    }
+    if (cell.isOvulation || cell.isPredictedPeriod || cell.isToday) {
+      return 1.2;
+    }
+    return 1;
+  }
+
   private weekCardSubHint(cell: DayCalendarInfo): string {
     if (cell.bloodColor !== BloodColor.NONE) {
       return BloodMetaHelper.colorLabel(cell.bloodColor);
@@ -465,45 +545,15 @@ export struct MonthCalendarView {
                   .minFontSize(9)
                   .maxFontSize(10)
 
-                Row({ space: 3 }) {
-                  if (cell.bloodColor !== BloodColor.NONE) {
-                    Row()
-                      .width(6)
-                      .height(6)
-                      .borderRadius(3)
-                      .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
-                      .border(cell.isRecordedPeriod ? { width: 1, color: '#CCFFFFFF' } : { width: 0 })
-                  }
-                  if (cell.intimacy === IntimacyType.UNPROTECTED) {
-                    Row()
-                      .width(5)
-                      .height(5)
-                      .borderRadius(3)
-                      .backgroundColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.coral)
-                  } else if (cell.intimacy === IntimacyType.PROTECTED) {
-                    Row()
-                      .width(5)
-                      .height(5)
-                      .borderRadius(3)
-                      .border({ width: 1, color: cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.stone })
-                  }
-                  if (cell.hasBbt) {
-                    Row()
-                      .width(5)
-                      .height(5)
-                      .borderRadius(3)
-                      .backgroundColor(cell.isRecordedPeriod ? '#E2F5E9' : this.theme.sage)
-                  }
-                  if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
-                    Row()
-                      .width(5)
-                      .height(5)
-                      .borderRadius(3)
-                      .backgroundColor(this.theme.amber)
-                  }
-                }
-                .height(6)
-                .justifyContent(FlexAlign.Center)
+                DayStatusDots({
+                  bloodColor: cell.bloodColor,
+                  intimacy: cell.intimacy,
+                  hasBbt: cell.hasBbt,
+                  lhResult: cell.lhResult,
+                  onPeriodSurface: cell.isRecordedPeriod,
+                  dotSize: 5,
+                  dotSpace: 3
+                })
               }
               .width(78)
               .height(118)
@@ -513,14 +563,8 @@ export struct MonthCalendarView {
               .backgroundColor(this.cardTileBgColor(cell, true))
               .borderRadius(AppMetrics.RADIUS_MD)
               .border({
-                width: cell.date === this.selectedDate ? 2 : (cell.isOvulation || cell.isPredictedPeriod || cell.isToday ? 1.2 : 1),
-                color: cell.date === this.selectedDate
-                  ? this.theme.inkPrimary
-                  : (cell.isOvulation
-                    ? this.theme.amber
-                    : (cell.isPredictedPeriod
-                      ? this.theme.coralPredictBorder
-                      : (cell.isToday ? this.theme.coral : (cell.isRecordedPeriod ? this.theme.coral : this.theme.borderLight)))),
+                width: this.weekCardBorderWidth(cell),
+                color: this.weekCardBorderColor(cell),
                 style: this.cellBorderStyle(cell)
               })
               .onClick(() => {
@@ -584,45 +628,15 @@ export struct MonthCalendarView {
                     .fontColor(this.cardMicroLabelColor(cell))
                     .height(12)
 
-                  Row({ space: 2.5 }) {
-                    if (cell.bloodColor !== BloodColor.NONE) {
-                      Row()
-                        .width(5)
-                        .height(5)
-                        .borderRadius(3)
-                        .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
-                        .border(cell.isRecordedPeriod ? { width: 0.8, color: '#CCFFFFFF' } : { width: 0 })
-                    }
-                    if (cell.intimacy === IntimacyType.UNPROTECTED) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.coral)
-                    } else if (cell.intimacy === IntimacyType.PROTECTED) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .border({ width: 1, color: cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.stone })
-                    }
-                    if (cell.hasBbt) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(cell.isRecordedPeriod ? '#E2F5E9' : this.theme.sage)
-                    }
-                    if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(this.theme.amber)
-                    }
-                  }
-                  .height(6)
-                  .justifyContent(FlexAlign.Center)
+                  DayStatusDots({
+                    bloodColor: cell.bloodColor,
+                    intimacy: cell.intimacy,
+                    hasBbt: cell.hasBbt,
+                    lhResult: cell.lhResult,
+                    onPeriodSurface: cell.isRecordedPeriod,
+                    dotSize: 4.5,
+                    dotSpace: 2.5
+                  })
                 }
                 .width('100%')
                 .height(58)
@@ -688,47 +702,15 @@ export struct MonthCalendarView {
                   .height(36)
 
                   // 底部状态微点（经血色点 / 同房 / 体温 / 排卵试纸）
-                  Row({ space: 3 }) {
-                    if (cell.bloodColor !== BloodColor.NONE) {
-                      Row()
-                        .width(5)
-                        .height(5)
-                        .borderRadius(3)
-                        .backgroundColor(BloodMetaHelper.colorSwatch(cell.bloodColor))
-                    }
-
-                    if (cell.intimacy === IntimacyType.UNPROTECTED) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(this.theme.coral)
-                    } else if (cell.intimacy === IntimacyType.PROTECTED) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .border({ width: 1, color: this.theme.stone })
-                    }
-
-                    if (cell.hasBbt) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(this.theme.sage)
-                    }
-
-                    if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
-                      Row()
-                        .width(4.5)
-                        .height(4.5)
-                        .borderRadius(3)
-                        .backgroundColor(this.theme.amber)
-                    }
-                  }
-                  .height(6)
-                  .justifyContent(FlexAlign.Center)
+                  DayStatusDots({
+                    bloodColor: cell.bloodColor,
+                    intimacy: cell.intimacy,
+                    hasBbt: cell.hasBbt,
+                    lhResult: cell.lhResult,
+                    onPeriodSurface: false,
+                    dotSize: 4.5,
+                    dotSpace: 3
+                  })
                 }
                 .width('100%')
                 .height(48)

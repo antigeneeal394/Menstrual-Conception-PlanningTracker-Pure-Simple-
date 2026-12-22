@@ -130,7 +130,13 @@ export default class EntryAbility extends UIAbility {
     this.hasEnteredBackground = true;
   }
 
+  onWindowStageDestroy(): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onWindowStageDestroy');
+    ThemeRuntimeService.detachWindow();
+  }
+
   onDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onDestroy');
+    ThemeRuntimeService.detachWindow();
   }
 }

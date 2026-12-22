@@ -7,6 +7,7 @@ import {
   CycleSummary,
   DailyLog,
   DayCalendarInfo,
+  PeriodRecord,
   TrackingMode,
   UserSettings,
   WidgetSnapshot
@@ -50,7 +51,6 @@ struct Index {
   @StorageProp('bottomSafeAreaHeight') bottomSafeAreaHeight: number = 16;
 
   @State currentTab: number = 0;
-  @State ready: boolean = false;
 
   @State today: string = DateUtil.todayString();
   @State calYear: number = 2026;
@@ -117,7 +117,6 @@ struct Index {
       this.appLocked = true;
     }
     this.applyPendingTab();
-    this.ready = true;
   }
 
   onPageShow(): void {
@@ -159,7 +158,7 @@ struct Index {
     this.selectedLog = this.repo.getLogForDate(this.selectedDate);
     this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
     this.stats = this.repo.getStats(this.today);
-    this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today);
+    this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today, this.theme);
     this.periodCount = this.repo.getPeriods().length;
     this.logCount = this.repo.getDailyLogs().length;
   }
@@ -211,7 +210,7 @@ struct Index {
     const next: UserSettings = this.settings.clone();
     next.mode = mode;
     if (mode === TrackingMode.PREGNANCY && next.pregnancyLmpDate.length === 0) {
-      const periods = this.repo.getPeriods();
+      const periods: PeriodRecord[] = this.repo.getPeriods();
       if (periods.length > 0) {
         next.pregnancyLmpDate = periods[periods.length - 1].startDate;
       } else {
@@ -278,9 +277,12 @@ struct Index {
     const nextDate: string = DateUtil.addDays(baseDate, deltaWeeks * 7);
     this.selectedDate = nextDate;
     const parts: DateParts = DateUtil.parseDateParts(nextDate);
-    this.calYear = parts.year;
-    this.calMonth = parts.month;
-    this.refreshViewState();
+    if (parts.year !== this.calYear || parts.month !== this.calMonth) {
+      this.calYear = parts.year;
+      this.calMonth = parts.month;
+      this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
+    }
+    this.selectedLog = this.repo.getLogForDate(this.selectedDate);
   }
 
   private async handleChangeCalendarStyle(style: CalendarViewStyle): Promise<void> {
@@ -309,7 +311,8 @@ struct Index {
     this.calYear = parts.year;
     this.calMonth = parts.month;
     this.selectedDate = this.today;
-    this.refreshViewState();
+    this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
+    this.selectedLog = this.repo.getLogForDate(this.selectedDate);
   }
 
   private async handleExportBackup(): Promise<void> {
@@ -356,6 +359,8 @@ struct Index {
           this.repo.clearAllData().then(() => {
             this.refreshViewState();
             this.showToast('全部本地记录已清空');
+          }).catch(() => {
+            this.showToast('清空失败，请稍后重试');
           });
         }
       }
@@ -380,6 +385,8 @@ struct Index {
           this.repo.deletePeriodById(periodId).then(() => {
             this.refreshViewState();
             this.showToast('已删除该段记录');
+          }).catch(() => {
+            this.showToast('删除失败，请稍后重试');
           });
         }
       }
@@ -485,8 +492,9 @@ struct Index {
                 if (p.year !== this.calYear || p.month !== this.calMonth) {
                   this.calYear = p.year;
                   this.calMonth = p.month;
+                  this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
                 }
-                this.refreshViewState();
+                this.selectedLog = this.repo.getLogForDate(this.selectedDate);
               },
               onChangeCalendarStyle: (style: CalendarViewStyle) => {
                 this.handleChangeCalendarStyle(style);
@@ -495,18 +503,24 @@ struct Index {
                 this.repo.togglePeriodDay(this.selectedDate).then(() => {
                   this.refreshViewState();
                   this.showToast('已更新当日经期标记');
+                }).catch(() => {
+                  this.showToast('保存失败，请稍后重试');
                 });
               },
               onStartPeriodOnSelected: () => {
                 this.repo.startPeriod(this.selectedDate).then(() => {
                   this.refreshViewState();
                   this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期开始`);
+                }).catch(() => {
+                  this.showToast('保存失败，请稍后重试');
                 });
               },
               onEndPeriodOnSelected: () => {
                 this.repo.endPeriod(this.selectedDate).then(() => {
                   this.refreshViewState();
                   this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期结束`);
+                }).catch(() => {
+                  this.showToast('保存失败，请稍后重试');
                 });
               },
               onOpenSheetForSelected: () => {
@@ -603,6 +617,8 @@ struct Index {
               this.pinOverlayVisible = false;
               this.refreshViewState();
               this.showToast('应用隐私锁已开启');
+            }).catch(() => {
+              this.showToast('开启隐私锁失败，请重试');
             });
           },
           onDisableConfirmed: () => {
@@ -611,6 +627,8 @@ struct Index {
               this.appLocked = false;
               this.refreshViewState();
               this.showToast('应用隐私锁已关闭');
+            }).catch(() => {
+              this.showToast('关闭隐私锁失败，请重试');
             });
           },
           onCancel: () => {

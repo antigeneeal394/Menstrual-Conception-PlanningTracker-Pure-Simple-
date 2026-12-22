@@ -3,6 +3,7 @@ import { common } from '@kit.AbilityKit';
 import {
   CalendarViewStyle,
   ColorSchemeMode,
+  EnumParsers,
   ThemePaletteId,
   TrackingMode,
   UserSettings,
@@ -119,50 +120,9 @@ export class SettingsStore {
     }
   }
 
-  private parsePalette(raw: string): ThemePaletteId {
-    switch (raw) {
-      case ThemePaletteId.SAKURA:
-        return ThemePaletteId.SAKURA;
-      case ThemePaletteId.SAGE:
-        return ThemePaletteId.SAGE;
-      case ThemePaletteId.LAVENDER:
-        return ThemePaletteId.LAVENDER;
-      case ThemePaletteId.PEACH:
-        return ThemePaletteId.PEACH;
-      default:
-        return ThemePaletteId.CORAL;
-    }
-  }
-
-  private parseColorScheme(raw: string): ColorSchemeMode {
-    if (raw === ColorSchemeMode.LIGHT) {
-      return ColorSchemeMode.LIGHT;
-    }
-    if (raw === ColorSchemeMode.DARK) {
-      return ColorSchemeMode.DARK;
-    }
-    return ColorSchemeMode.SYSTEM;
-  }
-
-  private parseCalendarViewStyle(raw: string): CalendarViewStyle {
-    if (raw === CalendarViewStyle.MONTH_CARDS) {
-      return CalendarViewStyle.MONTH_CARDS;
-    }
-    if (raw === CalendarViewStyle.WEEK_CARDS) {
-      return CalendarViewStyle.WEEK_CARDS;
-    }
-    return CalendarViewStyle.CLASSIC;
-  }
-
   async loadSettings(): Promise<UserSettings> {
     const p: preferences.Preferences = this.requirePrefs();
     const modeVal: string = await this.readString(p, KEY_MODE, TrackingMode.PERIOD);
-    let mode: TrackingMode = TrackingMode.PERIOD;
-    if (modeVal === TrackingMode.CONCEPTION) {
-      mode = TrackingMode.CONCEPTION;
-    } else if (modeVal === TrackingMode.PREGNANCY) {
-      mode = TrackingMode.PREGNANCY;
-    }
     const defaultCycleLen: number = await this.readInt(p, KEY_CYCLE_LEN, 28, 20, 60);
     const defaultPeriodLen: number = await this.readInt(p, KEY_PERIOD_LEN, 5, 2, 10);
     const lutealLen: number = await this.readInt(p, KEY_LUTEAL_LEN, 14, 11, 16);
@@ -182,7 +142,7 @@ export class SettingsStore {
     const calStyleRaw: string = await this.readString(p, KEY_CALENDAR_VIEW_STYLE, CalendarViewStyle.CLASSIC);
 
     return new UserSettings(
-      mode,
+      EnumParsers.parseTrackingMode(modeVal),
       defaultCycleLen,
       defaultPeriodLen,
       lutealLen,
@@ -196,9 +156,9 @@ export class SettingsStore {
       ovulRemind,
       folicRemind,
       pregLmp,
-      this.parsePalette(paletteRaw),
-      this.parseColorScheme(schemeRaw),
-      this.parseCalendarViewStyle(calStyleRaw)
+      EnumParsers.parseThemePalette(paletteRaw),
+      EnumParsers.parseColorScheme(schemeRaw),
+      EnumParsers.parseCalendarViewStyle(calStyleRaw)
     );
   }
 

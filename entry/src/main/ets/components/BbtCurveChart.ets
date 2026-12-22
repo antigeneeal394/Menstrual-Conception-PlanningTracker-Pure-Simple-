@@ -1,4 +1,5 @@
 import { BbtPoint, IntimacyType, LhTestResult } from '../model/CycleModels';
+import { DateUtil } from '../domain/DateUtil';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 @Component
@@ -229,7 +230,9 @@ export struct BbtCurveChart {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.coverline > 0) {
-          Text('双相升温已确认')
+          Text(DateUtil.isValidDateString(this.shiftDate)
+            ? `双相升温 ${DateUtil.formatShortChinese(this.shiftDate)}`
+            : '双相升温已确认')
             .fontSize(11)
             .fontColor(this.theme.amber)
             .backgroundColor(this.theme.amberSoft)
@@ -282,6 +285,9 @@ export struct BbtCurveChart {
             }
             this.ready = true;
             this.drawChart();
+          })
+          .onDisappear(() => {
+            this.ready = false;
           })
 
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Center }) {

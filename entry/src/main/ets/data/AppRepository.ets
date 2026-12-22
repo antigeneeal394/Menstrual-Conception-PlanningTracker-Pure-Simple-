@@ -123,10 +123,6 @@ export class AppRepository {
     return this.initialized;
   }
 
-  getDbSchemaVersion(): number {
-    return this.db.getSchemaVersion();
-  }
-
   getPeriods(): PeriodRecord[] {
     return this.periods.slice();
   }
@@ -466,9 +462,9 @@ export class AppRepository {
     await this.updateSettings(nextSettings);
   }
 
-  async registerWidgetForm(formId: string, dimension: string): Promise<void> {
+  async registerWidgetForm(formId: string, dimension: string, palette?: ThemePalette): Promise<void> {
     await this.db.saveFormId(formId, dimension);
-    await this.syncWidgets();
+    await this.syncWidgets(palette);
   }
 
   async unregisterWidgetForm(formId: string): Promise<void> {

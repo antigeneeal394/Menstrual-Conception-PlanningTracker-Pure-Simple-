@@ -177,7 +177,7 @@ export struct InsightsTab {
               .width('100%')
               .padding({ top: 8, bottom: 8 })
               .border({ width: { top: 1 }, color: this.theme.divider })
-            }, (item: HealthCheckItem) => `${item.title}_${item.valueText}_${item.status}_${this.theme.id}_${this.theme.isDark}`)
+            }, (item: HealthCheckItem) => `${item.title}_${item.valueText}_${item.status}_${item.advice.length}_${this.theme.id}_${this.theme.isDark}`)
 
             if (this.stats.bloodDaysLogged > 0 && this.stats.recentBloodSummary.length > 0) {
               Column({ space: 4 }) {
@@ -290,7 +290,7 @@ export struct InsightsTab {
                   .backgroundColor(this.theme.bgSoft)
               }
               .width('100%')
-            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}_${this.theme.id}_${this.theme.isDark}`)
+            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}_${sym.ratioPercent}_${this.theme.id}_${this.theme.isDark}`)
           }
         }
         .width('100%')

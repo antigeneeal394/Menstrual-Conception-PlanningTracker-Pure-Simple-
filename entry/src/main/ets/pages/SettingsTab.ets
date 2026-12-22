@@ -6,6 +6,7 @@ import {
   WidgetSnapshot
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
+import { CURRENT_DB_SCHEMA_VERSION } from '../domain/SchemaMigrationPlan';
 import { WidgetPreviewCard } from '../components/WidgetPreviewCard';
 import {
   AppMetrics,
@@ -132,10 +133,18 @@ export struct SettingsTab {
     } else if (field === 'remind') {
       next.periodReminderDays = Math.max(0, Math.min(5, next.periodReminderDays + delta));
     } else if (field === 'lmp') {
+      const today: string = DateUtil.todayString();
+      const minLmp: string = DateUtil.addDays(today, -294);
       const base: string = DateUtil.isValidDateString(next.pregnancyLmpDate)
         ? next.pregnancyLmpDate
-        : DateUtil.addDays(DateUtil.todayString(), -42);
-      next.pregnancyLmpDate = DateUtil.addDays(base, delta);
+        : DateUtil.addDays(today, -42);
+      let candidate: string = DateUtil.addDays(base, delta);
+      if (DateUtil.compareDates(candidate, today) > 0) {
+        candidate = today;
+      } else if (DateUtil.compareDates(candidate, minLmp) < 0) {
+        candidate = minLmp;
+      }
+      next.pregnancyLmpDate = candidate;
     }
     this.onUpdateSettings(next);
   }
@@ -632,7 +641,7 @@ export struct SettingsTab {
               .fontSize(11)
               .fontColor(this.theme.inkSecondary)
               .lineHeight(17)
-            Text('版本覆盖更新保护：固定 S2 库名与版本号事务增量迁移（Schema v3），升级前自动快照并支持异常自愈，更新不丢记录。')
+            Text(`版本覆盖更新保护：固定 S2 库名与版本号事务增量迁移（Schema v${CURRENT_DB_SCHEMA_VERSION}），升级前自动快照并支持异常自愈，更新不丢记录。`)
               .fontSize(11)
               .fontColor(this.theme.sageDeep)
               .lineHeight(17)

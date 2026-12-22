@@ -13,7 +13,6 @@ import {
   HabitStatsSummary,
   HealthCheckItem,
   HealthCheckStatus,
-  IntimacyType,
   LhTestResult,
   PeriodRecord,
   PredictedCycle,

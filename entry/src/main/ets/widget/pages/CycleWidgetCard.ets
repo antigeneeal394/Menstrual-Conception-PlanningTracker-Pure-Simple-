@@ -9,10 +9,8 @@ const widgetStorage: LocalStorage = new LocalStorage();
 struct CycleWidgetCard {
   @LocalStorageProp('phaseTitle') phaseTitle: string = '素月';
   @LocalStorageProp('mainCountText') mainCountText: string = '记录首次经期';
-  @LocalStorageProp('subText') subText: string = '纯本地离线守护';
   @LocalStorageProp('accentHex') accentHex: string = '#D97C7E';
   @LocalStorageProp('bgTintHex') bgTintHex: string = '#FAEAE9';
-  @LocalStorageProp('modeTag') modeTag: string = '经期守护';
   @LocalStorageProp('cycleDayText') cycleDayText: string = '本地离线';
   @LocalStorageProp('progressPercent') progressPercent: number = 0;
   @LocalStorageProp('nextMilestoneText') nextMilestoneText: string = '点击进入记录';

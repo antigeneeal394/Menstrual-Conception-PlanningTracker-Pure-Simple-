@@ -21,7 +21,7 @@ export const TABLE_LOGS: string = 'daily_logs';
 export const TABLE_FORMS: string = 'widget_forms';
 export const TABLE_MIGRATIONS: string = 'schema_migrations';
 
-export const SQL_CREATE_PERIODS: string =
+const SQL_CREATE_PERIODS: string =
   'CREATE TABLE IF NOT EXISTS period_records (' +
   'id TEXT PRIMARY KEY, ' +
   'start_date TEXT NOT NULL, ' +
@@ -29,7 +29,7 @@ export const SQL_CREATE_PERIODS: string =
   'is_confirmed_end INTEGER NOT NULL DEFAULT 1, ' +
   'note TEXT DEFAULT "")';
 
-export const SQL_CREATE_LOGS: string =
+const SQL_CREATE_LOGS: string =
   'CREATE TABLE IF NOT EXISTS daily_logs (' +
   'date TEXT PRIMARY KEY, ' +
   'flow_level INTEGER NOT NULL DEFAULT 0, ' +
@@ -48,7 +48,7 @@ export const SQL_CREATE_LOGS: string =
   'blood_color TEXT DEFAULT "none", ' +
   'blood_texture TEXT DEFAULT "none")';
 
-export const SQL_CREATE_FORMS: string =
+const SQL_CREATE_FORMS: string =
   'CREATE TABLE IF NOT EXISTS widget_forms (' +
   'form_id TEXT PRIMARY KEY, ' +
   'dimension TEXT DEFAULT "2*2", ' +
@@ -163,10 +163,6 @@ const ALL_MIGRATION_STEPS: SchemaMigrationStep[] = [
  * 数据库版本化无损迁移规划器
  */
 export class SchemaMigrationPlan {
-  static getAllSteps(): SchemaMigrationStep[] {
-    return ALL_MIGRATION_STEPS.slice();
-  }
-
   static isDowngrade(currentVersion: number, targetVersion: number = CURRENT_DB_SCHEMA_VERSION): boolean {
     return currentVersion > targetVersion;
   }

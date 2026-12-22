@@ -9,33 +9,18 @@ import {
   CyclePhase,
   CycleSummary,
   DailyLog,
+  FLOW_LEVEL_OPTIONS,
   IntimacyType,
+  LevelChoiceOption,
   LhTestResult,
+  LogLabelHelper,
+  PAIN_LEVEL_OPTIONS,
   TrackingMode,
   UserSettings
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
 import { CycleRingCard } from '../components/CycleRingCard';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
-
-interface QuickChoiceItem {
-  level: number;
-  label: string;
-}
-
-const INLINE_FLOW_ITEMS: QuickChoiceItem[] = [
-  { level: 1, label: '点滴' },
-  { level: 2, label: '偏少' },
-  { level: 3, label: '适中' },
-  { level: 4, label: '偏多' }
-];
-
-const INLINE_PAIN_ITEMS: QuickChoiceItem[] = [
-  { level: 0, label: '无痛' },
-  { level: 1, label: '轻微' },
-  { level: 2, label: '中度' },
-  { level: 3, label: '明显' }
-];
 
 const WATER_SLOTS: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
@@ -103,36 +88,11 @@ export struct TodayTab {
   onQuickFlowPain: (flowLevel: number, painLevel: number) => void = (_f: number, _p: number) => {};
   onQuickBlood: (bloodColor: BloodColor, bloodTexture: BloodTexture) => void = (_c: BloodColor, _t: BloodTexture) => {};
 
-  private lhLabel(lh: LhTestResult): string {
-    switch (lh) {
-      case LhTestResult.NEGATIVE:
-        return '阴性';
-      case LhTestResult.WEAK:
-        return '弱阳';
-      case LhTestResult.POSITIVE:
-        return '阳性';
-      case LhTestResult.PEAK:
-        return '强阳 · 黄金窗';
-      default:
-        return '点击记录';
-    }
-  }
-
-  private intimacyLabel(intimacy: IntimacyType): string {
-    if (intimacy === IntimacyType.UNPROTECTED) {
-      return '无措施 · 备孕';
-    }
-    if (intimacy === IntimacyType.PROTECTED) {
-      return '有防护';
-    }
-    return '点击记录';
-  }
-
   private bodyStatusLabel(): string {
     const parts: string[] = [];
-    if (this.todayLog.flowLevel > 0) {
-      const flows: string[] = ['', '点滴', '偏少', '适中', '偏多'];
-      parts.push(`经量${flows[this.todayLog.flowLevel]}`);
+    const flowText: string = LogLabelHelper.flowLabel(this.todayLog.flowLevel);
+    if (flowText.length > 0) {
+      parts.push(`经量${flowText}`);
     }
     const bloodDesc: string = BloodMetaHelper.describe(this.todayLog.bloodColor, this.todayLog.bloodTexture);
     if (bloodDesc.length > 0) {
@@ -271,7 +231,7 @@ export struct TodayTab {
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-              ForEach(INLINE_FLOW_ITEMS, (item: QuickChoiceItem) => {
+              ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
                   .height(32)
@@ -285,7 +245,7 @@ export struct TodayTab {
                   .onClick(() => {
                     this.onQuickFlowPain(item.level, this.todayLog.painLevel);
                   })
-              }, (item: QuickChoiceItem) => `inline_flow_${item.level}_${this.todayLog.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: LevelChoiceOption) => `inline_flow_${item.level}_${this.todayLog.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
@@ -294,7 +254,7 @@ export struct TodayTab {
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-              ForEach(INLINE_PAIN_ITEMS, (item: QuickChoiceItem) => {
+              ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
                   .height(32)
@@ -308,7 +268,7 @@ export struct TodayTab {
                   .onClick(() => {
                     this.onQuickFlowPain(this.todayLog.flowLevel, item.level);
                   })
-              }, (item: QuickChoiceItem) => `inline_pain_${item.level}_${this.todayLog.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
+              }, (item: LevelChoiceOption) => `inline_pain_${item.level}_${this.todayLog.painLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
             .width('100%')
 
@@ -662,7 +622,7 @@ export struct TodayTab {
           })
           QuickMetricCard({
             title: '排卵试纸 LH',
-            value: this.lhLabel(this.todayLog.lhResult),
+            value: LogLabelHelper.lhLabel(this.todayLog.lhResult, true, '点击记录'),
             accentHex: this.theme.amber,
             hasValue: this.todayLog.lhResult !== LhTestResult.NONE,
             onCardTap: this.onOpenTodaySheet
@@ -673,7 +633,7 @@ export struct TodayTab {
         Row({ space: 10 }) {
           QuickMetricCard({
             title: '同房记录',
-            value: this.intimacyLabel(this.todayLog.intimacy),
+            value: LogLabelHelper.intimacyLabel(this.todayLog.intimacy, '点击记录'),
             accentHex: this.theme.coral,
             hasValue: this.todayLog.intimacy !== IntimacyType.NONE,
             onCardTap: this.onOpenTodaySheet

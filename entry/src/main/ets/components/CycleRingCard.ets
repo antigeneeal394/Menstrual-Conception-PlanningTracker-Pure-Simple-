@@ -141,6 +141,9 @@ export struct CycleRingCard {
             this.canvasReady = true;
             this.drawRing();
           })
+          .onDisappear(() => {
+            this.canvasReady = false;
+          })
 
         Column({ space: 6 }) {
           Text(this.summary.phaseLabel)
@@ -252,7 +255,7 @@ export struct CycleRingCard {
         Text('初次体验？点此载入示例周期数据（可随时清空）')
           .fontSize(12)
           .fontColor(this.theme.sageDeep)
-          .padding({ top: 2, bottom: 2 })
+          .padding({ left: 10, right: 10, top: 8, bottom: 8 })
           .onClick(() => {
             this.onLoadDemo();
           })

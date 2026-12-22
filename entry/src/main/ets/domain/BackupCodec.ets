@@ -5,6 +5,7 @@ import {
   CalendarViewStyle,
   ColorSchemeMode,
   DailyLog,
+  EnumParsers,
   IntimacyType,
   LhTestResult,
   MucusType,
@@ -143,12 +144,11 @@ export class BackupCodec {
     const restoredSettings: UserSettings = currentSettings.clone();
     if (normalizedRaw.settings !== undefined && normalizedRaw.settings !== null) {
       const rs: RawSettingsShape = normalizedRaw.settings;
-      if (
-        rs.mode === TrackingMode.CONCEPTION ||
-        rs.mode === TrackingMode.PERIOD ||
-        rs.mode === TrackingMode.PREGNANCY
-      ) {
-        restoredSettings.mode = rs.mode as TrackingMode;
+      if (typeof rs.mode === 'string') {
+        const parsedMode: TrackingMode | null = EnumParsers.parseTrackingModeOrNull(rs.mode);
+        if (parsedMode !== null) {
+          restoredSettings.mode = parsedMode;
+        }
       }
       if (typeof rs.defaultCycleLength === 'number' && rs.defaultCycleLength >= 20 && rs.defaultCycleLength <= 60) {
         restoredSettings.defaultCycleLength = Math.round(rs.defaultCycleLength);
@@ -178,19 +178,19 @@ export class BackupCodec {
         restoredSettings.pregnancyLmpDate = rs.pregnancyLmpDate;
       }
       if (typeof rs.themePalette === 'string') {
-        const parsedPalette: ThemePaletteId | null = BackupCodec.parseThemePalette(rs.themePalette);
+        const parsedPalette: ThemePaletteId | null = EnumParsers.parseThemePaletteOrNull(rs.themePalette);
         if (parsedPalette !== null) {
           restoredSettings.themePalette = parsedPalette;
         }
       }
       if (typeof rs.colorSchemeMode === 'string') {
-        const parsedScheme: ColorSchemeMode | null = BackupCodec.parseColorScheme(rs.colorSchemeMode);
+        const parsedScheme: ColorSchemeMode | null = EnumParsers.parseColorSchemeOrNull(rs.colorSchemeMode);
         if (parsedScheme !== null) {
           restoredSettings.colorSchemeMode = parsedScheme;
         }
       }
       if (typeof rs.calendarViewStyle === 'string') {
-        const parsedCalStyle: CalendarViewStyle | null = BackupCodec.parseCalendarViewStyle(rs.calendarViewStyle);
+        const parsedCalStyle: CalendarViewStyle | null = EnumParsers.parseCalendarViewStyleOrNull(rs.calendarViewStyle);
         if (parsedCalStyle !== null) {
           restoredSettings.calendarViewStyle = parsedCalStyle;
         }
@@ -240,13 +240,13 @@ export class BackupCodec {
           }
         }
         const mood: string = typeof rl.mood === 'string' ? rl.mood.substring(0, 32) : '';
-        const intimacy: IntimacyType = BackupCodec.parseIntimacy(rl.intimacy);
+        const intimacy: IntimacyType = EnumParsers.parseIntimacy(rl.intimacy);
         let bbt: number = 0;
         if (typeof rl.bbtTemp === 'number' && rl.bbtTemp >= 35.0 && rl.bbtTemp <= 40.0) {
           bbt = Math.round(rl.bbtTemp * 100) / 100;
         }
-        const lh: LhTestResult = BackupCodec.parseLh(rl.lhResult);
-        const mucus: MucusType = BackupCodec.parseMucus(rl.mucus);
+        const lh: LhTestResult = EnumParsers.parseLh(rl.lhResult);
+        const mucus: MucusType = EnumParsers.parseMucus(rl.mucus);
         const note: string = typeof rl.note === 'string' ? rl.note.substring(0, 500) : '';
         const updatedAt: number = typeof rl.updatedAt === 'number' ? rl.updatedAt : Date.now();
         const waterCups: number = (typeof rl.waterCups === 'number' && rl.waterCups >= 0 && rl.waterCups <= 12)
@@ -257,8 +257,8 @@ export class BackupCodec {
         if (typeof rl.weightKg === 'number' && rl.weightKg >= 30.0 && rl.weightKg <= 150.0) {
           weightKg = Math.round(rl.weightKg * 10) / 10;
         }
-        const bloodColor: BloodColor = BackupCodec.parseBloodColor(rl.bloodColor);
-        const bloodTexture: BloodTexture = BackupCodec.parseBloodTexture(rl.bloodTexture);
+        const bloodColor: BloodColor = EnumParsers.parseBloodColor(rl.bloodColor);
+        const bloodTexture: BloodTexture = EnumParsers.parseBloodTexture(rl.bloodTexture);
 
         logs.push(new DailyLog(
           rl.date,
@@ -296,122 +296,5 @@ export class BackupCodec {
     // 当前 v1 字段已全面向前兼容（缺失字段自动填充安全默认值，未知高版本字段自动忽略）；
     // 未来新增 BACKUP_SCHEMA_VERSION >= 2 时可在此按版本号顺序做字段重命名或无损升级映射。
     return raw;
-  }
-
-  private static parseThemePalette(val: string | undefined): ThemePaletteId | null {
-    switch (val) {
-      case ThemePaletteId.CORAL:
-        return ThemePaletteId.CORAL;
-      case ThemePaletteId.SAKURA:
-        return ThemePaletteId.SAKURA;
-      case ThemePaletteId.SAGE:
-        return ThemePaletteId.SAGE;
-      case ThemePaletteId.LAVENDER:
-        return ThemePaletteId.LAVENDER;
-      case ThemePaletteId.PEACH:
-        return ThemePaletteId.PEACH;
-      default:
-        return null;
-    }
-  }
-
-  private static parseColorScheme(val: string | undefined): ColorSchemeMode | null {
-    switch (val) {
-      case ColorSchemeMode.SYSTEM:
-        return ColorSchemeMode.SYSTEM;
-      case ColorSchemeMode.LIGHT:
-        return ColorSchemeMode.LIGHT;
-      case ColorSchemeMode.DARK:
-        return ColorSchemeMode.DARK;
-      default:
-        return null;
-    }
-  }
-
-  private static parseCalendarViewStyle(val: string | undefined): CalendarViewStyle | null {
-    switch (val) {
-      case CalendarViewStyle.CLASSIC:
-        return CalendarViewStyle.CLASSIC;
-      case CalendarViewStyle.MONTH_CARDS:
-        return CalendarViewStyle.MONTH_CARDS;
-      case CalendarViewStyle.WEEK_CARDS:
-        return CalendarViewStyle.WEEK_CARDS;
-      default:
-        return null;
-    }
-  }
-
-  private static parseIntimacy(val: string | undefined): IntimacyType {
-    if (val === IntimacyType.UNPROTECTED) {
-      return IntimacyType.UNPROTECTED;
-    }
-    if (val === IntimacyType.PROTECTED) {
-      return IntimacyType.PROTECTED;
-    }
-    return IntimacyType.NONE;
-  }
-
-  private static parseLh(val: string | undefined): LhTestResult {
-    switch (val) {
-      case LhTestResult.NEGATIVE:
-        return LhTestResult.NEGATIVE;
-      case LhTestResult.WEAK:
-        return LhTestResult.WEAK;
-      case LhTestResult.POSITIVE:
-        return LhTestResult.POSITIVE;
-      case LhTestResult.PEAK:
-        return LhTestResult.PEAK;
-      default:
-        return LhTestResult.NONE;
-    }
-  }
-
-  private static parseMucus(val: string | undefined): MucusType {
-    switch (val) {
-      case MucusType.DRY:
-        return MucusType.DRY;
-      case MucusType.STICKY:
-        return MucusType.STICKY;
-      case MucusType.CREAMY:
-        return MucusType.CREAMY;
-      case MucusType.EGGWHITE:
-        return MucusType.EGGWHITE;
-      default:
-        return MucusType.NONE;
-    }
-  }
-
-  private static parseBloodColor(val: string | undefined): BloodColor {
-    switch (val) {
-      case BloodColor.BRIGHT_RED:
-        return BloodColor.BRIGHT_RED;
-      case BloodColor.DARK_RED:
-        return BloodColor.DARK_RED;
-      case BloodColor.LIGHT_PINK:
-        return BloodColor.LIGHT_PINK;
-      case BloodColor.BROWN:
-        return BloodColor.BROWN;
-      case BloodColor.DARK_BROWN:
-        return BloodColor.DARK_BROWN;
-      default:
-        return BloodColor.NONE;
-    }
-  }
-
-  private static parseBloodTexture(val: string | undefined): BloodTexture {
-    switch (val) {
-      case BloodTexture.WATERY:
-        return BloodTexture.WATERY;
-      case BloodTexture.NORMAL:
-        return BloodTexture.NORMAL;
-      case BloodTexture.THICK:
-        return BloodTexture.THICK;
-      case BloodTexture.SMALL_CLOTS:
-        return BloodTexture.SMALL_CLOTS;
-      case BloodTexture.LARGE_CLOTS:
-        return BloodTexture.LARGE_CLOTS;
-      default:
-        return BloodTexture.NONE;
-    }
   }
 }

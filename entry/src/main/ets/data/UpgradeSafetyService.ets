@@ -1,17 +1,16 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo } from '@kit.CoreFileKit';
-import { util } from '@kit.ArkTS';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { BackupCodec, BackupDecodeResult } from '../domain/BackupCodec';
 import { DateUtil } from '../domain/DateUtil';
 import { BackupPayload, DailyLog, PeriodRecord, UserSettings } from '../model/CycleModels';
+import { LocalFileUtil } from './LocalFileUtil';
 
 const LOG_DOMAIN: number = 0x1024;
 const LOG_TAG: string = 'PureMoonGuard';
 const GUARD_DIR_NAME: string = 'puremoon_upgrade_guard';
 const LATEST_SNAPSHOT_FILE: string = 'latest_safety_snapshot.json';
 const PRE_OVERWRITE_SNAPSHOT_FILE: string = 'pre_overwrite_snapshot.json';
-const MAX_SNAPSHOT_BYTES: number = 10 * 1024 * 1024;
 
 /**
  * 本地升级安全快照守卫（纯应用 EL2 私有沙箱内原子落盘，零联网）
@@ -55,7 +54,7 @@ export class UpgradeSafetyService {
         if (!fileIo.accessSync(fullPath)) {
           continue;
         }
-        const jsonText: string = UpgradeSafetyService.readUtf8File(fullPath);
+        const jsonText: string = LocalFileUtil.readUtf8File(fullPath);
         if (jsonText.length === 0) {
           continue;
         }
@@ -81,13 +80,7 @@ export class UpgradeSafetyService {
       `${dir}/${PRE_OVERWRITE_SNAPSHOT_FILE}.tmp`
     ];
     for (let i = 0; i < files.length; i++) {
-      try {
-        if (fileIo.accessSync(files[i])) {
-          fileIo.unlinkSync(files[i]);
-        }
-      } catch (_err) {
-        // best-effort cleanup
-      }
+      LocalFileUtil.unlinkIfExists(files[i]);
     }
   }
 
@@ -100,65 +93,15 @@ export class UpgradeSafetyService {
   ): void {
     try {
       const dir: string = UpgradeSafetyService.resolveGuardDir(context);
-      if (!fileIo.accessSync(dir)) {
-        fileIo.mkdirSync(dir, true);
-      }
+      LocalFileUtil.ensureDir(dir);
       const jsonText: string = BackupCodec.encode(settings, periods, logs, DateUtil.todayString());
-      const tmpPath: string = `${dir}/${fileName}.tmp`;
-      const targetPath: string = `${dir}/${fileName}`;
-      const file: fileIo.File = fileIo.openSync(
-        tmpPath,
-        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC
-      );
-      try {
-        fileIo.writeSync(file.fd, jsonText);
-        fileIo.fsyncSync(file.fd);
-      } finally {
-        fileIo.closeSync(file);
-      }
-      fileIo.renameSync(tmpPath, targetPath);
+      LocalFileUtil.writeUtf8Atomically(`${dir}/${fileName}.tmp`, `${dir}/${fileName}`, jsonText);
     } catch (err) {
       hilog.warn(LOG_DOMAIN, LOG_TAG, 'Save upgrade safety snapshot skipped: %{public}s', JSON.stringify(err));
     }
   }
 
   private static resolveGuardDir(context: common.Context): string {
-    const raw: string = context.filesDir;
-    let end: number = raw.length;
-    while (end > 1 && raw.charAt(end - 1) === '/') {
-      end--;
-    }
-    return `${raw.substring(0, end)}/${GUARD_DIR_NAME}`;
-  }
-
-  private static readUtf8File(filePath: string): string {
-    const file: fileIo.File = fileIo.openSync(filePath, fileIo.OpenMode.READ_ONLY);
-    try {
-      const stat: fileIo.Stat = fileIo.statSync(file.fd);
-      if (stat.size <= 0 || stat.size > MAX_SNAPSHOT_BYTES) {
-        return '';
-      }
-      const totalSize: number = stat.size;
-      const fullBytes: Uint8Array = new Uint8Array(totalSize);
-      let offset: number = 0;
-      const chunkBuf: ArrayBuffer = new ArrayBuffer(Math.min(totalSize, 65536));
-      while (offset < totalSize) {
-        const remain: number = totalSize - offset;
-        const readLen: number = fileIo.readSync(file.fd, chunkBuf, {
-          offset: offset,
-          length: Math.min(chunkBuf.byteLength, remain)
-        });
-        if (readLen <= 0) {
-          break;
-        }
-        const chunkView: Uint8Array = new Uint8Array(chunkBuf, 0, readLen);
-        fullBytes.set(chunkView, offset);
-        offset += readLen;
-      }
-      const decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
-      return decoder.decodeToString(fullBytes.subarray(0, offset));
-    } finally {
-      fileIo.closeSync(file);
-    }
+    return `${LocalFileUtil.trimTrailingSlash(context.filesDir)}/${GUARD_DIR_NAME}`;
   }
 }

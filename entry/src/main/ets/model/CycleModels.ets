@@ -815,3 +815,263 @@ export class BackupPayload {
     this.dailyLogs = dailyLogs;
   }
 }
+
+export class LevelChoiceOption {
+  level: number;
+  label: string;
+
+  constructor(level: number, label: string) {
+    this.level = level;
+    this.label = label;
+  }
+}
+
+export const FLOW_LEVEL_OPTIONS: LevelChoiceOption[] = [
+  new LevelChoiceOption(1, '点滴'),
+  new LevelChoiceOption(2, '偏少'),
+  new LevelChoiceOption(3, '适中'),
+  new LevelChoiceOption(4, '偏多')
+];
+
+export const PAIN_LEVEL_OPTIONS: LevelChoiceOption[] = [
+  new LevelChoiceOption(0, '无痛'),
+  new LevelChoiceOption(1, '轻微'),
+  new LevelChoiceOption(2, '中度'),
+  new LevelChoiceOption(3, '明显')
+];
+
+/**
+ * 每日记录多页面共用文案映射工具（统一 TodayTab / CalendarTab / DailyRecordSheet 文案口径）
+ */
+export class LogLabelHelper {
+  static flowLabel(level: number): string {
+    for (let i = 0; i < FLOW_LEVEL_OPTIONS.length; i++) {
+      if (FLOW_LEVEL_OPTIONS[i].level === level) {
+        return FLOW_LEVEL_OPTIONS[i].label;
+      }
+    }
+    return '';
+  }
+
+  static painLabel(level: number): string {
+    switch (level) {
+      case 1:
+        return '轻微痛经';
+      case 2:
+        return '中度痛经';
+      case 3:
+        return '明显痛经';
+      default:
+        return '';
+    }
+  }
+
+  static lhLabel(lh: LhTestResult, peakHighlight: boolean = false, emptyText: string = ''): string {
+    switch (lh) {
+      case LhTestResult.NEGATIVE:
+        return '阴性';
+      case LhTestResult.WEAK:
+        return '弱阳';
+      case LhTestResult.POSITIVE:
+        return '阳性';
+      case LhTestResult.PEAK:
+        return peakHighlight ? '强阳 · 黄金窗' : '强阳';
+      default:
+        return emptyText;
+    }
+  }
+
+  static mucusLabel(mucus: MucusType, emptyText: string = ''): string {
+    switch (mucus) {
+      case MucusType.DRY:
+        return '干燥';
+      case MucusType.STICKY:
+        return '粘稠';
+      case MucusType.CREAMY:
+        return '乳状';
+      case MucusType.EGGWHITE:
+        return '蛋清拉丝';
+      default:
+        return emptyText;
+    }
+  }
+
+  static intimacyLabel(intimacy: IntimacyType, emptyText: string = ''): string {
+    if (intimacy === IntimacyType.UNPROTECTED) {
+      return '无措施 · 备孕';
+    }
+    if (intimacy === IntimacyType.PROTECTED) {
+      return '有防护';
+    }
+    return emptyText;
+  }
+
+  static symptomNames(codes: string[]): string {
+    const names: string[] = [];
+    for (let i = 0; i < codes.length; i++) {
+      const code: string = codes[i];
+      for (let j = 0; j < SYMPTOM_OPTIONS.length; j++) {
+        if (SYMPTOM_OPTIONS[j].code === code) {
+          names.push(SYMPTOM_OPTIONS[j].label);
+          break;
+        }
+      }
+    }
+    return names.join('、');
+  }
+}
+
+/**
+ * 持久化与备份共用的严格枚举解析器（统一 CycleDatabase / SettingsStore / BackupCodec 解析规则）
+ */
+export class EnumParsers {
+  static parseTrackingModeOrNull(raw: string | undefined): TrackingMode | null {
+    if (raw === TrackingMode.PERIOD) {
+      return TrackingMode.PERIOD;
+    }
+    if (raw === TrackingMode.CONCEPTION) {
+      return TrackingMode.CONCEPTION;
+    }
+    if (raw === TrackingMode.PREGNANCY) {
+      return TrackingMode.PREGNANCY;
+    }
+    return null;
+  }
+
+  static parseTrackingMode(raw: string | undefined): TrackingMode {
+    const parsed: TrackingMode | null = EnumParsers.parseTrackingModeOrNull(raw);
+    return parsed !== null ? parsed : TrackingMode.PERIOD;
+  }
+
+  static parseThemePaletteOrNull(raw: string | undefined): ThemePaletteId | null {
+    switch (raw) {
+      case ThemePaletteId.CORAL:
+        return ThemePaletteId.CORAL;
+      case ThemePaletteId.SAKURA:
+        return ThemePaletteId.SAKURA;
+      case ThemePaletteId.SAGE:
+        return ThemePaletteId.SAGE;
+      case ThemePaletteId.LAVENDER:
+        return ThemePaletteId.LAVENDER;
+      case ThemePaletteId.PEACH:
+        return ThemePaletteId.PEACH;
+      default:
+        return null;
+    }
+  }
+
+  static parseThemePalette(raw: string | undefined): ThemePaletteId {
+    const parsed: ThemePaletteId | null = EnumParsers.parseThemePaletteOrNull(raw);
+    return parsed !== null ? parsed : ThemePaletteId.CORAL;
+  }
+
+  static parseColorSchemeOrNull(raw: string | undefined): ColorSchemeMode | null {
+    switch (raw) {
+      case ColorSchemeMode.SYSTEM:
+        return ColorSchemeMode.SYSTEM;
+      case ColorSchemeMode.LIGHT:
+        return ColorSchemeMode.LIGHT;
+      case ColorSchemeMode.DARK:
+        return ColorSchemeMode.DARK;
+      default:
+        return null;
+    }
+  }
+
+  static parseColorScheme(raw: string | undefined): ColorSchemeMode {
+    const parsed: ColorSchemeMode | null = EnumParsers.parseColorSchemeOrNull(raw);
+    return parsed !== null ? parsed : ColorSchemeMode.SYSTEM;
+  }
+
+  static parseCalendarViewStyleOrNull(raw: string | undefined): CalendarViewStyle | null {
+    switch (raw) {
+      case CalendarViewStyle.CLASSIC:
+        return CalendarViewStyle.CLASSIC;
+      case CalendarViewStyle.MONTH_CARDS:
+        return CalendarViewStyle.MONTH_CARDS;
+      case CalendarViewStyle.WEEK_CARDS:
+        return CalendarViewStyle.WEEK_CARDS;
+      default:
+        return null;
+    }
+  }
+
+  static parseCalendarViewStyle(raw: string | undefined): CalendarViewStyle {
+    const parsed: CalendarViewStyle | null = EnumParsers.parseCalendarViewStyleOrNull(raw);
+    return parsed !== null ? parsed : CalendarViewStyle.CLASSIC;
+  }
+
+  static parseIntimacy(raw: string | undefined): IntimacyType {
+    if (raw === IntimacyType.UNPROTECTED) {
+      return IntimacyType.UNPROTECTED;
+    }
+    if (raw === IntimacyType.PROTECTED) {
+      return IntimacyType.PROTECTED;
+    }
+    return IntimacyType.NONE;
+  }
+
+  static parseLh(raw: string | undefined): LhTestResult {
+    switch (raw) {
+      case LhTestResult.NEGATIVE:
+        return LhTestResult.NEGATIVE;
+      case LhTestResult.WEAK:
+        return LhTestResult.WEAK;
+      case LhTestResult.POSITIVE:
+        return LhTestResult.POSITIVE;
+      case LhTestResult.PEAK:
+        return LhTestResult.PEAK;
+      default:
+        return LhTestResult.NONE;
+    }
+  }
+
+  static parseMucus(raw: string | undefined): MucusType {
+    switch (raw) {
+      case MucusType.DRY:
+        return MucusType.DRY;
+      case MucusType.STICKY:
+        return MucusType.STICKY;
+      case MucusType.CREAMY:
+        return MucusType.CREAMY;
+      case MucusType.EGGWHITE:
+        return MucusType.EGGWHITE;
+      default:
+        return MucusType.NONE;
+    }
+  }
+
+  static parseBloodColor(raw: string | undefined): BloodColor {
+    switch (raw) {
+      case BloodColor.BRIGHT_RED:
+        return BloodColor.BRIGHT_RED;
+      case BloodColor.DARK_RED:
+        return BloodColor.DARK_RED;
+      case BloodColor.LIGHT_PINK:
+        return BloodColor.LIGHT_PINK;
+      case BloodColor.BROWN:
+        return BloodColor.BROWN;
+      case BloodColor.DARK_BROWN:
+        return BloodColor.DARK_BROWN;
+      default:
+        return BloodColor.NONE;
+    }
+  }
+
+  static parseBloodTexture(raw: string | undefined): BloodTexture {
+    switch (raw) {
+      case BloodTexture.WATERY:
+        return BloodTexture.WATERY;
+      case BloodTexture.NORMAL:
+        return BloodTexture.NORMAL;
+      case BloodTexture.THICK:
+        return BloodTexture.THICK;
+      case BloodTexture.SMALL_CLOTS:
+        return BloodTexture.SMALL_CLOTS;
+      case BloodTexture.LARGE_CLOTS:
+        return BloodTexture.LARGE_CLOTS;
+      default:
+        return BloodTexture.NONE;
+    }
+  }
+}

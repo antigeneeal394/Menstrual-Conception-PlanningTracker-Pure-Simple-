@@ -1,8 +1,8 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
-import { util } from '@kit.ArkTS';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { LocalFileUtil } from './LocalFileUtil';
 
 const LOG_DOMAIN: number = 0x1024;
 const LOG_TAG: string = 'PureMoonBackup';
@@ -93,34 +93,14 @@ export class FileBackupService {
       const file: fileIo.File = fileIo.openSync(sourceUri, fileIo.OpenMode.READ_ONLY);
       let text: string = '';
       try {
-        const stat: fileIo.Stat = fileIo.statSync(file.fd);
-        const maxSize: number = 10 * 1024 * 1024; // 10MB 防护上限
-        if (stat.size <= 0 || stat.size > maxSize) {
-          return new BackupImportReadResult(false, false, '文件大小异常，请检查所选备份文件');
-        }
-        const totalSize: number = stat.size;
-        const fullBytes: Uint8Array = new Uint8Array(totalSize);
-        let offset: number = 0;
-        const chunkBuf: ArrayBuffer = new ArrayBuffer(Math.min(totalSize, 65536));
-        while (offset < totalSize) {
-          const remain: number = totalSize - offset;
-          const readLen: number = fileIo.readSync(file.fd, chunkBuf, {
-            offset: offset,
-            length: Math.min(chunkBuf.byteLength, remain)
-          });
-          if (readLen <= 0) {
-            break;
-          }
-          const chunkView: Uint8Array = new Uint8Array(chunkBuf, 0, readLen);
-          fullBytes.set(chunkView, offset);
-          offset += readLen;
-        }
-        const decoder: util.TextDecoder = util.TextDecoder.create('utf-8');
-        text = decoder.decodeToString(fullBytes.subarray(0, offset));
+        text = LocalFileUtil.readUtf8FromFd(file.fd);
       } finally {
         fileIo.closeSync(file);
       }
 
+      if (text.length === 0) {
+        return new BackupImportReadResult(false, false, '文件大小异常，请检查所选备份文件');
+      }
       return new BackupImportReadResult(true, false, '读取成功', text);
     } catch (error) {
       const err: BusinessError = error as BusinessError;

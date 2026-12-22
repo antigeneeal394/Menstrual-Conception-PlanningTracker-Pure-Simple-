@@ -18,22 +18,31 @@ export class ThemeRuntimeService {
     }
   }
 
+  static detachWindow(): void {
+    ThemeRuntimeService.mainWindow = null;
+  }
+
   static getSystemIsDark(): boolean {
     const stored: boolean | undefined = AppStorage.get<boolean>('systemIsDark');
     return stored !== undefined ? stored : ThemeRuntimeService.lastSystemIsDark;
   }
 
+  private static setSystemIsDark(isDark: boolean): void {
+    ThemeRuntimeService.lastSystemIsDark = isDark;
+    AppStorage.setOrCreate('systemIsDark', isDark);
+  }
+
+  private static syncSystemColorMode(colorMode: ConfigurationConstant.ColorMode | undefined): void {
+    if (colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
+      ThemeRuntimeService.setSystemIsDark(true);
+    } else if (colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT) {
+      ThemeRuntimeService.setSystemIsDark(false);
+    }
+  }
+
   static updateSystemColorMode(colorMode: ConfigurationConstant.ColorMode | undefined, settings: UserSettings): ThemePalette {
     if (settings.colorSchemeMode === ColorSchemeMode.SYSTEM) {
-      if (colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
-        ThemeRuntimeService.lastSystemIsDark = true;
-        AppStorage.setOrCreate('systemIsDark', true);
-        AppStorage.set('systemIsDark', true);
-      } else if (colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT) {
-        ThemeRuntimeService.lastSystemIsDark = false;
-        AppStorage.setOrCreate('systemIsDark', false);
-        AppStorage.set('systemIsDark', false);
-      }
+      ThemeRuntimeService.syncSystemColorMode(colorMode);
     }
     return ThemeRuntimeService.publishTheme(settings);
   }
@@ -53,15 +62,7 @@ export class ThemeRuntimeService {
         appCtx.setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
         // 若此前手动锁深/浅色且系统色调恰好一致，onConfigurationUpdate 可能不会再次触发；
         // 先以当前 config.colorMode 同步一次，若实际系统色调不同则 1 帧后由 onConfigurationUpdate 自动校正。
-        if (currentColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK) {
-          ThemeRuntimeService.lastSystemIsDark = true;
-          AppStorage.setOrCreate('systemIsDark', true);
-          AppStorage.set('systemIsDark', true);
-        } else if (currentColorMode === ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT) {
-          ThemeRuntimeService.lastSystemIsDark = false;
-          AppStorage.setOrCreate('systemIsDark', false);
-          AppStorage.set('systemIsDark', false);
-        }
+        ThemeRuntimeService.syncSystemColorMode(currentColorMode);
       }
     } catch (_err) {
       // ignore if applicationContext colorMode switch is unavailable in previewer
@@ -76,7 +77,6 @@ export class ThemeRuntimeService {
     );
     const palette: ThemePalette = ThemeRegistry.resolve(settings.themePalette, effectiveDark);
     AppStorage.setOrCreate('activeTheme', palette);
-    AppStorage.set('activeTheme', palette);
     ThemeRuntimeService.applySystemBarTheme(palette);
     return palette;
   }

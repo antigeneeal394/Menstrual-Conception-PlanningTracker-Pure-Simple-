@@ -1,5 +1,5 @@
 import { CycleHistoryItem } from '../model/CycleModels';
-import { DateUtil } from '../domain/DateUtil';
+import { DateParts, DateUtil } from '../domain/DateUtil';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 /**
@@ -101,7 +101,7 @@ export struct CycleTrendChart {
       this.ctx.fillText(`${item.cycleLength}`, bx + barW / 2, by - 6);
 
       // X 轴月日
-      const parts = DateUtil.parseDateParts(item.startDate);
+      const parts: DateParts = DateUtil.parseDateParts(item.startDate);
       this.ctx.font = '10vp sans-serif';
       this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.fillText(`${parts.month}/${parts.day}`, bx + barW / 2, h - 8);
@@ -175,6 +175,9 @@ export struct CycleTrendChart {
             }
             this.ready = true;
             this.drawChart();
+          })
+          .onDisappear(() => {
+            this.ready = false;
           })
       }
     }

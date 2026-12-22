@@ -3,26 +3,6 @@
     {
       "name": "start_window_background",
       "value": "#171413"
-    },
-    {
-      "name": "app_background",
-      "value": "#171413"
-    },
-    {
-      "name": "card_surface",
-      "value": "#231F1D"
-    },
-    {
-      "name": "coral_accent",
-      "value": "#E2888A"
-    },
-    {
-      "name": "sage_accent",
-      "value": "#7BB098"
-    },
-    {
-      "name": "ink_primary",
-      "value": "#F5EFEA"
     }
   ]
 }

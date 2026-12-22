@@ -3,12 +3,8 @@ import { common } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
-  BloodColor,
-  BloodTexture,
   DailyLog,
-  IntimacyType,
-  LhTestResult,
-  MucusType,
+  EnumParsers,
   PeriodRecord
 } from '../model/CycleModels';
 import {
@@ -41,8 +37,6 @@ const ERR_RDB_CORRUPTED: number = 14800011;
 export class CycleDatabase {
   private store: relationalStore.RdbStore | null = null;
   private initPromise: Promise<void> | null = null;
-  private activeSchemaVersion: number = CURRENT_DB_SCHEMA_VERSION;
-  private upgradedOnLaunch: boolean = false;
 
   async init(context: common.Context): Promise<void> {
     if (this.store !== null) {
@@ -58,14 +52,6 @@ export class CycleDatabase {
     } finally {
       this.initPromise = null;
     }
-  }
-
-  getSchemaVersion(): number {
-    return this.activeSchemaVersion;
-  }
-
-  didUpgradeOnLaunch(): boolean {
-    return this.upgradedOnLaunch;
   }
 
   private async openAndMigrate(context: common.Context): Promise<void> {
@@ -92,12 +78,12 @@ export class CycleDatabase {
       }
     }
     this.store = db;
-    this.activeSchemaVersion = db.version > 0 ? db.version : CURRENT_DB_SCHEMA_VERSION;
+    const activeVersion: number = db.version > 0 ? db.version : CURRENT_DB_SCHEMA_VERSION;
     hilog.info(
       LOG_DOMAIN,
       LOG_TAG,
       'Encrypted RDB store initialized successfully at schema v%{public}d.',
-      this.activeSchemaVersion
+      activeVersion
     );
   }
 
@@ -125,7 +111,6 @@ export class CycleDatabase {
     const hadUserTables: boolean = await this.hasExistingUserTables(db);
     if (hadUserTables) {
       await this.tryCreatePreUpgradeBackup(db);
-      this.upgradedOnLaunch = true;
     }
 
     for (let i = 0; i < steps.length; i++) {
@@ -348,17 +333,17 @@ export class CycleDatabase {
           painLevel,
           this.parseStringArray(symptomsRaw),
           mood,
-          this.parseIntimacy(intimacyRaw),
+          EnumParsers.parseIntimacy(intimacyRaw),
           bbtTemp,
-          this.parseLh(lhRaw),
-          this.parseMucus(mucusRaw),
+          EnumParsers.parseLh(lhRaw),
+          EnumParsers.parseMucus(mucusRaw),
           note,
           updatedAt,
           waterCups,
           folicAcid,
           weightKg,
-          this.parseBloodColor(bloodColorRaw),
-          this.parseBloodTexture(bloodTextureRaw)
+          EnumParsers.parseBloodColor(bloodColorRaw),
+          EnumParsers.parseBloodTexture(bloodTextureRaw)
         ));
       }
     } finally {
@@ -383,27 +368,6 @@ export class CycleDatabase {
       db.rollBack();
       hilog.error(LOG_DOMAIN, LOG_TAG, 'upsertDailyLog failed: %{public}s', JSON.stringify(err));
       throw new Error('Failed to save daily log');
-    }
-  }
-
-  async replaceAllDailyLogs(logs: DailyLog[]): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
-    try {
-      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
-      await db.delete(delPred);
-      for (let i = 0; i < logs.length; i++) {
-        const log: DailyLog = logs[i];
-        if (!log.hasAnyContent()) {
-          continue;
-        }
-        await db.insert(TABLE_LOGS, this.toDailyLogBucket(log));
-      }
-      db.commit();
-    } catch (err) {
-      db.rollBack();
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllDailyLogs failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to save daily logs');
     }
   }
 
@@ -529,80 +493,6 @@ export class CycleDatabase {
       return Array.isArray(parsed) ? parsed : [];
     } catch (_err) {
       return [];
-    }
-  }
-
-  private parseIntimacy(raw: string): IntimacyType {
-    if (raw === IntimacyType.UNPROTECTED) {
-      return IntimacyType.UNPROTECTED;
-    }
-    if (raw === IntimacyType.PROTECTED) {
-      return IntimacyType.PROTECTED;
-    }
-    return IntimacyType.NONE;
-  }
-
-  private parseLh(raw: string): LhTestResult {
-    switch (raw) {
-      case LhTestResult.NEGATIVE:
-        return LhTestResult.NEGATIVE;
-      case LhTestResult.WEAK:
-        return LhTestResult.WEAK;
-      case LhTestResult.POSITIVE:
-        return LhTestResult.POSITIVE;
-      case LhTestResult.PEAK:
-        return LhTestResult.PEAK;
-      default:
-        return LhTestResult.NONE;
-    }
-  }
-
-  private parseMucus(raw: string): MucusType {
-    switch (raw) {
-      case MucusType.DRY:
-        return MucusType.DRY;
-      case MucusType.STICKY:
-        return MucusType.STICKY;
-      case MucusType.CREAMY:
-        return MucusType.CREAMY;
-      case MucusType.EGGWHITE:
-        return MucusType.EGGWHITE;
-      default:
-        return MucusType.NONE;
-    }
-  }
-
-  private parseBloodColor(raw: string): BloodColor {
-    switch (raw) {
-      case BloodColor.BRIGHT_RED:
-        return BloodColor.BRIGHT_RED;
-      case BloodColor.DARK_RED:
-        return BloodColor.DARK_RED;
-      case BloodColor.LIGHT_PINK:
-        return BloodColor.LIGHT_PINK;
-      case BloodColor.BROWN:
-        return BloodColor.BROWN;
-      case BloodColor.DARK_BROWN:
-        return BloodColor.DARK_BROWN;
-      default:
-        return BloodColor.NONE;
-    }
-  }
-
-  private parseBloodTexture(raw: string): BloodTexture {
-    switch (raw) {
-      case BloodTexture.WATERY:
-        return BloodTexture.WATERY;
-      case BloodTexture.NORMAL:
-        return BloodTexture.NORMAL;
-      case BloodTexture.THICK:
-        return BloodTexture.THICK;
-      case BloodTexture.SMALL_CLOTS:
-        return BloodTexture.SMALL_CLOTS;
-      case BloodTexture.LARGE_CLOTS:
-        return BloodTexture.LARGE_CLOTS;
-      default:
-        return BloodTexture.NONE;
     }
   }
 }
