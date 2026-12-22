@@ -119,7 +119,6 @@ export struct SettingsTab {
   onRequestDisablePin: () => void = () => {};
   onExportBackup: () => void = () => {};
   onImportBackup: () => void = () => {};
-  onLoadDemo: () => void = () => {};
   onRequestClearAll: () => void = () => {};
 
   private updateCycleParam(field: string, delta: number): void {
@@ -682,31 +681,17 @@ export struct SettingsTab {
           }
           .width('100%')
 
-          Row({ space: 10 }) {
-            Button('载入示例数据')
-              .layoutWeight(1)
-              .height(38)
-              .fontSize(12)
-              .fontColor(this.theme.inkSecondary)
-              .backgroundColor(this.theme.bgCard)
-              .border({ width: 1, color: this.theme.borderLight })
-              .borderRadius(AppMetrics.RADIUS_MD)
-              .onClick(() => {
-                this.onLoadDemo();
-              })
-
-            Button('清空全部记录')
-              .layoutWeight(1)
-              .height(38)
-              .fontSize(12)
-              .fontColor(this.theme.danger)
-              .backgroundColor(this.theme.dangerSoft)
-              .borderRadius(AppMetrics.RADIUS_MD)
-              .onClick(() => {
-                this.onRequestClearAll();
-              })
-          }
-          .width('100%')
+          Button('清空全部记录')
+            .width('100%')
+            .height(40)
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme.danger)
+            .backgroundColor(this.theme.dangerSoft)
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .onClick(() => {
+              this.onRequestClearAll();
+            })
         }
         .width('100%')
         .padding(16)
@@ -714,12 +699,23 @@ export struct SettingsTab {
         .borderRadius(AppMetrics.RADIUS_LG)
         .border({ width: 1, color: this.theme.borderLight })
 
-        Text('素月 PureMoon v1.0.0 · 专为 HarmonyOS NEXT 设计')
-          .fontSize(11)
-          .fontColor(this.theme.inkMuted)
-          .width('100%')
-          .textAlign(TextAlign.Center)
-          .padding({ top: 4, bottom: 20 })
+        Column({ space: 4 }) {
+          Text('周期预测与受孕几率估算基于本机记录，仅供参考，不作为避孕或医疗诊断依据')
+            .fontSize(11)
+            .fontColor(this.theme.inkMuted)
+            .textAlign(TextAlign.Center)
+            .lineHeight(16)
+          Text('素月 PureMoon v1.0.0 · 专为 HarmonyOS NEXT 设计')
+            .fontSize(11)
+            .minFontSize(9)
+            .maxFontSize(11)
+            .maxLines(1)
+            .fontColor(this.theme.inkMuted)
+            .textAlign(TextAlign.Center)
+        }
+        .width('100%')
+        .padding({ left: 8, right: 8, top: 4, bottom: 20 })
+        .alignItems(HorizontalAlign.Center)
       }
       .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 8 })
     }

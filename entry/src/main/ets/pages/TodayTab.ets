@@ -82,7 +82,6 @@ export struct TodayTab {
   onSwitchMode: (mode: TrackingMode) => void = (_mode: TrackingMode) => {};
   onPeriodAction: () => void = () => {};
   onOpenTodaySheet: () => void = () => {};
-  onLoadDemo: () => void = () => {};
   onAdjustWater: (delta: number) => void = (_delta: number) => {};
   onToggleFolic: () => void = () => {};
   onQuickFlowPain: (flowLevel: number, painLevel: number) => void = (_f: number, _p: number) => {};
@@ -207,8 +206,7 @@ export struct TodayTab {
           mode: this.settings.mode,
           lutealLength: this.settings.lutealPhaseLength,
           onPeriodAction: this.onPeriodAction,
-          onQuickLog: this.onOpenTodaySheet,
-          onLoadDemo: this.onLoadDemo
+          onQuickLog: this.onOpenTodaySheet
         })
 
         // 经期中一键快捷经量 / 痛经 / 经血颜色 / 经血性状记录条（免弹窗直达）

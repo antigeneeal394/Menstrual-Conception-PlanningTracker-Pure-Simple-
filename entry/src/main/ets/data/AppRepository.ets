@@ -8,11 +8,7 @@ import {
   CycleSummary,
   DailyLog,
   DayCalendarInfo,
-  IntimacyType,
-  LhTestResult,
-  MucusType,
   PeriodRecord,
-  TrackingMode,
   UserSettings,
   WidgetSnapshot
 } from '../model/CycleModels';
@@ -357,109 +353,6 @@ export class AppRepository {
     this.logs = [];
     this.logMap.clear();
     await this.syncWidgets();
-  }
-
-  /**
-   * 写入本地示例数据，方便首次体验日历、经血记录、备孕体温曲线、健康自检报告与打卡（可随时一键清空）
-   */
-  async loadDemoData(today: string = DateUtil.todayString()): Promise<void> {
-    // 构造最近 4 个真实感较强的经期周期（假设当前处于第 13 天易孕期窗口）
-    const p4Start: string = DateUtil.addDays(today, -12);
-    const p3Start: string = DateUtil.addDays(p4Start, -29);
-    const p2Start: string = DateUtil.addDays(p3Start, -28);
-    const p1Start: string = DateUtil.addDays(p2Start, -30);
-
-    const demoPeriods: PeriodRecord[] = [
-      new PeriodRecord('demo_1', p1Start, DateUtil.addDays(p1Start, 4), true, '周期规律'),
-      new PeriodRecord('demo_2', p2Start, DateUtil.addDays(p2Start, 4), true, ''),
-      new PeriodRecord('demo_3', p3Start, DateUtil.addDays(p3Start, 5), true, '第一天微痛'),
-      new PeriodRecord('demo_4', p4Start, DateUtil.addDays(p4Start, 4), true, '')
-    ];
-
-    const demoLogs: DailyLog[] = [];
-    // 上一周期补两条典型体感与经血日志，让高频症状与经血观察更有层次
-    demoLogs.push(new DailyLog(
-      p3Start, 3, 2, ['cramps', 'backache'], 'tired', IntimacyType.NONE, 0,
-      LhTestResult.NONE, MucusType.NONE, '', Date.now(), 6, true, 52.8,
-      BloodColor.DARK_RED, BloodTexture.SMALL_CLOTS
-    ));
-    demoLogs.push(new DailyLog(
-      DateUtil.addDays(p3Start, 1), 3, 1, ['cramps', 'fatigue'], 'calm', IntimacyType.NONE, 0,
-      LhTestResult.NONE, MucusType.NONE, '', Date.now(), 7, true, 52.6,
-      BloodColor.BRIGHT_RED, BloodTexture.NORMAL
-    ));
-
-    // 为当前周期写入前 13 天基础体温 + 经血描述 + 排卵试纸 + 同房 + 饮水/叶酸/体重打卡
-    const temps: number[] = [
-      36.38, 36.35, 36.32, 36.36, 36.31,
-      36.28, 36.33, 36.29, 36.26, 36.30,
-      36.24, 36.21, 36.27
-    ];
-    const demoBloodColors: BloodColor[] = [
-      BloodColor.LIGHT_PINK,
-      BloodColor.BRIGHT_RED,
-      BloodColor.BRIGHT_RED,
-      BloodColor.DARK_RED,
-      BloodColor.BROWN
-    ];
-    const demoBloodTextures: BloodTexture[] = [
-      BloodTexture.WATERY,
-      BloodTexture.NORMAL,
-      BloodTexture.SMALL_CLOTS,
-      BloodTexture.NORMAL,
-      BloodTexture.WATERY
-    ];
-
-    for (let i = 0; i < temps.length; i++) {
-      const d: string = DateUtil.addDays(p4Start, i);
-      const flow: number = i < 5 ? (i === 1 || i === 2 ? 3 : (i === 0 ? 2 : 1)) : 0;
-      const pain: number = i === 0 || i === 1 ? 1 : 0;
-      let symptoms: string[] = [];
-      if (i === 0) {
-        symptoms = ['cramps', 'fatigue'];
-      } else if (i === 1) {
-        symptoms = ['backache', 'cramps'];
-      } else if (i === 11) {
-        symptoms = ['breast'];
-      }
-      const mood: string = i === 0 ? 'tired' : (i >= 10 ? 'happy' : 'calm');
-      let lh: LhTestResult = LhTestResult.NONE;
-      if (i === 9 || i === 10) {
-        lh = LhTestResult.WEAK;
-      } else if (i === 11) {
-        lh = LhTestResult.POSITIVE;
-      } else if (i === 12) {
-        lh = LhTestResult.PEAK;
-      }
-      const intimacy: IntimacyType = (i === 10 || i === 12) ? IntimacyType.UNPROTECTED : IntimacyType.NONE;
-      const mucus: MucusType = i >= 10 ? MucusType.EGGWHITE : (i >= 6 ? MucusType.CREAMY : MucusType.NONE);
-      const note: string = i === 12 ? '排卵试纸测到强阳，晚间安排备孕' : '';
-      const waterCups: number = i === 12 ? 5 : (6 + (i % 3));
-      const folicTaken: boolean = true;
-      const weightKg: number = i === 12 ? 52.3 : (i % 4 === 0 ? Math.round((52.6 - i * 0.02) * 10) / 10 : 0);
-      const bColor: BloodColor = i < 5 ? demoBloodColors[i] : BloodColor.NONE;
-      const bTexture: BloodTexture = i < 5 ? demoBloodTextures[i] : BloodTexture.NONE;
-
-      demoLogs.push(new DailyLog(
-        d, flow, pain, symptoms, mood, intimacy, temps[i], lh, mucus, note, Date.now(),
-        waterCups, folicTaken, weightKg, bColor, bTexture
-      ));
-    }
-
-    const normalizedDemo: PeriodRecord[] = CycleEngine.normalizePeriods(demoPeriods);
-    if (this.appContext !== null) {
-      UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
-    }
-    await this.db.replaceAllDataAtomically(normalizedDemo, demoLogs);
-
-    this.periods = normalizedDemo;
-    this.logs = demoLogs;
-    this.rebuildLogMap();
-
-    const nextSettings: UserSettings = this.settings.clone();
-    nextSettings.mode = TrackingMode.CONCEPTION;
-    nextSettings.pregnancyLmpDate = p2Start;
-    await this.updateSettings(nextSettings);
   }
 
   async registerWidgetForm(formId: string, dimension: string, palette?: ThemePalette): Promise<void> {

@@ -335,12 +335,6 @@ struct Index {
     }
   }
 
-  private async handleLoadDemo(): Promise<void> {
-    await this.repo.loadDemoData(this.today);
-    this.refreshViewState();
-    this.showToast('已载入示例经期、经血观察、备孕体温与打卡数据');
-  }
-
   private confirmClearAllData(): void {
     this.getUIContext().showAlertDialog({
       title: '清空全部本地记录？',
@@ -443,9 +437,6 @@ struct Index {
               },
               onOpenTodaySheet: () => {
                 this.openSheetForDate(this.today);
-              },
-              onLoadDemo: () => {
-                this.handleLoadDemo();
               },
               onAdjustWater: (delta: number) => {
                 this.handleAdjustTodayWater(delta);
@@ -562,9 +553,6 @@ struct Index {
               },
               onImportBackup: () => {
                 this.handleImportBackup();
-              },
-              onLoadDemo: () => {
-                this.handleLoadDemo();
               },
               onRequestClearAll: () => {
                 this.confirmClearAllData();

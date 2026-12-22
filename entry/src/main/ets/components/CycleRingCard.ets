@@ -14,7 +14,6 @@ export struct CycleRingCard {
 
   onPeriodAction: () => void = () => {};
   onQuickLog: () => void = () => {};
-  onLoadDemo: () => void = () => {};
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
@@ -249,16 +248,6 @@ export struct CycleRingCard {
         }
         .width('100%')
         .padding({ top: 4 })
-      }
-
-      if (this.summary.phase === CyclePhase.EMPTY) {
-        Text('初次体验？点此载入示例周期数据（可随时清空）')
-          .fontSize(12)
-          .fontColor(this.theme.sageDeep)
-          .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-          .onClick(() => {
-            this.onLoadDemo();
-          })
       }
     }
     .width('100%')

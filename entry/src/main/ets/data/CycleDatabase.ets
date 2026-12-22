@@ -435,7 +435,7 @@ export class CycleDatabase {
   }
 
   /**
-   * 单事务原子替换经期与每日日志两张表（导入恢复、系统克隆恢复、示例数据载入共用）
+   * 单事务原子替换经期与每日日志两张表（导入恢复、系统克隆恢复共用）
    * 若写入中途发生任意异常，自动整库回滚至写入前完整状态，杜绝半覆盖丢数据。
    */
   async replaceAllDataAtomically(periods: PeriodRecord[], logs: DailyLog[]): Promise<void> {

@@ -1195,6 +1195,82 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断、Canvas 生�
   assert.deepEqual(issues, [], `发现 ArkUI 最佳实践问题:\n${issues.join('\n')}`);
 });
 
+function readPngHeader(relPath) {
+  const buf = fs.readFileSync(path.join(ROOT, relPath));
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < sig.length; i++) {
+    assert.equal(buf[i], sig[i], `${relPath} 不是合法 PNG 文件`);
+  }
+  assert.equal(buf.toString('ascii', 12, 16), 'IHDR', `${relPath} 缺少 IHDR 头`);
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+    bitDepth: buf[24],
+    colorType: buf[25]
+  };
+}
+
+test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规范、ArkGuard 混淆白名单与版本/免责合规', () => {
+  // 1. 生产源码目录严禁残留演示数据、演示回调、console.log 或 TODO/FIXME
+  const bannedPatterns = [
+    [/\bloadDemoData\b/, 'loadDemoData'],
+    [/\bhandleLoadDemo\b/, 'handleLoadDemo'],
+    [/\bonLoadDemo\b/, 'onLoadDemo'],
+    [/demo_1/, 'demo_1'],
+    [/载入示例/, '载入示例'],
+    [/\bconsole\.log\s*\(/, 'console.log'],
+    [/\b(?:TODO|FIXME)\b/, 'TODO/FIXME']
+  ];
+  for (const file of etsFiles) {
+    const rel = path.relative(ROOT, file);
+    const code = fs.readFileSync(file, 'utf8');
+    for (const [re, label] of bannedPatterns) {
+      assert.equal(re.test(code), false, `${rel} 仍残留上线禁用内容: ${label}`);
+    }
+  }
+  const readmeText = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.equal(readmeText.includes('载入示例'), false, 'README.md 不应残留示例数据入口说明');
+
+  // 2. 华为应用市场 1024×1024 分层图标（不透明背景 + 透明前景）与 512×512 透明启动图标规范
+  for (const bgRel of ['AppScope/resources/base/media/background.png', 'entry/src/main/resources/base/media/background.png']) {
+    const h = readPngHeader(bgRel);
+    assert.equal(h.width, 1024, `${bgRel} 宽度须为 1024`);
+    assert.equal(h.height, 1024, `${bgRel} 高度须为 1024`);
+    assert.equal(h.colorType, 2, `${bgRel} 须为不透明 RGB（colorType=2，严禁含透明像素）`);
+  }
+  for (const fgRel of ['AppScope/resources/base/media/foreground.png', 'entry/src/main/resources/base/media/foreground.png']) {
+    const h = readPngHeader(fgRel);
+    assert.equal(h.width, 1024, `${fgRel} 宽度须为 1024`);
+    assert.equal(h.height, 1024, `${fgRel} 高度须为 1024`);
+    assert.equal(h.colorType, 6, `${fgRel} 须为透明背景 RGBA（colorType=6）`);
+  }
+  const startHdr = readPngHeader('entry/src/main/resources/base/media/startIcon.png');
+  assert.equal(startHdr.width, 512, 'startIcon.png 宽度须为 512');
+  assert.equal(startHdr.height, 512, 'startIcon.png 高度须为 512');
+  assert.equal(startHdr.colorType, 6, 'startIcon.png 须为透明背景 RGBA（兼容深色模式启动页）');
+
+  // 3. ArkGuard 混淆白名单完整性校验（保障开启混淆后 JSON 备份、手机克隆回执与卡片路由正常）
+  const obfText = fs.readFileSync(path.join(ROOT, 'entry/obfuscation-rules.txt'), 'utf8');
+  assert.ok(obfText.includes('-keep-property-name'), 'obfuscation-rules.txt 必须声明 -keep-property-name');
+  const requiredKeptProps = [
+    'schemaVersion', 'appName', 'exportedAt', 'settings', 'periods', 'dailyLogs',
+    'calendarViewStyle', 'themePalette', 'colorSchemeMode', 'bloodColor', 'bloodTexture',
+    'phaseTitle', 'mainCountText', 'cardBgHex', 'inkPrimaryHex', 'trackHex',
+    'type', 'errorCode', 'errorInfo', 'targetTab'
+  ];
+  for (const prop of requiredKeptProps) {
+    assert.ok(new RegExp(`^${prop}$`, 'm').test(obfText), `obfuscation-rules.txt 缺少必保字段: ${prop}`);
+  }
+
+  // 4. 版本号同步与健康类参考免责声明校验
+  const appCfg = readJson('AppScope/app.json5');
+  const entryPkg = readJson('entry/oh-package.json5');
+  assert.equal(entryPkg.version, appCfg.app.versionName, 'entry/oh-package.json5 version 须与 AppScope/app.json5 versionName 一致');
+  const settingsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  assert.ok(settingsCode.includes(`PureMoon v${appCfg.app.versionName}`), 'SettingsTab.ets 页脚版本号须与 app.json5 一致');
+  assert.ok(settingsCode.includes('不作为避孕或医疗诊断依据'), 'SettingsTab.ets 须包含健康类参考免责声明');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

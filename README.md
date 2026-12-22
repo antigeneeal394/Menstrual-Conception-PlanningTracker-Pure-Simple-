@@ -73,8 +73,17 @@
 1. 使用 **DevEco Studio 5.0.3+**（含 HarmonyOS 5.0.0 API 12 或更高版本 SDK）打开本仓库根目录。
 2. 等待 Hvigor 与 `ohpm` 自动同步完成。
 3. 如需在真机运行，在 `File > Project Structure > Signing Configs` 勾选自动签名（Automatically generate signature）；或启动 Local Emulator（Phone API 12+）。
-4. 点击 **Run `entry`** 安装运行；首次进入可在首页点击「载入示例周期数据」快速体验日历、体温曲线与桌面卡片预览。
+4. 点击 **Run `entry`** 安装运行；首次进入可在首页点击「大姨妈来了」或「记今日状态」开始纯本地记录。
 5. 添加桌面卡片：回到鸿蒙桌面 → 双指捏合 → 服务卡片 → 搜索「素月」添加 2×2 或 2×4 卡片。
+
+---
+
+## 发布与上架打包（AppGallery Release）
+
+1. 在 `AppScope/app.json5` 确认正式 `bundleName`、`versionCode` 与 `versionName`（首次上架后 `bundleName` 须永久保持一致，以保障覆盖升级不丢失本地数据）。
+2. 在 DevEco Studio 打开 `File > Project Structure > Signing Configs`，导入在 AppGallery Connect 申请的正式发布证书（`.p12` / `.cer` / `.p7b`）。
+3. 顶部工具栏切换构建模式为 **release**（如需开启代码混淆，可在 `entry/build-profile.json5` 将 `obfuscation.ruleOptions.enable` 设为 `true`，`entry/obfuscation-rules.txt` 已内置完整的 JSON 备份与卡片字段白名单）。
+4. 执行 `Build > Build Hap(s)/APP(s) > Build APP(s)`，在 `build/outputs/default/` 获取已签名的 `.app` 正式上架包。
 
 ---
 
