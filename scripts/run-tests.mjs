@@ -1158,17 +1158,31 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断、Canvas 生�
     issues.push('InsightsTab.ets: 常见体感排行 ForEach key 应包含 ratioPercent 确保进度条宽度同步更新');
   }
 
+  const buildProfile = readJson('build-profile.json5');
+  const defaultProduct = (buildProfile.app.products || []).find(p => p.name === 'default');
+  if (!defaultProduct || !defaultProduct.targetSdkVersion) {
+    issues.push('build-profile.json5: 应显式配置 targetSdkVersion 以消除 hvigor 警告');
+  }
+
+  for (const file of etsFiles) {
+    const rel = path.relative(ROOT, file);
+    const code = fs.readFileSync(file, 'utf8');
+    if (/\.onDisappear\s*\(/.test(code)) {
+      issues.push(`${rel}: ArkUI 组件生命周期方法拼写为 .onDisAppear(...)（大写 A），禁止写成 .onDisappear(...)`);
+    }
+  }
+
   const ringCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
-  if (!ringCode.includes('.onDisappear(')) {
-    issues.push('CycleRingCard.ets: Canvas 应绑定 onDisappear 重置就绪态');
+  if (!ringCode.includes('.onDisAppear(')) {
+    issues.push('CycleRingCard.ets: Canvas 应绑定 onDisAppear 重置就绪态');
   }
   const bbtChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
-  if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap') || !bbtChartCode.includes('.onDisappear(') || !bbtChartCode.includes('this.shiftDate')) {
-    issues.push('BbtCurveChart.ets: 应同步 ctx.width、绑定 onDisappear、展示 shiftDate 并使用可换行 Flex 图例');
+  if (!bbtChartCode.includes('this.ctx.width') || !bbtChartCode.includes('FlexWrap.Wrap') || !bbtChartCode.includes('.onDisAppear(') || !bbtChartCode.includes('this.shiftDate')) {
+    issues.push('BbtCurveChart.ets: 应同步 ctx.width、绑定 onDisAppear、展示 shiftDate 并使用可换行 Flex 图例');
   }
   const trendChartCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleTrendChart.ets'), 'utf8');
-  if (!trendChartCode.includes('this.ctx.width') || !trendChartCode.includes('.onDisappear(')) {
-    issues.push('CycleTrendChart.ets: 应在 onReady 中同步 ctx.width 并绑定 onDisappear 重置就绪态');
+  if (!trendChartCode.includes('this.ctx.width') || !trendChartCode.includes('.onDisAppear(')) {
+    issues.push('CycleTrendChart.ets: 应在 onReady 中同步 ctx.width 并绑定 onDisAppear 重置就绪态');
   }
   const widgetPrevCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/WidgetPreviewCard.ets'), 'utf8');
   if (!widgetPrevCode.includes('.layoutWeight(5)') || !widgetPrevCode.includes('.layoutWeight(7)')) {

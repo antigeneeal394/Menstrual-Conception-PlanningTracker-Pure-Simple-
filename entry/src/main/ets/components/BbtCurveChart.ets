@@ -286,7 +286,7 @@ export struct BbtCurveChart {
             this.ready = true;
             this.drawChart();
           })
-          .onDisappear(() => {
+          .onDisAppear(() => {
             this.ready = false;
           })
 

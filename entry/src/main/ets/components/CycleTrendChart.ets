@@ -176,7 +176,7 @@ export struct CycleTrendChart {
             this.ready = true;
             this.drawChart();
           })
-          .onDisappear(() => {
+          .onDisAppear(() => {
             this.ready = false;
           })
       }

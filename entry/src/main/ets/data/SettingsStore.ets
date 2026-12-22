@@ -52,14 +52,21 @@ export class SettingsStore {
       await this.initPromise;
       return;
     }
-    this.initPromise = preferences.getPreferences(context, PERMANENT_PREFS_NAME).then(async (p: preferences.Preferences) => {
-      this.prefs = p;
-      await this.migratePreferencesIfNeeded(p);
-    });
+    this.initPromise = this.openPreferences(context);
     try {
       await this.initPromise;
     } finally {
       this.initPromise = null;
+    }
+  }
+
+  private async openPreferences(context: common.Context): Promise<void> {
+    try {
+      const p: preferences.Preferences = await preferences.getPreferences(context, PERMANENT_PREFS_NAME);
+      this.prefs = p;
+      await this.migratePreferencesIfNeeded(p);
+    } catch (err) {
+      throw new Error(`Failed to open preferences: ${JSON.stringify(err)}`);
     }
   }
 
@@ -69,8 +76,12 @@ export class SettingsStore {
       return;
     }
     // 非破坏性版本升级：仅在缺省键不存在时保留默认值语义，绝不清空既有键
-    await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
-    await p.flush();
+    try {
+      await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
+      await p.flush();
+    } catch (_err) {
+      // non-fatal metadata write; existing user preferences remain intact
+    }
   }
 
   private requirePrefs(): preferences.Preferences {
@@ -164,31 +175,39 @@ export class SettingsStore {
 
   async saveSettings(settings: UserSettings): Promise<void> {
     const p: preferences.Preferences = this.requirePrefs();
-    await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
-    await p.put(KEY_MODE, settings.mode);
-    await p.put(KEY_CYCLE_LEN, settings.defaultCycleLength);
-    await p.put(KEY_PERIOD_LEN, settings.defaultPeriodLength);
-    await p.put(KEY_LUTEAL_LEN, settings.lutealPhaseLength);
-    await p.put(KEY_LOCK_ENABLED, settings.privacyLockEnabled);
-    await p.put(KEY_PIN_HASH, settings.pinHash);
-    await p.put(KEY_PIN_SALT, settings.pinSalt);
-    await p.put(KEY_BIOMETRIC, settings.biometricEnabled);
-    await p.put(KEY_WIDGET_MASK, settings.widgetPrivacyMask);
-    await p.put(KEY_SHOW_FERTILE, settings.showFertileInPeriodMode);
-    await p.put(KEY_PERIOD_REMIND_DAYS, settings.periodReminderDays);
-    await p.put(KEY_OVUL_REMIND, settings.ovulationReminderEnabled);
-    await p.put(KEY_FOLIC_REMIND, settings.folicReminderEnabled);
-    await p.put(KEY_PREG_LMP, settings.pregnancyLmpDate);
-    await p.put(KEY_THEME_PALETTE, settings.themePalette);
-    await p.put(KEY_COLOR_SCHEME_MODE, settings.colorSchemeMode);
-    await p.put(KEY_CALENDAR_VIEW_STYLE, settings.calendarViewStyle);
-    await p.flush();
+    try {
+      await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
+      await p.put(KEY_MODE, settings.mode);
+      await p.put(KEY_CYCLE_LEN, settings.defaultCycleLength);
+      await p.put(KEY_PERIOD_LEN, settings.defaultPeriodLength);
+      await p.put(KEY_LUTEAL_LEN, settings.lutealPhaseLength);
+      await p.put(KEY_LOCK_ENABLED, settings.privacyLockEnabled);
+      await p.put(KEY_PIN_HASH, settings.pinHash);
+      await p.put(KEY_PIN_SALT, settings.pinSalt);
+      await p.put(KEY_BIOMETRIC, settings.biometricEnabled);
+      await p.put(KEY_WIDGET_MASK, settings.widgetPrivacyMask);
+      await p.put(KEY_SHOW_FERTILE, settings.showFertileInPeriodMode);
+      await p.put(KEY_PERIOD_REMIND_DAYS, settings.periodReminderDays);
+      await p.put(KEY_OVUL_REMIND, settings.ovulationReminderEnabled);
+      await p.put(KEY_FOLIC_REMIND, settings.folicReminderEnabled);
+      await p.put(KEY_PREG_LMP, settings.pregnancyLmpDate);
+      await p.put(KEY_THEME_PALETTE, settings.themePalette);
+      await p.put(KEY_COLOR_SCHEME_MODE, settings.colorSchemeMode);
+      await p.put(KEY_CALENDAR_VIEW_STYLE, settings.calendarViewStyle);
+      await p.flush();
+    } catch (err) {
+      throw new Error(`Failed to save settings: ${JSON.stringify(err)}`);
+    }
   }
 
   async saveWidgetSnapshot(snapshot: WidgetSnapshot): Promise<void> {
     const p: preferences.Preferences = this.requirePrefs();
-    await p.put(KEY_WIDGET_SNAPSHOT, JSON.stringify(snapshot));
-    await p.flush();
+    try {
+      await p.put(KEY_WIDGET_SNAPSHOT, JSON.stringify(snapshot));
+      await p.flush();
+    } catch (err) {
+      throw new Error(`Failed to save widget snapshot: ${JSON.stringify(err)}`);
+    }
   }
 
   async loadCachedWidgetSnapshot(): Promise<WidgetSnapshot | null> {

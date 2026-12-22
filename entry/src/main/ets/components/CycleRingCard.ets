@@ -141,7 +141,7 @@ export struct CycleRingCard {
             this.canvasReady = true;
             this.drawRing();
           })
-          .onDisappear(() => {
+          .onDisAppear(() => {
             this.canvasReady = false;
           })
 

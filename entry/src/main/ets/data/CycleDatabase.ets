@@ -54,13 +54,38 @@ export class CycleDatabase {
     }
   }
 
+  private safeRollback(db: relationalStore.RdbStore): void {
+    try {
+      db.rollBack();
+    } catch (_err) {
+      // ignore rollback error when no transaction is active
+    }
+  }
+
+  private safeCloseResultSet(rs: relationalStore.ResultSet | null): void {
+    if (rs === null) {
+      return;
+    }
+    try {
+      rs.close();
+    } catch (_err) {
+      // ignore close error
+    }
+  }
+
   private async openAndMigrate(context: common.Context): Promise<void> {
     const config: relationalStore.StoreConfig = {
       name: PERMANENT_DB_NAME,
       securityLevel: relationalStore.SecurityLevel.S2,
       encrypt: true
     };
-    const db: relationalStore.RdbStore = await relationalStore.getRdbStore(context, config);
+    let db: relationalStore.RdbStore;
+    try {
+      db = await relationalStore.getRdbStore(context, config);
+    } catch (error) {
+      const err: BusinessError = error as BusinessError;
+      throw new Error(err.message !== undefined ? err.message : 'Failed to open encrypted RDB store');
+    }
     try {
       await this.runVersionedMigrations(db);
     } catch (error) {
@@ -130,8 +155,10 @@ export class CycleDatabase {
     }
     const missingCols: ColumnMigrationSpec[] = SchemaMigrationPlan.filterMissingColumns(step, existingColsByTable);
 
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       for (let i = 0; i < step.createTableSqls.length; i++) {
         await db.executeSql(step.createTableSqls[i]);
       }
@@ -152,6 +179,7 @@ export class CycleDatabase {
       await db.delete(delPrev);
       await db.insert(TABLE_MIGRATIONS, migrationRow);
       db.commit();
+      inTransaction = false;
       db.version = step.toVersion;
       hilog.info(
         LOG_DOMAIN,
@@ -162,7 +190,9 @@ export class CycleDatabase {
         missingCols.length
       );
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       hilog.error(
         LOG_DOMAIN,
         LOG_TAG,
@@ -176,34 +206,37 @@ export class CycleDatabase {
   }
 
   private async hasExistingUserTables(db: relationalStore.RdbStore): Promise<boolean> {
+    let rs: relationalStore.ResultSet | null = null;
     try {
-      const rs: relationalStore.ResultSet = await db.querySql(
+      rs = await db.querySql(
         `SELECT name FROM sqlite_master WHERE type='table' AND name IN ('${TABLE_PERIODS}', '${TABLE_LOGS}')`
       );
-      try {
-        return rs.goToFirstRow();
-      } finally {
-        rs.close();
-      }
+      return rs.goToFirstRow();
     } catch (_err) {
       return false;
+    } finally {
+      this.safeCloseResultSet(rs);
     }
   }
 
   private async listTableColumns(db: relationalStore.RdbStore, tableName: string): Promise<Set<string>> {
     const cols: Set<string> = new Set<string>();
-    const rs: relationalStore.ResultSet = await db.querySql(`PRAGMA table_info(${tableName})`);
+    let rs: relationalStore.ResultSet | null = null;
     try {
+      rs = await db.querySql(`PRAGMA table_info(${tableName})`);
       while (rs.goToNextRow()) {
         const nameIdx: number = rs.getColumnIndex('name');
         if (nameIdx >= 0 && !rs.isColumnNull(nameIdx)) {
           cols.add(rs.getString(nameIdx));
         }
       }
+      return cols;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'listTableColumns failed for %{public}s: %{public}s', tableName, JSON.stringify(err));
+      throw new Error(`Failed to inspect columns of ${tableName}`);
     } finally {
-      rs.close();
+      this.safeCloseResultSet(rs);
     }
-    return cols;
   }
 
   private async tryCreatePreUpgradeBackup(db: relationalStore.RdbStore): Promise<void> {
@@ -234,36 +267,49 @@ export class CycleDatabase {
   }
 
   private readString(rs: relationalStore.ResultSet, column: string, fallback: string): string {
-    const idx: number = rs.getColumnIndex(column);
-    if (idx < 0 || rs.isColumnNull(idx)) {
+    try {
+      const idx: number = rs.getColumnIndex(column);
+      if (idx < 0 || rs.isColumnNull(idx)) {
+        return fallback;
+      }
+      return rs.getString(idx);
+    } catch (_err) {
       return fallback;
     }
-    return rs.getString(idx);
   }
 
   private readLong(rs: relationalStore.ResultSet, column: string, fallback: number): number {
-    const idx: number = rs.getColumnIndex(column);
-    if (idx < 0 || rs.isColumnNull(idx)) {
+    try {
+      const idx: number = rs.getColumnIndex(column);
+      if (idx < 0 || rs.isColumnNull(idx)) {
+        return fallback;
+      }
+      return rs.getLong(idx);
+    } catch (_err) {
       return fallback;
     }
-    return rs.getLong(idx);
   }
 
   private readDouble(rs: relationalStore.ResultSet, column: string, fallback: number): number {
-    const idx: number = rs.getColumnIndex(column);
-    if (idx < 0 || rs.isColumnNull(idx)) {
+    try {
+      const idx: number = rs.getColumnIndex(column);
+      if (idx < 0 || rs.isColumnNull(idx)) {
+        return fallback;
+      }
+      return rs.getDouble(idx);
+    } catch (_err) {
       return fallback;
     }
-    return rs.getDouble(idx);
   }
 
   async loadAllPeriods(): Promise<PeriodRecord[]> {
     const db: relationalStore.RdbStore = this.requireStore();
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
     predicates.orderByAsc('start_date');
-    const resultSet: relationalStore.ResultSet = await db.query(predicates);
     const list: PeriodRecord[] = [];
+    let resultSet: relationalStore.ResultSet | null = null;
     try {
+      resultSet = await db.query(predicates);
       while (resultSet.goToNextRow()) {
         const id: string = this.readString(resultSet, 'id', '');
         const startDate: string = this.readString(resultSet, 'start_date', '');
@@ -275,16 +321,21 @@ export class CycleDatabase {
         const note: string = this.readString(resultSet, 'note', '');
         list.push(new PeriodRecord(id, startDate, endDate, confirmed, note));
       }
+      return list;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllPeriods failed: %{public}s', JSON.stringify(err));
+      throw new Error('Failed to load period records');
     } finally {
-      resultSet.close();
+      this.safeCloseResultSet(resultSet);
     }
-    return list;
   }
 
   async replaceAllPeriods(periods: PeriodRecord[]): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
       await db.delete(delPred);
       for (let i = 0; i < periods.length; i++) {
@@ -292,8 +343,11 @@ export class CycleDatabase {
         await db.insert(TABLE_PERIODS, this.toPeriodBucket(p));
       }
       db.commit();
+      inTransaction = false;
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllPeriods failed: %{public}s', JSON.stringify(err));
       throw new Error('Failed to save period records');
     }
@@ -303,9 +357,10 @@ export class CycleDatabase {
     const db: relationalStore.RdbStore = this.requireStore();
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
     predicates.orderByAsc('date');
-    const resultSet: relationalStore.ResultSet = await db.query(predicates);
     const list: DailyLog[] = [];
+    let resultSet: relationalStore.ResultSet | null = null;
     try {
+      resultSet = await db.query(predicates);
       while (resultSet.goToNextRow()) {
         const date: string = this.readString(resultSet, 'date', '');
         if (date.length === 0) {
@@ -346,16 +401,21 @@ export class CycleDatabase {
           EnumParsers.parseBloodTexture(bloodTextureRaw)
         ));
       }
+      return list;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllDailyLogs failed: %{public}s', JSON.stringify(err));
+      throw new Error('Failed to load daily logs');
     } finally {
-      resultSet.close();
+      this.safeCloseResultSet(resultSet);
     }
-    return list;
   }
 
   async upsertDailyLog(log: DailyLog): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
       delPred.equalTo('date', log.date);
       await db.delete(delPred);
@@ -364,8 +424,11 @@ export class CycleDatabase {
         await db.insert(TABLE_LOGS, this.toDailyLogBucket(log));
       }
       db.commit();
+      inTransaction = false;
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       hilog.error(LOG_DOMAIN, LOG_TAG, 'upsertDailyLog failed: %{public}s', JSON.stringify(err));
       throw new Error('Failed to save daily log');
     }
@@ -377,8 +440,10 @@ export class CycleDatabase {
    */
   async replaceAllDataAtomically(periods: PeriodRecord[], logs: DailyLog[]): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
       for (let i = 0; i < periods.length; i++) {
         await db.insert(TABLE_PERIODS, this.toPeriodBucket(periods[i]));
@@ -391,8 +456,11 @@ export class CycleDatabase {
         await db.insert(TABLE_LOGS, this.toDailyLogBucket(logs[i]));
       }
       db.commit();
+      inTransaction = false;
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllDataAtomically failed and rolled back: %{public}s', JSON.stringify(err));
       throw new Error('Failed to replace database records atomically');
     }
@@ -400,21 +468,28 @@ export class CycleDatabase {
 
   async clearAllRecords(): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
       await db.delete(new relationalStore.RdbPredicates(TABLE_LOGS));
       db.commit();
+      inTransaction = false;
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       throw new Error('Failed to clear database records');
     }
   }
 
   async saveFormId(formId: string, dimension: string): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    db.beginTransaction();
+    let inTransaction: boolean = false;
     try {
+      db.beginTransaction();
+      inTransaction = true;
       const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
       delPred.equalTo('form_id', formId);
       await db.delete(delPred);
@@ -425,35 +500,47 @@ export class CycleDatabase {
       };
       await db.insert(TABLE_FORMS, bucket);
       db.commit();
+      inTransaction = false;
     } catch (err) {
-      db.rollBack();
+      if (inTransaction) {
+        this.safeRollback(db);
+      }
       throw new Error('Failed to save widget formId');
     }
   }
 
   async removeFormId(formId: string): Promise<void> {
     const db: relationalStore.RdbStore = this.requireStore();
-    const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
-    delPred.equalTo('form_id', formId);
-    await db.delete(delPred);
+    try {
+      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
+      delPred.equalTo('form_id', formId);
+      await db.delete(delPred);
+    } catch (err) {
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'removeFormId failed: %{public}s', JSON.stringify(err));
+      throw new Error('Failed to remove widget formId');
+    }
   }
 
   async loadAllFormIds(): Promise<string[]> {
     const db: relationalStore.RdbStore = this.requireStore();
     const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
-    const resultSet: relationalStore.ResultSet = await db.query(predicates);
     const ids: string[] = [];
+    let resultSet: relationalStore.ResultSet | null = null;
     try {
+      resultSet = await db.query(predicates);
       while (resultSet.goToNextRow()) {
         const fid: string = this.readString(resultSet, 'form_id', '');
         if (fid.length > 0) {
           ids.push(fid);
         }
       }
+      return ids;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllFormIds failed: %{public}s', JSON.stringify(err));
+      throw new Error('Failed to load widget formIds');
     } finally {
-      resultSet.close();
+      this.safeCloseResultSet(resultSet);
     }
-    return ids;
   }
 
   private toPeriodBucket(p: PeriodRecord): relationalStore.ValuesBucket {
