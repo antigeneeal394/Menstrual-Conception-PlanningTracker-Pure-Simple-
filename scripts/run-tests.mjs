@@ -50,6 +50,7 @@ const dateTs = copyEtsAsTs('entry/src/main/ets/domain/DateUtil.ets', 'domain/Dat
 const hashTs = copyEtsAsTs('entry/src/main/ets/domain/PrivacyHash.ets', 'domain/PrivacyHash.ts');
 const engineTs = copyEtsAsTs('entry/src/main/ets/domain/CycleEngine.ets', 'domain/CycleEngine.ts');
 const codecTs = copyEtsAsTs('entry/src/main/ets/domain/BackupCodec.ets', 'domain/BackupCodec.ts');
+const migrationTs = copyEtsAsTs('entry/src/main/ets/domain/SchemaMigrationPlan.ets', 'domain/SchemaMigrationPlan.ts');
 
 const {
   BbtPoint,
@@ -76,6 +77,14 @@ const { DateUtil } = await import(pathToFileURL(dateTs).href);
 const { PrivacyHash } = await import(pathToFileURL(hashTs).href);
 const { CycleEngine } = await import(pathToFileURL(engineTs).href);
 const { BackupCodec } = await import(pathToFileURL(codecTs).href);
+const {
+  CURRENT_DB_SCHEMA_VERSION,
+  CURRENT_SETTINGS_SCHEMA_VERSION,
+  PERMANENT_DB_NAME,
+  PERMANENT_PREFS_NAME,
+  SchemaMigrationPlan,
+  TABLE_LOGS
+} = await import(pathToFileURL(migrationTs).href);
 
 console.log('\n[1/4] 日期工具与数据模型测试...');
 
@@ -657,18 +666,106 @@ test('全部 JSON / JSON5 配置文件语法正确（含深色资源与 backup_c
   }
 });
 
-test('隐私红线：零网络权限、S2 加密数据库含经血与习惯列增量迁移', () => {
+test('版本更新防丢数据：SchemaMigrationPlan 跨版本演练（v0/v1/v2→v3、幂等列过滤、降级只读保护、严禁破坏性 DDL）', () => {
+  assert.equal(PERMANENT_DB_NAME, 'puremoon_cycle_v1.db', '数据库名必须永久冻结，禁止随版本改名');
+  assert.equal(PERMANENT_PREFS_NAME, 'puremoon_settings_v1', '偏好文件名必须永久冻结，禁止随版本改名');
+  assert.ok(CURRENT_DB_SCHEMA_VERSION >= 3);
+  assert.ok(CURRENT_SETTINGS_SCHEMA_VERSION >= 2);
+  assert.equal(SchemaMigrationPlan.validateNoDestructiveSql(), true, '迁移步骤必须连续且严禁 DROP TABLE / TRUNCATE / DELETE FROM');
+
+  // 1. 首次安装或未写入版本号的 v1.0.0 旧库（db.version === 0）升级至最新
+  const from0 = SchemaMigrationPlan.computeSteps(0, CURRENT_DB_SCHEMA_VERSION);
+  assert.equal(from0.length, CURRENT_DB_SCHEMA_VERSION);
+  assert.equal(from0[0].fromVersion, 0);
+  assert.equal(from0[from0.length - 1].toVersion, CURRENT_DB_SCHEMA_VERSION);
+
+  // 2. 模拟 v1.0.0 旧库已有表且部分列已存在时的幂等过滤（确保不重复 ALTER 也不覆盖旧列）
+  const stepV2 = SchemaMigrationPlan.computeSteps(1, 2)[0];
+  const existingColsPartial = new Map([[TABLE_LOGS, new Set(['date', 'flow_level', 'water_cups'])]]);
+  const pendingV2 = SchemaMigrationPlan.filterMissingColumns(stepV2, existingColsPartial);
+  assert.deepEqual(pendingV2.map(c => c.column), ['folic_acid', 'weight_kg']);
+
+  const stepV3 = SchemaMigrationPlan.computeSteps(2, 3)[0];
+  const existingColsFull = new Map([[TABLE_LOGS, new Set(['date', 'blood_color', 'blood_texture'])]]);
+  assert.equal(SchemaMigrationPlan.filterMissingColumns(stepV3, existingColsFull).length, 0);
+
+  // 3. 已是最新版本不重复迁移
+  assert.equal(SchemaMigrationPlan.computeSteps(CURRENT_DB_SCHEMA_VERSION, CURRENT_DB_SCHEMA_VERSION).length, 0);
+
+  // 4. 降级保护：旧版应用误打开高版本库（如 v99）时不返回迁移步骤且标记 isDowngrade=true，绝不重置数据
+  assert.equal(SchemaMigrationPlan.isDowngrade(99, CURRENT_DB_SCHEMA_VERSION), true);
+  assert.equal(SchemaMigrationPlan.computeSteps(99, CURRENT_DB_SCHEMA_VERSION).length, 0);
+
+  // 5. 模拟极早期 v1.0.0 最小备份（缺少经血、饮水、主题、日历样式等后期字段）+ 未来未知字段兼容恢复
+  const legacyV1Backup = JSON.stringify({
+    schemaVersion: 1,
+    appName: 'PureMoon',
+    exportedAt: '2026-01-05',
+    settings: {
+      mode: 'period',
+      defaultCycleLength: 31,
+      defaultPeriodLength: 6,
+      lutealPhaseLength: 13,
+      futureExperimentalFlag: true
+    },
+    periods: [{ id: 'old_1', startDate: '2026-01-01', endDate: '2026-01-06', isConfirmedEnd: true }],
+    dailyLogs: [{ date: '2026-01-02', flowLevel: 3, painLevel: 1, bbtTemp: 36.42, futureMetric: 999 }]
+  });
+  const localLocked = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14, true, 'keep_hash', 'keep_salt', true);
+  const restored = BackupCodec.decode(legacyV1Backup, localLocked);
+  assert.equal(restored.ok, true);
+  assert.equal(restored.payload.periods.length, 1);
+  assert.equal(restored.payload.dailyLogs.length, 1);
+  assert.equal(restored.payload.dailyLogs[0].bbtTemp, 36.42);
+  assert.equal(restored.payload.dailyLogs[0].bloodColor, BloodColor.NONE);
+  assert.equal(restored.payload.dailyLogs[0].waterCups, 0);
+  assert.equal(restored.payload.settings.defaultCycleLength, 31);
+  assert.equal(restored.payload.settings.privacyLockEnabled, true);
+  assert.equal(restored.payload.settings.pinHash, 'keep_hash');
+});
+
+test('隐私红线与版本升级零丢数据工程铁律（库名冻结、S2 加密、原生热备、单事务原子写与防误删）', () => {
+  const appCfg = readJson('AppScope/app.json5');
+  assert.equal(appCfg.app.bundleName, 'com.puremoon.cycletracker', 'bundleName 必须永久固定以确保覆盖安装保留沙箱');
+  assert.ok(typeof appCfg.app.versionCode === 'number' && appCfg.app.versionCode >= 1000000);
+
   const mod = readJson('entry/src/main/module.json5');
+  assert.equal(mod.module.installationFree, false, 'installationFree 必须保持 false 避免作为临时免安装服务清除数据');
   const perms = (mod.module.requestPermissions || []).map(p => p.name);
   assert.equal(perms.includes('ohos.permission.INTERNET'), false);
   assert.equal(perms.includes('ohos.permission.GET_NETWORK_INFO'), false);
 
+  const migCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/SchemaMigrationPlan.ets'), 'utf8');
+  assert.ok(migCode.includes('water_cups') && migCode.includes('folic_acid') && migCode.includes('weight_kg'));
+  assert.ok(migCode.includes('blood_color') && migCode.includes('blood_texture'));
+  assert.ok(migCode.includes('ALTER TABLE daily_logs ADD COLUMN'));
+
   const dbCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  const dbExecutable = dbCode.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.ok(dbCode.includes('PERMANENT_DB_NAME'));
   assert.ok(dbCode.includes('SecurityLevel.S2'));
   assert.ok(dbCode.includes('encrypt: true'));
-  assert.ok(dbCode.includes('water_cups') && dbCode.includes('folic_acid') && dbCode.includes('weight_kg'));
-  assert.ok(dbCode.includes('blood_color') && dbCode.includes('blood_texture'));
-  assert.ok(dbCode.includes('ALTER TABLE daily_logs ADD COLUMN'));
+  assert.ok(dbCode.includes('PRAGMA table_info('), 'CycleDatabase 必须先通过 PRAGMA table_info 检查列再执行增量 ALTER');
+  assert.ok(dbCode.includes('db.backup(') && dbCode.includes('db.restore('), 'CycleDatabase 必须具备升级前原生 backup 与损坏自愈 restore');
+  assert.ok(dbCode.includes('db.version ='), 'CycleDatabase 必须按步推进 RdbStore.version');
+  assert.ok(dbCode.includes('replaceAllDataAtomically('), 'CycleDatabase 必须提供单事务双表原子替换');
+  assert.ok(dbCode.includes('isColumnNull('), 'CycleDatabase 所有 ResultSet 读取必须支持 isColumnNull 判空');
+  assert.equal(dbExecutable.includes('deleteRdbStore'), false, '严禁调用 relationalStore.deleteRdbStore 清库');
+  assert.equal(/DROP\s+TABLE/i.test(dbExecutable), false, '严禁在数据库中执行 DROP TABLE');
+
+  const prefsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/SettingsStore.ets'), 'utf8');
+  const prefsExecutable = prefsCode.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.ok(prefsCode.includes('PERMANENT_PREFS_NAME'));
+  assert.ok(prefsCode.includes('KEY_SETTINGS_SCHEMA_VERSION'));
+  assert.equal(prefsExecutable.includes('.clear('), false, 'SettingsStore 严禁调用 clear() 清空旧版用户偏好');
+  assert.equal(prefsExecutable.includes('deletePreferences'), false, 'SettingsStore 严禁删除偏好文件');
+
+  const repoCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoCode.includes('replaceAllDataAtomically('), 'AppRepository 批量写入必须使用单事务原子替换');
+  assert.ok(repoCode.includes('UpgradeSafetyService.loadLatestSnapshot('), 'AppRepository 启动时应具备升级兜底快照自愈');
+  assert.ok(repoCode.includes('UpgradeSafetyService.saveLatestSnapshot('), 'AppRepository 变更数据时应刷新本机安全快照');
+  assert.ok(repoCode.includes('UpgradeSafetyService.savePreOverwriteSnapshot('), '覆盖写入前应保留旧数据快照');
+  assert.ok(repoCode.includes('UpgradeSafetyService.clearSnapshots('), '用户主动清空全部记录时应同步清理本地兜底快照');
 });
 
 test('鸿蒙原生 BackupExtensionAbility（手机克隆 + 系统整机云备份）配置与受限模块防线', () => {
@@ -690,6 +787,7 @@ test('鸿蒙原生 BackupExtensionAbility（手机克隆 + 系统整机云备份
   assert.ok(backupCode.includes('extends BackupExtensionAbility'));
   assert.ok(backupCode.includes('async onBackupEx(') && backupCode.includes('async onRestoreEx('));
   assert.ok(backupCode.includes('BackupCodec.encode') && backupCode.includes('BackupCodec.decode'));
+  assert.ok(backupCode.includes('replaceAllDataAtomically('), 'onRestoreEx 应以单事务原子写入经期与日志表');
   assert.ok(backupCode.includes('trimTrailingSlash('), 'BackupExtensionAbility 应规范化 backupDir/filesDir 尾部斜杠');
   assert.ok(backupCode.includes('saveWidgetSnapshot('), 'onRestoreEx 恢复完成后应通过纯 ArkTS 引擎预热桌面卡片快照');
   // 严格遵守 BackupExtensionAbility 受限模块导入规范，禁止引入 FormKit / ArkUI / UserAuthenticationKit / AppRepository

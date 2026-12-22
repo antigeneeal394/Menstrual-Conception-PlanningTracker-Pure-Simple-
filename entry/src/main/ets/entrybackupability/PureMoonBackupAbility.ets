@@ -125,8 +125,7 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
 
       const db: CycleDatabase = new CycleDatabase();
       await db.init(this.context);
-      await db.replaceAllPeriods(decoded.payload.periods);
-      await db.replaceAllDailyLogs(decoded.payload.dailyLogs);
+      await db.replaceAllDataAtomically(decoded.payload.periods, decoded.payload.dailyLogs);
       await settingsStore.saveSettings(decoded.payload.settings);
 
       // 使用纯 ArkTS 引擎预热新机桌面卡片缓存快照（零 FormKit/ArkUI 依赖）

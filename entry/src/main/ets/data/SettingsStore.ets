@@ -8,8 +8,10 @@ import {
   UserSettings,
   WidgetSnapshot
 } from '../model/CycleModels';
+import { DateUtil } from '../domain/DateUtil';
+import { CURRENT_SETTINGS_SCHEMA_VERSION, PERMANENT_PREFS_NAME } from '../domain/SchemaMigrationPlan';
 
-const PREFS_NAME: string = 'puremoon_settings_v1';
+const KEY_SETTINGS_SCHEMA_VERSION: string = 'settings_schema_version';
 const KEY_MODE: string = 'mode';
 const KEY_CYCLE_LEN: string = 'default_cycle_len';
 const KEY_PERIOD_LEN: string = 'default_period_len';
@@ -31,7 +33,11 @@ const KEY_WIDGET_SNAPSHOT: string = 'widget_snapshot_json';
 
 /**
  * 本地偏好存储（HarmonyOS Preferences）
- * 同时缓存桌面卡片最新快照，供 FormExtensionAbility 冷启动时秒级渲染。
+ *
+ * 版本升级防丢保障：
+ * 1. 永久固定存储文件名 PERMANENT_PREFS_NAME（puremoon_settings_v1），严禁调用 clear() 或 deletePreferences()。
+ * 2. 增量升级仅补齐新增键的默认值，绝不覆盖旧版用户的周期参数、主题配色与隐私锁凭据。
+ * 3. 所有读取均带类型校验与合法范围钳制，兼容跨版本升级与降级打开。
  */
 export class SettingsStore {
   private prefs: preferences.Preferences | null = null;
@@ -45,8 +51,9 @@ export class SettingsStore {
       await this.initPromise;
       return;
     }
-    this.initPromise = preferences.getPreferences(context, PREFS_NAME).then((p: preferences.Preferences) => {
+    this.initPromise = preferences.getPreferences(context, PERMANENT_PREFS_NAME).then(async (p: preferences.Preferences) => {
       this.prefs = p;
+      await this.migratePreferencesIfNeeded(p);
     });
     try {
       await this.initPromise;
@@ -55,11 +62,61 @@ export class SettingsStore {
     }
   }
 
+  private async migratePreferencesIfNeeded(p: preferences.Preferences): Promise<void> {
+    const currentVer: number = await this.readInt(p, KEY_SETTINGS_SCHEMA_VERSION, 0, 0, 9999);
+    if (currentVer >= CURRENT_SETTINGS_SCHEMA_VERSION) {
+      return;
+    }
+    // 非破坏性版本升级：仅在缺省键不存在时保留默认值语义，绝不清空既有键
+    await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
+    await p.flush();
+  }
+
   private requirePrefs(): preferences.Preferences {
     if (this.prefs === null) {
       throw new Error('SettingsStore is not initialized.');
     }
     return this.prefs;
+  }
+
+  private async readString(p: preferences.Preferences, key: string, fallback: string): Promise<string> {
+    try {
+      const val: preferences.ValueType = await p.get(key, fallback);
+      return typeof val === 'string' ? val : fallback;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  private async readInt(
+    p: preferences.Preferences,
+    key: string,
+    fallback: number,
+    minVal: number,
+    maxVal: number
+  ): Promise<number> {
+    try {
+      const val: preferences.ValueType = await p.get(key, fallback);
+      if (typeof val !== 'number' || Number.isNaN(val)) {
+        return fallback;
+      }
+      const rounded: number = Math.round(val);
+      if (rounded < minVal || rounded > maxVal) {
+        return fallback;
+      }
+      return rounded;
+    } catch (_err) {
+      return fallback;
+    }
+  }
+
+  private async readBool(p: preferences.Preferences, key: string, fallback: boolean): Promise<boolean> {
+    try {
+      const val: preferences.ValueType = await p.get(key, fallback);
+      return typeof val === 'boolean' ? val : fallback;
+    } catch (_err) {
+      return fallback;
+    }
   }
 
   private parsePalette(raw: string): ThemePaletteId {
@@ -99,36 +156,37 @@ export class SettingsStore {
 
   async loadSettings(): Promise<UserSettings> {
     const p: preferences.Preferences = this.requirePrefs();
-    const modeVal: string = (await p.get(KEY_MODE, TrackingMode.PERIOD)) as string;
+    const modeVal: string = await this.readString(p, KEY_MODE, TrackingMode.PERIOD);
     let mode: TrackingMode = TrackingMode.PERIOD;
     if (modeVal === TrackingMode.CONCEPTION) {
       mode = TrackingMode.CONCEPTION;
     } else if (modeVal === TrackingMode.PREGNANCY) {
       mode = TrackingMode.PREGNANCY;
     }
-    const defaultCycleLen: number = (await p.get(KEY_CYCLE_LEN, 28)) as number;
-    const defaultPeriodLen: number = (await p.get(KEY_PERIOD_LEN, 5)) as number;
-    const lutealLen: number = (await p.get(KEY_LUTEAL_LEN, 14)) as number;
-    const lockEnabled: boolean = (await p.get(KEY_LOCK_ENABLED, false)) as boolean;
-    const pinHash: string = (await p.get(KEY_PIN_HASH, '')) as string;
-    const pinSalt: string = (await p.get(KEY_PIN_SALT, '')) as string;
-    const biometric: boolean = (await p.get(KEY_BIOMETRIC, false)) as boolean;
-    const widgetMask: boolean = (await p.get(KEY_WIDGET_MASK, false)) as boolean;
-    const showFertile: boolean = (await p.get(KEY_SHOW_FERTILE, true)) as boolean;
-    const periodRemindDays: number = (await p.get(KEY_PERIOD_REMIND_DAYS, 2)) as number;
-    const ovulRemind: boolean = (await p.get(KEY_OVUL_REMIND, true)) as boolean;
-    const folicRemind: boolean = (await p.get(KEY_FOLIC_REMIND, true)) as boolean;
-    const pregLmp: string = (await p.get(KEY_PREG_LMP, '')) as string;
-    const paletteRaw: string = (await p.get(KEY_THEME_PALETTE, ThemePaletteId.CORAL)) as string;
-    const schemeRaw: string = (await p.get(KEY_COLOR_SCHEME_MODE, ColorSchemeMode.SYSTEM)) as string;
-    const calStyleRaw: string = (await p.get(KEY_CALENDAR_VIEW_STYLE, CalendarViewStyle.CLASSIC)) as string;
+    const defaultCycleLen: number = await this.readInt(p, KEY_CYCLE_LEN, 28, 20, 60);
+    const defaultPeriodLen: number = await this.readInt(p, KEY_PERIOD_LEN, 5, 2, 10);
+    const lutealLen: number = await this.readInt(p, KEY_LUTEAL_LEN, 14, 11, 16);
+    const lockEnabled: boolean = await this.readBool(p, KEY_LOCK_ENABLED, false);
+    const pinHash: string = await this.readString(p, KEY_PIN_HASH, '');
+    const pinSalt: string = await this.readString(p, KEY_PIN_SALT, '');
+    const biometric: boolean = await this.readBool(p, KEY_BIOMETRIC, false);
+    const widgetMask: boolean = await this.readBool(p, KEY_WIDGET_MASK, false);
+    const showFertile: boolean = await this.readBool(p, KEY_SHOW_FERTILE, true);
+    const periodRemindDays: number = await this.readInt(p, KEY_PERIOD_REMIND_DAYS, 2, 0, 5);
+    const ovulRemind: boolean = await this.readBool(p, KEY_OVUL_REMIND, true);
+    const folicRemind: boolean = await this.readBool(p, KEY_FOLIC_REMIND, true);
+    const pregLmpRaw: string = await this.readString(p, KEY_PREG_LMP, '');
+    const pregLmp: string = (pregLmpRaw.length === 0 || DateUtil.isValidDateString(pregLmpRaw)) ? pregLmpRaw : '';
+    const paletteRaw: string = await this.readString(p, KEY_THEME_PALETTE, ThemePaletteId.CORAL);
+    const schemeRaw: string = await this.readString(p, KEY_COLOR_SCHEME_MODE, ColorSchemeMode.SYSTEM);
+    const calStyleRaw: string = await this.readString(p, KEY_CALENDAR_VIEW_STYLE, CalendarViewStyle.CLASSIC);
 
     return new UserSettings(
       mode,
       defaultCycleLen,
       defaultPeriodLen,
       lutealLen,
-      lockEnabled,
+      lockEnabled && pinHash.length > 0 && pinSalt.length > 0,
       pinHash,
       pinSalt,
       biometric,
@@ -146,6 +204,7 @@ export class SettingsStore {
 
   async saveSettings(settings: UserSettings): Promise<void> {
     const p: preferences.Preferences = this.requirePrefs();
+    await p.put(KEY_SETTINGS_SCHEMA_VERSION, CURRENT_SETTINGS_SCHEMA_VERSION);
     await p.put(KEY_MODE, settings.mode);
     await p.put(KEY_CYCLE_LEN, settings.defaultCycleLength);
     await p.put(KEY_PERIOD_LEN, settings.defaultPeriodLength);
@@ -174,7 +233,7 @@ export class SettingsStore {
 
   async loadCachedWidgetSnapshot(): Promise<WidgetSnapshot | null> {
     const p: preferences.Preferences = this.requirePrefs();
-    const raw: string = (await p.get(KEY_WIDGET_SNAPSHOT, '')) as string;
+    const raw: string = await this.readString(p, KEY_WIDGET_SNAPSHOT, '');
     if (raw.length === 0) {
       return null;
     }

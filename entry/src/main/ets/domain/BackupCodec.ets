@@ -136,10 +136,13 @@ export class BackupCodec {
       return new BackupDecodeResult(false, `不支持的备份版本：v${version}`, null);
     }
 
+    // 历史版本备份向上兼容迁移钩子（确保 v1.0.0 导出的备份在未来任意新版均可无损恢复）
+    const normalizedRaw: RawBackupShape = BackupCodec.migrateRawShapeToLatest(raw, version);
+
     // 保留本机隐私锁状态，仅恢复业务偏好
     const restoredSettings: UserSettings = currentSettings.clone();
-    if (raw.settings !== undefined && raw.settings !== null) {
-      const rs: RawSettingsShape = raw.settings;
+    if (normalizedRaw.settings !== undefined && normalizedRaw.settings !== null) {
+      const rs: RawSettingsShape = normalizedRaw.settings;
       if (
         rs.mode === TrackingMode.CONCEPTION ||
         rs.mode === TrackingMode.PERIOD ||
@@ -195,9 +198,9 @@ export class BackupCodec {
     }
 
     const periods: PeriodRecord[] = [];
-    if (Array.isArray(raw.periods)) {
-      for (let i = 0; i < raw.periods.length; i++) {
-        const rp: RawPeriodShape = raw.periods[i];
+    if (Array.isArray(normalizedRaw.periods)) {
+      for (let i = 0; i < normalizedRaw.periods.length; i++) {
+        const rp: RawPeriodShape = normalizedRaw.periods[i];
         if (typeof rp.startDate === 'string' && DateUtil.isValidDateString(rp.startDate)) {
           const endDate: string = (typeof rp.endDate === 'string' && DateUtil.isValidDateString(rp.endDate))
             ? rp.endDate
@@ -214,9 +217,9 @@ export class BackupCodec {
 
     const logs: DailyLog[] = [];
     const seenLogDates: Set<string> = new Set<string>();
-    if (Array.isArray(raw.dailyLogs)) {
-      for (let i = 0; i < raw.dailyLogs.length; i++) {
-        const rl: RawDailyLogShape = raw.dailyLogs[i];
+    if (Array.isArray(normalizedRaw.dailyLogs)) {
+      for (let i = 0; i < normalizedRaw.dailyLogs.length; i++) {
+        const rl: RawDailyLogShape = normalizedRaw.dailyLogs[i];
         if (typeof rl.date !== 'string' || !DateUtil.isValidDateString(rl.date) || seenLogDates.has(rl.date)) {
           continue;
         }
@@ -279,14 +282,20 @@ export class BackupCodec {
     }
 
     const payload: BackupPayload = new BackupPayload(
-      version,
+      BACKUP_SCHEMA_VERSION,
       'PureMoon',
-      typeof raw.exportedAt === 'string' ? raw.exportedAt : DateUtil.todayString(),
+      typeof normalizedRaw.exportedAt === 'string' ? normalizedRaw.exportedAt : DateUtil.todayString(),
       restoredSettings,
       CycleEngine.normalizePeriods(periods),
       logs
     );
     return new BackupDecodeResult(true, '', payload);
+  }
+
+  private static migrateRawShapeToLatest(raw: RawBackupShape, _sourceVersion: number): RawBackupShape {
+    // 当前 v1 字段已全面向前兼容（缺失字段自动填充安全默认值，未知高版本字段自动忽略）；
+    // 未来新增 BACKUP_SCHEMA_VERSION >= 2 时可在此按版本号顺序做字段重命名或无损升级映射。
+    return raw;
   }
 
   private static parseThemePalette(val: string | undefined): ThemePaletteId | null {

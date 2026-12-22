@@ -1,5 +1,7 @@
 import { common } from '@kit.AbilityKit';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
+  BackupPayload,
   BloodColor,
   BloodTexture,
   CycleStats,
@@ -22,7 +24,11 @@ import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 import { CycleDatabase } from './CycleDatabase';
 import { BackupExportResult, BackupImportReadResult, FileBackupService } from './FileBackupService';
 import { SettingsStore } from './SettingsStore';
+import { UpgradeSafetyService } from './UpgradeSafetyService';
 import { WidgetSyncService } from '../service/WidgetSyncService';
+
+const LOG_DOMAIN: number = 0x1024;
+const LOG_TAG: string = 'PureMoonRepo';
 
 export class ImportOutcome {
   ok: boolean;
@@ -38,13 +44,14 @@ export class ImportOutcome {
 
 /**
  * 素月全局离线数据仓库
- * 协调加密 RDB 数据库、Preferences 偏好设置、周期引擎计算与鸿蒙桌面卡片实时刷新。
+ * 协调加密 RDB 数据库、Preferences 偏好设置、版本升级安全快照守卫、周期引擎计算与鸿蒙桌面卡片实时刷新。
  */
 export class AppRepository {
   private static instance: AppRepository | null = null;
 
   private db: CycleDatabase = new CycleDatabase();
   private settingsStore: SettingsStore = new SettingsStore();
+  private appContext: common.Context | null = null;
   private initialized: boolean = false;
   private initPromise: Promise<void> | null = null;
 
@@ -77,9 +84,31 @@ export class AppRepository {
   }
 
   private async performInit(context: common.Context): Promise<void> {
+    this.appContext = context.getApplicationContext();
     await this.db.init(context);
     await this.settingsStore.init(context);
     await this.reloadFromStorage();
+
+    // 异常兜底自愈：若数据库意外为空但本机私有沙箱存在升级安全快照（非用户主动清空），自动无损恢复
+    if (this.periods.length === 0 && this.logs.length === 0) {
+      const guardPayload: BackupPayload | null = UpgradeSafetyService.loadLatestSnapshot(this.appContext, this.settings);
+      if (guardPayload !== null) {
+        hilog.warn(
+          LOG_DOMAIN,
+          LOG_TAG,
+          'Unexpected empty DB detected; self-healing %{public}d periods and %{public}d logs from safety snapshot.',
+          guardPayload.periods.length,
+          guardPayload.dailyLogs.length
+        );
+        await this.db.replaceAllDataAtomically(guardPayload.periods, guardPayload.dailyLogs);
+        await this.settingsStore.saveSettings(guardPayload.settings);
+        await this.reloadFromStorage();
+      }
+    } else {
+      // 有真实数据时刷新最新升级安全快照，确保任意时刻版本覆盖升级均有兜底
+      UpgradeSafetyService.saveLatestSnapshot(this.appContext, this.settings, this.periods, this.logs);
+    }
+
     this.initialized = true;
   }
 
@@ -92,6 +121,10 @@ export class AppRepository {
 
   isInitialized(): boolean {
     return this.initialized;
+  }
+
+  getDbSchemaVersion(): number {
+    return this.db.getSchemaVersion();
   }
 
   getPeriods(): PeriodRecord[] {
@@ -155,20 +188,34 @@ export class AppRepository {
   }
 
   async startPeriod(date: string): Promise<void> {
-    this.periods = CycleEngine.startPeriodOnDate(this.periods, date, this.settings.defaultPeriodLength);
-    await this.db.replaceAllPeriods(this.periods);
+    const nextPeriods: PeriodRecord[] = CycleEngine.startPeriodOnDate(
+      this.periods,
+      date,
+      this.settings.defaultPeriodLength
+    );
+    await this.db.replaceAllPeriods(nextPeriods);
+    this.periods = nextPeriods;
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
   async endPeriod(date: string): Promise<void> {
-    this.periods = CycleEngine.endPeriodOnDate(this.periods, date);
-    await this.db.replaceAllPeriods(this.periods);
+    const nextPeriods: PeriodRecord[] = CycleEngine.endPeriodOnDate(this.periods, date);
+    await this.db.replaceAllPeriods(nextPeriods);
+    this.periods = nextPeriods;
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
   async togglePeriodDay(date: string): Promise<void> {
-    this.periods = CycleEngine.togglePeriodDay(this.periods, date, this.settings.defaultPeriodLength);
-    await this.db.replaceAllPeriods(this.periods);
+    const nextPeriods: PeriodRecord[] = CycleEngine.togglePeriodDay(
+      this.periods,
+      date,
+      this.settings.defaultPeriodLength
+    );
+    await this.db.replaceAllPeriods(nextPeriods);
+    this.periods = nextPeriods;
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
@@ -179,8 +226,10 @@ export class AppRepository {
         remaining.push(this.periods[i]);
       }
     }
-    this.periods = CycleEngine.normalizePeriods(remaining);
-    await this.db.replaceAllPeriods(this.periods);
+    const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(remaining);
+    await this.db.replaceAllPeriods(nextPeriods);
+    this.periods = nextPeriods;
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
@@ -195,6 +244,7 @@ export class AppRepository {
       this.logMap.delete(copy.date);
     }
     this.rebuildLogsArrayFromMap();
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
@@ -234,8 +284,10 @@ export class AppRepository {
   }
 
   async updateSettings(next: UserSettings): Promise<void> {
-    this.settings = next.clone();
-    await this.settingsStore.saveSettings(this.settings);
+    const copy: UserSettings = next.clone();
+    await this.settingsStore.saveSettings(copy);
+    this.settings = copy;
+    this.persistSafetySnapshot();
     await this.syncWidgets();
   }
 
@@ -278,14 +330,18 @@ export class AppRepository {
       return new ImportOutcome(false, false, decoded.errorMessage);
     }
 
+    // 覆盖前自动保留旧数据保护快照，且使用单事务原子写入两张表，落盘成功后再更新内存态
+    if (this.appContext !== null) {
+      UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
+    }
+    await this.db.replaceAllDataAtomically(decoded.payload.periods, decoded.payload.dailyLogs);
+    await this.settingsStore.saveSettings(decoded.payload.settings);
+
     this.periods = decoded.payload.periods;
     this.logs = decoded.payload.dailyLogs;
     this.rebuildLogMap();
     this.settings = decoded.payload.settings;
-
-    await this.db.replaceAllPeriods(this.periods);
-    await this.db.replaceAllDailyLogs(this.logs);
-    await this.settingsStore.saveSettings(this.settings);
+    this.persistSafetySnapshot();
     await this.syncWidgets();
 
     return new ImportOutcome(
@@ -296,10 +352,14 @@ export class AppRepository {
   }
 
   async clearAllData(): Promise<void> {
+    await this.db.clearAllRecords();
+    if (this.appContext !== null) {
+      // 用户显式清空数据时同步清除本地兜底快照，确保私密记录彻底抹除
+      UpgradeSafetyService.clearSnapshots(this.appContext);
+    }
     this.periods = [];
     this.logs = [];
     this.logMap.clear();
-    await this.db.clearAllRecords();
     await this.syncWidgets();
   }
 
@@ -390,12 +450,15 @@ export class AppRepository {
       ));
     }
 
-    this.periods = CycleEngine.normalizePeriods(demoPeriods);
+    const normalizedDemo: PeriodRecord[] = CycleEngine.normalizePeriods(demoPeriods);
+    if (this.appContext !== null) {
+      UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
+    }
+    await this.db.replaceAllDataAtomically(normalizedDemo, demoLogs);
+
+    this.periods = normalizedDemo;
     this.logs = demoLogs;
     this.rebuildLogMap();
-
-    await this.db.replaceAllPeriods(this.periods);
-    await this.db.replaceAllDailyLogs(this.logs);
 
     const nextSettings: UserSettings = this.settings.clone();
     nextSettings.mode = TrackingMode.CONCEPTION;
@@ -417,6 +480,17 @@ export class AppRepository {
     await this.settingsStore.saveWidgetSnapshot(snapshot);
     const formIds: string[] = await this.db.loadAllFormIds();
     await WidgetSyncService.pushToForms(formIds, snapshot);
+  }
+
+  private persistSafetySnapshot(): void {
+    if (this.appContext === null) {
+      return;
+    }
+    if (this.periods.length === 0 && this.logs.length === 0) {
+      UpgradeSafetyService.clearSnapshots(this.appContext);
+      return;
+    }
+    UpgradeSafetyService.saveLatestSnapshot(this.appContext, this.settings, this.periods, this.logs);
   }
 
   private rebuildLogMap(): void {

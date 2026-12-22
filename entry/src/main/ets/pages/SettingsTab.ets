@@ -632,6 +632,11 @@ export struct SettingsTab {
               .fontSize(11)
               .fontColor(this.theme.inkSecondary)
               .lineHeight(17)
+            Text('版本覆盖更新保护：固定 S2 库名与版本号事务增量迁移（Schema v3），升级前自动快照并支持异常自愈，更新不丢记录。')
+              .fontSize(11)
+              .fontColor(this.theme.sageDeep)
+              .lineHeight(17)
+              .padding({ top: 2 })
           }
           .width('100%')
           .padding(12)
