@@ -226,6 +226,7 @@ export struct PrivacyLockOverlay {
               .padding(0)
               .backgroundColor(this.theme.sageSoft)
               .border({ width: 1, color: this.theme.sageTint })
+              .accessibilityText('使用指纹或面容解锁')
               .onClick(() => {
                 this.triggerBiometric();
               })
@@ -259,6 +260,7 @@ export struct PrivacyLockOverlay {
             .padding(0)
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
+            .accessibilityText('删除一位密码')
             .onClick(() => {
               this.onBackspace();
             })

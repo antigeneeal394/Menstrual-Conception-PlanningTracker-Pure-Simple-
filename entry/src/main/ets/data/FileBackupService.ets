@@ -64,14 +64,15 @@ export class FileBackupService {
       try {
         fileIo.writeSync(file.fd, jsonContent);
       } finally {
-        fileIo.closeSync(file);
+        LocalFileUtil.safeClose(file);
       }
 
       return new BackupExportResult(true, false, '备份已安全导出到本地文件', targetUri);
     } catch (error) {
       const err: BusinessError = error as BusinessError;
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'Export failed: %{public}d %{public}s', err.code, err.message);
-      return new BackupExportResult(false, false, `导出失败：${err.message}`);
+      const msg: string = err.message !== undefined ? err.message : '请稍后重试';
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'Export failed: %{public}d %{public}s', err.code ?? -1, msg);
+      return new BackupExportResult(false, false, `导出失败：${msg}`);
     }
   }
 
@@ -95,7 +96,7 @@ export class FileBackupService {
       try {
         text = LocalFileUtil.readUtf8FromFd(file.fd);
       } finally {
-        fileIo.closeSync(file);
+        LocalFileUtil.safeClose(file);
       }
 
       if (text.length === 0) {
@@ -104,8 +105,9 @@ export class FileBackupService {
       return new BackupImportReadResult(true, false, '读取成功', text);
     } catch (error) {
       const err: BusinessError = error as BusinessError;
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'Import read failed: %{public}d %{public}s', err.code, err.message);
-      return new BackupImportReadResult(false, false, `读取备份失败：${err.message}`);
+      const msg: string = err.message !== undefined ? err.message : '请稍后重试';
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'Import read failed: %{public}d %{public}s', err.code ?? -1, msg);
+      return new BackupImportReadResult(false, false, `读取备份失败：${msg}`);
     }
   }
 }

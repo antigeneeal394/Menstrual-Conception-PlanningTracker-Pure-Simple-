@@ -61,6 +61,11 @@ export default class CycleFormAbility extends FormExtensionAbility {
     return WidgetSyncService.createBindingData(placeholder);
   }
 
+  onCastToNormalForm(formId: string): void {
+    hilog.info(LOG_DOMAIN, LOG_TAG, 'onCastToNormalForm formId=%{public}s', formId);
+    this.refreshSingleForm(formId, '2*2', true);
+  }
+
   onUpdateForm(formId: string): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'onUpdateForm formId=%{public}s', formId);
     this.refreshSingleForm(formId, '2*2', false);

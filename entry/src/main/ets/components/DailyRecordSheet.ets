@@ -261,6 +261,7 @@ export struct DailyRecordSheet {
           })
       }
       .width('100%')
+      .constraintSize({ maxWidth: 600 })
       .padding({ left: 20, right: 20, top: 14, bottom: 12 })
       .border({ width: { bottom: 1 }, color: this.theme.divider })
 
@@ -773,10 +774,13 @@ export struct DailyRecordSheet {
           SheetSectionTitle({ title: '私密备注' })
           TextArea({ placeholder: '记录今日感受、经血观察、饮食或医生建议（仅保存在本机）', text: this.note })
             .width('100%')
-            .height(78)
+            .height(84)
             .fontSize(13)
             .fontColor(this.theme.inkPrimary)
             .placeholderColor(this.theme.inkMuted)
+            .caretColor(this.theme.coral)
+            .maxLength(500)
+            .showCounter(true, { thresholdPercentage: 80, highlightBorder: true })
             .backgroundColor(this.theme.bgCard)
             .borderRadius(AppMetrics.RADIUS_MD)
             .border({ width: 1, color: this.theme.borderLight })
@@ -786,13 +790,18 @@ export struct DailyRecordSheet {
 
           Blank().height(28)
         }
+        .width('100%')
+        .constraintSize({ maxWidth: 600 })
         .padding({ left: 20, right: 20, bottom: 16 })
       }
+      .width('100%')
       .layoutWeight(1)
+      .align(Alignment.Top)
       .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')
     .backgroundColor(this.theme.bgCanvas)
+    .alignItems(HorizontalAlign.Center)
   }
 }

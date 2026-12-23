@@ -101,7 +101,7 @@ export class LocalFileUtil {
     }
   }
 
-  private static safeClose(file: fileIo.File): void {
+  static safeClose(file: fileIo.File): void {
     try {
       fileIo.closeSync(file);
     } catch (_err) {

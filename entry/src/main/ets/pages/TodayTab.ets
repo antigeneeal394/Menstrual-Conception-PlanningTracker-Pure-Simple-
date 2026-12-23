@@ -514,6 +514,7 @@ export struct TodayTab {
             .padding(0)
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
+            .accessibilityText('减少一杯饮水')
             .onClick(() => {
               this.onAdjustWater(-1);
             })
@@ -667,10 +668,13 @@ export struct TodayTab {
         .justifyContent(FlexAlign.Center)
         .padding({ top: 8, bottom: 18 })
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 600 })
       .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 8 })
     }
     .width('100%')
     .height('100%')
+    .align(Alignment.Top)
     .backgroundColor(this.theme.bgCanvas)
     .scrollBar(BarState.Off)
   }

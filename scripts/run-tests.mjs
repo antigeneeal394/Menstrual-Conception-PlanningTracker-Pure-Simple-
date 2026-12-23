@@ -1262,13 +1262,63 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
     assert.ok(new RegExp(`^${prop}$`, 'm').test(obfText), `obfuscation-rules.txt 缺少必保字段: ${prop}`);
   }
 
-  // 4. 版本号同步与健康类参考免责声明校验
+  // 4. 版本号同步、AppScope bundleType/本地化与健康类参考免责声明校验
   const appCfg = readJson('AppScope/app.json5');
+  assert.equal(appCfg.app.bundleType, 'app', 'AppScope/app.json5 必须显式声明 bundleType: "app"');
+  const appZhStrings = new Set(readJson('AppScope/resources/zh_CN/element/string.json').string.map(s => s.name));
+  assert.ok(appZhStrings.has('app_name'), 'AppScope/resources/zh_CN/element/string.json 须包含 app_name');
+
   const entryPkg = readJson('entry/oh-package.json5');
   assert.equal(entryPkg.version, appCfg.app.versionName, 'entry/oh-package.json5 version 须与 AppScope/app.json5 versionName 一致');
   const settingsCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
   assert.ok(settingsCode.includes(`PureMoon v${appCfg.app.versionName}`), 'SettingsTab.ets 页脚版本号须与 app.json5 一致');
   assert.ok(settingsCode.includes('不作为避孕或医疗诊断依据'), 'SettingsTab.ets 须包含健康类参考免责声明');
+  assert.ok(settingsCode.includes('隐私声明与权限说明') && settingsCode.includes('onOpenPrivacyStatement'), 'SettingsTab.ets 须提供应用内隐私声明入口');
+
+  // 5. 华为开发规范：动态安全区监听配对注销（WindowListenerNotOff）、后台即时隐私锁、返回手势、宽屏/平板适配、无障碍与表单上限
+  const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  assert.ok(abilityCode.includes("win.on('avoidAreaChange'") && abilityCode.includes(".off('avoidAreaChange'"), 'EntryAbility 须注册 avoidAreaChange 并在销毁时配对 off 注销');
+  const onBgIdx = abilityCode.indexOf('onBackground(): void');
+  assert.ok(onBgIdx > 0 && abilityCode.slice(onBgIdx).includes("AppStorage.setOrCreate('appLocked', true)"), 'EntryAbility.onBackground() 在开启隐私锁时应立即锁定防多任务缩略图泄露');
+
+  const indexCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(indexCode.includes('onBackPress(): boolean'), 'Index.ets 须实现 onBackPress 优雅关闭抽屉/设置锁遮罩');
+  assert.ok(indexCode.includes('PrivacyStatementSheet') && indexCode.includes('showPrivacySheet'), 'Index.ets 须挂载应用内离线隐私声明抽屉');
+
+  const privacySheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
+  assert.ok(privacySheetCode.includes('ohos.permission.ACCESS_BIOMETRIC') && privacySheetCode.includes('不构成任何医疗诊断'), 'PrivacyStatementSheet 须清晰披露权限用途与非医疗免责声明');
+
+  const formAbilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryformability/CycleFormAbility.ets'), 'utf8');
+  assert.ok(formAbilityCode.includes('onCastToNormalForm('), 'CycleFormAbility 须实现 onCastToNormalForm 生命周期回调');
+
+  const bioCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/BiometricAuthService.ets'), 'utf8');
+  assert.ok(bioCode.includes('authInFlight'), 'BiometricAuthService 须具备防重入锁避免并发认证冲突');
+
+  const fileBackupCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/FileBackupService.ets'), 'utf8');
+  assert.equal(fileBackupCode.includes('fileIo.closeSync('), false, 'FileBackupService 应使用 LocalFileUtil.safeClose 避免 finally 裸调 @throws closeSync');
+
+  const sheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
+  assert.ok(sheetCode.includes('.maxLength(500)') && sheetCode.includes('.showCounter(true'), 'DailyRecordSheet 备注输入框须配置 maxLength(500) 与字数计数');
+
+  for (const tabRel of [
+    'entry/src/main/ets/pages/TodayTab.ets',
+    'entry/src/main/ets/pages/CalendarTab.ets',
+    'entry/src/main/ets/pages/InsightsTab.ets',
+    'entry/src/main/ets/pages/SettingsTab.ets'
+  ]) {
+    const tabCode = fs.readFileSync(path.join(ROOT, tabRel), 'utf8');
+    assert.ok(tabCode.includes('maxWidth: 600'), `${tabRel} 须配置 maxWidth: 600 适配平板/折叠屏宽屏展示`);
+  }
+
+  for (const a11yRel of [
+    'entry/src/main/ets/pages/TodayTab.ets',
+    'entry/src/main/ets/pages/SettingsTab.ets',
+    'entry/src/main/ets/components/MonthCalendarView.ets',
+    'entry/src/main/ets/components/PrivacyLockOverlay.ets'
+  ]) {
+    const a11yCode = fs.readFileSync(path.join(ROOT, a11yRel), 'utf8');
+    assert.ok(a11yCode.includes('.accessibilityText('), `${a11yRel} 图标按钮须补充 accessibilityText 无障碍播报文案`);
+  }
 });
 
 fs.rmSync(tempDir, { recursive: true, force: true });

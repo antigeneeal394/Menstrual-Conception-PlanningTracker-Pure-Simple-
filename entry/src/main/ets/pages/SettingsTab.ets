@@ -63,6 +63,7 @@ struct ParamStepperRow {
         .padding(0)
         .backgroundColor(this.theme.bgSoft)
         .border({ width: 1.2, color: this.theme.borderStrong })
+        .accessibilityText(`减少${this.title}`)
         .onClick(() => {
           this.onMinus();
         })
@@ -88,6 +89,7 @@ struct ParamStepperRow {
         .padding(0)
         .backgroundColor(this.theme.bgSoft)
         .border({ width: 1.2, color: this.theme.borderStrong })
+        .accessibilityText(`增加${this.title}`)
         .onClick(() => {
           this.onPlus();
         })
@@ -120,6 +122,7 @@ export struct SettingsTab {
   onExportBackup: () => void = () => {};
   onImportBackup: () => void = () => {};
   onRequestClearAll: () => void = () => {};
+  onOpenPrivacyStatement: () => void = () => {};
 
   private updateCycleParam(field: string, delta: number): void {
     const next: UserSettings = this.settings.clone();
@@ -699,6 +702,37 @@ export struct SettingsTab {
         .borderRadius(AppMetrics.RADIUS_LG)
         .border({ width: 1, color: this.theme.borderLight })
 
+        // 隐私合规声明与权限说明入口（华为应用市场合规透明展示）
+        Row({ space: 10 }) {
+          Column({ space: 2 }) {
+            Text('隐私声明与权限说明')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme.inkPrimary)
+            Text('查看纯离线加密存储承诺、权限用途与健康参考须知')
+              .fontSize(11)
+              .fontColor(this.theme.inkMuted)
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+
+          Text('查看 ›')
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme.sageDeep)
+            .padding({ left: 8, right: 2, top: 6, bottom: 6 })
+        }
+        .width('100%')
+        .constraintSize({ minHeight: 52 })
+        .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        .backgroundColor(this.theme.bgCard)
+        .borderRadius(AppMetrics.RADIUS_LG)
+        .border({ width: 1, color: this.theme.borderLight })
+        .alignItems(VerticalAlign.Center)
+        .onClick(() => {
+          this.onOpenPrivacyStatement();
+        })
+
         Column({ space: 4 }) {
           Text('周期预测与受孕几率估算基于本机记录，仅供参考，不作为避孕或医疗诊断依据')
             .fontSize(11)
@@ -717,10 +751,13 @@ export struct SettingsTab {
         .padding({ left: 8, right: 8, top: 4, bottom: 20 })
         .alignItems(HorizontalAlign.Center)
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 600 })
       .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 8 })
     }
     .width('100%')
     .height('100%')
+    .align(Alignment.Top)
     .backgroundColor(this.theme.bgCanvas)
     .scrollBar(BarState.Off)
   }

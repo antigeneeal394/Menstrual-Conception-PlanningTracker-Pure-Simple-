@@ -1,6 +1,7 @@
 {
   "app": {
     "bundleName": "com.puremoon.cycletracker",
+    "bundleType": "app",
     "vendor": "puremoon",
     "versionCode": 1000000,
     "versionName": "1.0.0",

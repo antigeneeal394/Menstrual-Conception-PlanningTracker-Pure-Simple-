@@ -367,10 +367,13 @@ export struct InsightsTab {
 
         Blank().height(18)
       }
+      .width('100%')
+      .constraintSize({ maxWidth: 600 })
       .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 8 })
     }
     .width('100%')
     .height('100%')
+    .align(Alignment.Top)
     .backgroundColor(this.theme.bgCanvas)
     .scrollBar(BarState.Off)
   }

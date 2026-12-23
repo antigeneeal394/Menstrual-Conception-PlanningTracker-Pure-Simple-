@@ -433,6 +433,7 @@ export struct MonthCalendarView {
           .padding(0)
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
+          .accessibilityText(this.viewStyle === CalendarViewStyle.WEEK_CARDS ? '上一周' : '上个月')
           .onClick(() => {
             if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
               this.onPrevWeek();
@@ -465,6 +466,7 @@ export struct MonthCalendarView {
           .padding(0)
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
+          .accessibilityText(this.viewStyle === CalendarViewStyle.WEEK_CARDS ? '下一周' : '下个月')
           .onClick(() => {
             if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
               this.onNextWeek();

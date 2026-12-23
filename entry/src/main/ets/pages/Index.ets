@@ -19,6 +19,7 @@ import { BiometricAuthService } from '../service/BiometricAuthService';
 import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
 import { DailyRecordSheet } from '../components/DailyRecordSheet';
 import { PinOverlayMode, PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
+import { PrivacyStatementSheet } from '../components/PrivacyStatementSheet';
 import { TodayTab } from './TodayTab';
 import { CalendarTab } from './CalendarTab';
 import { InsightsTab } from './InsightsTab';
@@ -77,6 +78,9 @@ struct Index {
   @State sheetInitialPeriod: boolean = false;
   @State sheetInitialLog: DailyLog = new DailyLog('');
 
+  // 应用内隐私声明与权限说明抽屉状态
+  @State showPrivacySheet: boolean = false;
+
   // PIN 设置/关闭弹窗状态
   @State pinOverlayVisible: boolean = false;
   @State pinOverlayMode: PinOverlayMode = PinOverlayMode.SETUP;
@@ -94,8 +98,26 @@ struct Index {
     if (this.appLocked) {
       // 锁屏时立即关闭底部模态抽屉，避免 bindSheet 层级高于页面 Stack 导致隐私泄露
       this.showRecordSheet = false;
+      this.showPrivacySheet = false;
       this.pinOverlayVisible = false;
     }
+  }
+
+  onBackPress(): boolean {
+    // 优先关闭非锁屏浮层/抽屉，不直接退出应用；锁屏态交由系统退回桌面，绝不绕过解锁
+    if (this.pinOverlayVisible) {
+      this.pinOverlayVisible = false;
+      return true;
+    }
+    if (this.showPrivacySheet) {
+      this.showPrivacySheet = false;
+      return true;
+    }
+    if (this.showRecordSheet) {
+      this.showRecordSheet = false;
+      return true;
+    }
+    return false;
   }
 
   async aboutToAppear(): Promise<void> {
@@ -106,17 +128,21 @@ struct Index {
     this.selectedDate = this.today;
     this.biometricAvailable = BiometricAuthService.isBiometricAvailable();
 
-    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    if (!this.repo.isInitialized()) {
-      await this.repo.init(ctx);
-    }
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      if (!this.repo.isInitialized()) {
+        await this.repo.init(ctx);
+      }
 
-    ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
-    this.refreshViewState();
-    if (this.settings.privacyLockEnabled) {
-      this.appLocked = true;
+      ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
+      this.refreshViewState();
+      if (this.settings.privacyLockEnabled) {
+        this.appLocked = true;
+      }
+      this.applyPendingTab();
+    } catch (_err) {
+      this.showToast('初始化本地存储异常，请重启应用');
     }
-    this.applyPendingTab();
   }
 
   onPageShow(): void {
@@ -175,94 +201,132 @@ struct Index {
   }
 
   private openSheetForDate(date: string): void {
+    this.showPrivacySheet = false;
     this.sheetDate = date;
     this.sheetInitialPeriod = this.repo.isRecordedPeriodDate(date);
     this.sheetInitialLog = this.repo.getLogForDate(date);
     this.showRecordSheet = true;
   }
 
+  private openPrivacyStatement(): void {
+    this.showRecordSheet = false;
+    this.showPrivacySheet = true;
+  }
+
   private async handlePeriodQuickAction(): Promise<void> {
-    if (this.summary.isInPeriod) {
-      await this.repo.endPeriod(this.today);
-      this.showToast('已标记今日经期结束，辛苦啦');
-    } else {
-      await this.repo.startPeriod(this.today);
-      this.showToast('已记录经期开始，注意保暖休息');
+    try {
+      if (this.summary.isInPeriod) {
+        await this.repo.endPeriod(this.today);
+        this.showToast('已标记今日经期结束，辛苦啦');
+      } else {
+        await this.repo.startPeriod(this.today);
+        this.showToast('已记录经期开始，注意保暖休息');
+      }
+      this.refreshViewState();
+    } catch (_err) {
+      this.showToast('保存失败，请稍后重试');
     }
-    this.refreshViewState();
   }
 
   private async handleSaveDailySheet(isPeriod: boolean, log: DailyLog): Promise<void> {
-    const wasPeriod: boolean = this.repo.isRecordedPeriodDate(log.date);
-    if (isPeriod !== wasPeriod) {
-      await this.repo.togglePeriodDay(log.date);
+    try {
+      const wasPeriod: boolean = this.repo.isRecordedPeriodDate(log.date);
+      if (isPeriod !== wasPeriod) {
+        await this.repo.togglePeriodDay(log.date);
+      }
+      await this.repo.saveDailyLog(log);
+      this.showRecordSheet = false;
+      this.refreshViewState();
+      this.showToast('记录已本地加密保存');
+    } catch (_err) {
+      this.showToast('保存失败，请稍后重试');
     }
-    await this.repo.saveDailyLog(log);
-    this.showRecordSheet = false;
-    this.refreshViewState();
-    this.showToast('记录已本地加密保存');
   }
 
   private async handleSwitchMode(mode: TrackingMode): Promise<void> {
     if (this.settings.mode === mode) {
       return;
     }
-    const next: UserSettings = this.settings.clone();
-    next.mode = mode;
-    if (mode === TrackingMode.PREGNANCY && next.pregnancyLmpDate.length === 0) {
-      const periods: PeriodRecord[] = this.repo.getPeriods();
-      if (periods.length > 0) {
-        next.pregnancyLmpDate = periods[periods.length - 1].startDate;
-      } else {
-        next.pregnancyLmpDate = DateUtil.addDays(this.today, -42);
+    try {
+      const next: UserSettings = this.settings.clone();
+      next.mode = mode;
+      if (mode === TrackingMode.PREGNANCY && next.pregnancyLmpDate.length === 0) {
+        const periods: PeriodRecord[] = this.repo.getPeriods();
+        if (periods.length > 0) {
+          next.pregnancyLmpDate = periods[periods.length - 1].startDate;
+        } else {
+          next.pregnancyLmpDate = DateUtil.addDays(this.today, -42);
+        }
       }
+      await this.repo.updateSettings(next);
+      this.refreshViewState();
+      let msg: string = '已切换至经期守护模式';
+      if (mode === TrackingMode.CONCEPTION) {
+        msg = '已切换至科学备孕模式';
+      } else if (mode === TrackingMode.PREGNANCY) {
+        msg = '已开启好孕守护模式，祝平安顺遂';
+      }
+      this.showToast(msg);
+    } catch (_err) {
+      this.showToast('模式切换失败，请稍后重试');
     }
-    await this.repo.updateSettings(next);
-    this.refreshViewState();
-    let msg: string = '已切换至经期守护模式';
-    if (mode === TrackingMode.CONCEPTION) {
-      msg = '已切换至科学备孕模式';
-    } else if (mode === TrackingMode.PREGNANCY) {
-      msg = '已开启好孕守护模式，祝平安顺遂';
-    }
-    this.showToast(msg);
   }
 
   private async handleAdjustTodayWater(delta: number): Promise<void> {
-    const updated: DailyLog = await this.repo.adjustWaterCups(this.today, delta);
-    this.refreshViewState();
-    if (delta > 0 && updated.waterCups === 8) {
-      this.showToast('太棒了！今日 8 杯温水目标已达成');
+    try {
+      const updated: DailyLog = await this.repo.adjustWaterCups(this.today, delta);
+      this.refreshViewState();
+      if (delta > 0 && updated.waterCups === 8) {
+        this.showToast('太棒了！今日 8 杯温水目标已达成');
+      }
+    } catch (_err) {
+      this.showToast('保存饮水记录失败，请重试');
     }
   }
 
   private async handleToggleTodayFolic(): Promise<void> {
-    const updated: DailyLog = await this.repo.toggleFolicAcid(this.today);
-    this.refreshViewState();
-    this.showToast(updated.folicAcidTaken ? '今日叶酸已打卡' : '已取消今日叶酸打卡');
+    try {
+      const updated: DailyLog = await this.repo.toggleFolicAcid(this.today);
+      this.refreshViewState();
+      this.showToast(updated.folicAcidTaken ? '今日叶酸已打卡' : '已取消今日叶酸打卡');
+    } catch (_err) {
+      this.showToast('保存叶酸记录失败，请重试');
+    }
   }
 
   private async handleQuickFlowPain(flowLevel: number, painLevel: number): Promise<void> {
-    await this.repo.quickUpdateFlowPain(this.today, flowLevel, painLevel);
-    this.refreshViewState();
-    this.showToast('已更新今日经期状态');
+    try {
+      await this.repo.quickUpdateFlowPain(this.today, flowLevel, painLevel);
+      this.refreshViewState();
+      this.showToast('已更新今日经期状态');
+    } catch (_err) {
+      this.showToast('保存失败，请稍后重试');
+    }
   }
 
   private async handleQuickBlood(bloodColor: BloodColor, bloodTexture: BloodTexture): Promise<void> {
-    await this.repo.quickUpdateBlood(this.today, bloodColor, bloodTexture);
-    this.refreshViewState();
-    this.showToast('已更新今日经血记录');
+    try {
+      await this.repo.quickUpdateBlood(this.today, bloodColor, bloodTexture);
+      this.refreshViewState();
+      this.showToast('已更新今日经血记录');
+    } catch (_err) {
+      this.showToast('保存失败，请稍后重试');
+    }
   }
 
   private async handleUpdateSettings(next: UserSettings): Promise<void> {
-    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
-      next.colorSchemeMode !== this.settings.colorSchemeMode;
-    if (themeChanged) {
-      ThemeRuntimeService.applySettings(ctx, next, ctx.config.colorMode);
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
+        next.colorSchemeMode !== this.settings.colorSchemeMode;
+      if (themeChanged) {
+        ThemeRuntimeService.applySettings(ctx, next, ctx.config.colorMode);
+      }
+      await this.repo.updateSettings(next);
+      this.refreshViewState();
+    } catch (_err) {
+      this.showToast('设置保存失败，请稍后重试');
     }
-    await this.repo.updateSettings(next);
-    this.refreshViewState();
   }
 
   private shiftCalendarMonth(delta: number): void {
@@ -289,21 +353,25 @@ struct Index {
     if (this.settings.calendarViewStyle === style) {
       return;
     }
-    if (style === CalendarViewStyle.WEEK_CARDS) {
-      const selParts: DateParts = DateUtil.parseDateParts(this.selectedDate.length > 0 ? this.selectedDate : this.today);
-      if (selParts.year !== this.calYear || selParts.month !== this.calMonth) {
-        const todayParts: DateParts = DateUtil.parseDateParts(this.today);
-        if (todayParts.year === this.calYear && todayParts.month === this.calMonth) {
-          this.selectedDate = this.today;
-        } else {
-          this.selectedDate = DateUtil.formatDateParts(this.calYear, this.calMonth, 1);
+    try {
+      if (style === CalendarViewStyle.WEEK_CARDS) {
+        const selParts: DateParts = DateUtil.parseDateParts(this.selectedDate.length > 0 ? this.selectedDate : this.today);
+        if (selParts.year !== this.calYear || selParts.month !== this.calMonth) {
+          const todayParts: DateParts = DateUtil.parseDateParts(this.today);
+          if (todayParts.year === this.calYear && todayParts.month === this.calMonth) {
+            this.selectedDate = this.today;
+          } else {
+            this.selectedDate = DateUtil.formatDateParts(this.calYear, this.calMonth, 1);
+          }
         }
       }
+      const next: UserSettings = this.settings.clone();
+      next.calendarViewStyle = style;
+      await this.repo.updateSettings(next);
+      this.refreshViewState();
+    } catch (_err) {
+      this.showToast('日历视图切换失败，请重试');
     }
-    const next: UserSettings = this.settings.clone();
-    next.calendarViewStyle = style;
-    await this.repo.updateSettings(next);
-    this.refreshViewState();
   }
 
   private jumpCalendarToToday(): void {
@@ -316,22 +384,30 @@ struct Index {
   }
 
   private async handleExportBackup(): Promise<void> {
-    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const result: BackupExportResult = await this.repo.exportBackup(ctx);
-    if (!result.cancelled) {
-      this.showToast(result.message);
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const result: BackupExportResult = await this.repo.exportBackup(ctx);
+      if (!result.cancelled) {
+        this.showToast(result.message);
+      }
+    } catch (_err) {
+      this.showToast('导出备份失败，请稍后重试');
     }
   }
 
   private async handleImportBackup(): Promise<void> {
-    const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const outcome: ImportOutcome = await this.repo.importBackup(ctx);
-    if (outcome.ok) {
-      ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
-      this.refreshViewState();
-    }
-    if (!outcome.cancelled) {
-      this.showToast(outcome.message);
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const outcome: ImportOutcome = await this.repo.importBackup(ctx);
+      if (outcome.ok) {
+        ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
+        this.refreshViewState();
+      }
+      if (!outcome.cancelled) {
+        this.showToast(outcome.message);
+      }
+    } catch (_err) {
+      this.showToast('导入恢复失败，请检查备份文件');
     }
   }
 
@@ -399,6 +475,15 @@ struct Index {
       },
       onClose: () => {
         this.showRecordSheet = false;
+      }
+    })
+  }
+
+  @Builder
+  private PrivacyStatementSheetBuilder() {
+    PrivacyStatementSheet({
+      onClose: () => {
+        this.showPrivacySheet = false;
       }
     })
   }
@@ -556,6 +641,9 @@ struct Index {
               },
               onRequestClearAll: () => {
                 this.confirmClearAllData();
+              },
+              onOpenPrivacyStatement: () => {
+                this.openPrivacyStatement();
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[3]))
@@ -628,5 +716,13 @@ struct Index {
     .width('100%')
     .height('100%')
     .backgroundColor(this.theme.bgCanvas)
+    .bindSheet($$this.showPrivacySheet, this.PrivacyStatementSheetBuilder(), {
+      height: SheetSize.LARGE,
+      dragBar: true,
+      backgroundColor: this.theme.bgCanvas,
+      onDisappear: () => {
+        this.showPrivacySheet = false;
+      }
+    })
   }
 }

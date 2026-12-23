@@ -19,6 +19,8 @@ interface CardRouteParams {
  */
 export default class EntryAbility extends UIAbility {
   private hasEnteredBackground: boolean = false;
+  private mainWindow: window.Window | null = null;
+  private avoidAreaListener: ((data: window.AvoidAreaOptions) => void) | null = null;
 
   onCreate(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onCreate');
@@ -100,18 +102,58 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
-  private setupImmersiveWindow(win: window.Window): void {
-    ThemeRuntimeService.attachWindow(win);
-    win.setWindowLayoutFullScreen(true).then(() => {
+  private syncAvoidAreas(win: window.Window): void {
+    try {
       const sysArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
       const topVp: number = Math.max(0, win.getUIContext().px2vp(sysArea.topRect.height));
       const bottomVp: number = Math.max(0, win.getUIContext().px2vp(navArea.bottomRect.height));
       AppStorage.setOrCreate('topSafeAreaHeight', topVp);
       AppStorage.setOrCreate('bottomSafeAreaHeight', bottomVp);
+    } catch (_err) {
+      // fallback to existing safe area heights
+    }
+  }
+
+  private setupImmersiveWindow(win: window.Window): void {
+    this.releaseWindowListeners();
+    this.mainWindow = win;
+    ThemeRuntimeService.attachWindow(win);
+
+    win.setWindowLayoutFullScreen(true).then(() => {
+      this.syncAvoidAreas(win);
+      try {
+        const listener = (data: window.AvoidAreaOptions): void => {
+          try {
+            if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
+              AppStorage.setOrCreate('topSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.topRect.height)));
+            } else if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+              AppStorage.setOrCreate('bottomSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.bottomRect.height)));
+            }
+          } catch (_cbErr) {
+            // ignore transient window context errors during rotation/fold
+          }
+        };
+        this.avoidAreaListener = listener;
+        win.on('avoidAreaChange', listener);
+      } catch (_listenErr) {
+        // ignore if avoidAreaChange listener is unavailable
+      }
     }).catch(() => {
       // fallback to default safe area heights
     });
+  }
+
+  private releaseWindowListeners(): void {
+    if (this.mainWindow !== null && this.avoidAreaListener !== null) {
+      try {
+        this.mainWindow.off('avoidAreaChange', this.avoidAreaListener);
+      } catch (_err) {
+        // ignore cleanup error if window already destroyed
+      }
+    }
+    this.avoidAreaListener = null;
+    this.mainWindow = null;
   }
 
   onForeground(): void {
@@ -128,15 +170,22 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onBackground');
     this.hasEnteredBackground = true;
+    // 进入后台时立即触发隐私锁遮罩，降低多任务切换缩略图与返回首帧泄露私密记录的风险
+    const repo: AppRepository = AppRepository.getInstance();
+    if (repo.isInitialized() && repo.getSettings().privacyLockEnabled) {
+      AppStorage.setOrCreate('appLocked', true);
+    }
   }
 
   onWindowStageDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onWindowStageDestroy');
+    this.releaseWindowListeners();
     ThemeRuntimeService.detachWindow();
   }
 
   onDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onDestroy');
+    this.releaseWindowListeners();
     ThemeRuntimeService.detachWindow();
   }
 }

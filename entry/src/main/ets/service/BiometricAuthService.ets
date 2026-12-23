@@ -9,6 +9,8 @@ const LOG_TAG: string = 'PureMoonAuth';
  * 鸿蒙原生生物识别认证服务（人脸 / 指纹 / 系统锁屏密码）
  */
 export class BiometricAuthService {
+  private static authInFlight: boolean = false;
+
   static isBiometricAvailable(): boolean {
     const types: userAuth.UserAuthType[] = [
       userAuth.UserAuthType.FACE,
@@ -25,13 +27,26 @@ export class BiometricAuthService {
     return false;
   }
 
+  private static createChallenge(): Uint8Array {
+    const buf: Uint8Array = new Uint8Array(16);
+    const now: number = Date.now();
+    for (let i = 0; i < 8; i++) {
+      buf[i] = Math.floor(now / Math.pow(256, i)) & 0xff;
+    }
+    for (let i = 8; i < 16; i++) {
+      buf[i] = Math.floor(Math.random() * 256) & 0xff;
+    }
+    return buf;
+  }
+
   static authenticate(title: string = '验证身份以解锁素月'): Promise<boolean> {
+    if (BiometricAuthService.authInFlight) {
+      return Promise.resolve(false);
+    }
+    BiometricAuthService.authInFlight = true;
     return new Promise<boolean>((resolve: (value: boolean) => void) => {
       try {
-        const challenge: Uint8Array = new Uint8Array([
-          0x50, 0x75, 0x72, 0x65, 0x4d, 0x6f, 0x6f, 0x6e,
-          (Date.now() & 0xff), ((Date.now() >> 8) & 0xff)
-        ]);
+        const challenge: Uint8Array = BiometricAuthService.createChallenge();
         const authParam: userAuth.AuthParam = {
           challenge: challenge,
           authType: [
@@ -54,13 +69,16 @@ export class BiometricAuthService {
             } catch (_offErr) {
               // ignore cleanup errors
             }
+            BiometricAuthService.authInFlight = false;
             resolve(ok);
           }
         });
         authInstance.start();
       } catch (error) {
         const err: BusinessError = error as BusinessError;
-        hilog.warn(LOG_DOMAIN, LOG_TAG, 'Biometric auth unavailable: %{public}d %{public}s', err.code, err.message);
+        const msg: string = err.message !== undefined ? err.message : 'unavailable';
+        hilog.warn(LOG_DOMAIN, LOG_TAG, 'Biometric auth unavailable: %{public}d %{public}s', err.code ?? -1, msg);
+        BiometricAuthService.authInFlight = false;
         resolve(false);
       }
     });
