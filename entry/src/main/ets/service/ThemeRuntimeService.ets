@@ -87,13 +87,17 @@ export class ThemeRuntimeService {
       return;
     }
     const barInk: string = palette.isDark ? '#F5EFEA' : '#2F2A28';
-    win.setWindowSystemBarProperties({
-      statusBarColor: '#00000000',
-      statusBarContentColor: barInk,
-      navigationBarColor: palette.bgCard,
-      navigationBarContentColor: barInk
-    }).catch(() => {
-      // ignore on devices that do not support system bar overrides
-    });
+    try {
+      win.setWindowSystemBarProperties({
+        statusBarColor: '#00000000',
+        statusBarContentColor: barInk,
+        navigationBarColor: palette.bgCard,
+        navigationBarContentColor: barInk
+      }).catch(() => {
+        // ignore on devices that do not support system bar overrides
+      });
+    } catch (_err) {
+      // ignore synchronous window state errors during teardown
+    }
   }
 }

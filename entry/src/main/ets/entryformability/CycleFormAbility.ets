@@ -89,7 +89,8 @@ export default class CycleFormAbility extends FormExtensionAbility {
       const palette: ThemePalette = ThemeRegistry.resolve(saved.themePalette, isDark);
       await repo.syncWidgets(palette);
     }).catch((err: Error) => {
-      hilog.warn(LOG_DOMAIN, LOG_TAG, 'onConfigurationUpdate widget sync failed: %{public}s', err.message);
+      const msg: string = err.message !== undefined ? err.message : 'unknown';
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'onConfigurationUpdate widget sync failed: %{public}s', msg);
     });
   }
 
@@ -99,7 +100,8 @@ export default class CycleFormAbility extends FormExtensionAbility {
     repo.init(this.context).then(async () => {
       await repo.unregisterWidgetForm(formId);
     }).catch((err: Error) => {
-      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to remove formId: %{public}s', err.message);
+      const msg: string = err.message !== undefined ? err.message : 'unknown';
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to remove formId: %{public}s', msg);
     });
   }
 
@@ -127,7 +129,8 @@ export default class CycleFormAbility extends FormExtensionAbility {
       const binding: formBindingData.FormBindingData = WidgetSyncService.createBindingData(snapshot);
       await formProvider.updateForm(formId, binding);
     }).catch(async (err: Error) => {
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'refreshSingleForm failed, trying cached snapshot: %{public}s', err.message);
+      const msg: string = err.message !== undefined ? err.message : 'unknown';
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'refreshSingleForm failed, trying cached snapshot: %{public}s', msg);
       try {
         const store: SettingsStore = new SettingsStore();
         await store.init(this.context);

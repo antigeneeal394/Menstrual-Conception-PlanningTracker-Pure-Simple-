@@ -47,7 +47,8 @@ export default class EntryAbility extends UIAbility {
       }
       repo.syncWidgets(activePalette);
     }).catch((err: Error) => {
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'Repository init failed: %{public}s', err.message);
+      const msg: string = err.message !== undefined ? err.message : 'unknown';
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'Repository init failed: %{public}s', msg);
     });
   }
 
@@ -88,18 +89,27 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onWindowStageCreate');
-    windowStage.loadContent('pages/Index', (err) => {
-      if (err.code) {
-        hilog.error(LOG_DOMAIN, LOG_TAG, 'Failed to load Index: %{public}s', JSON.stringify(err));
-        return;
-      }
-      hilog.info(LOG_DOMAIN, LOG_TAG, 'Succeeded in loading Index page.');
-      windowStage.getMainWindow().then((win: window.Window) => {
-        this.setupImmersiveWindow(win);
-      }).catch((winErr: Error) => {
-        hilog.warn(LOG_DOMAIN, LOG_TAG, 'getMainWindow error: %{public}s', winErr.message);
+    try {
+      windowStage.loadContent('pages/Index', (err) => {
+        if (err && err.code) {
+          hilog.error(LOG_DOMAIN, LOG_TAG, 'Failed to load Index: %{public}s', JSON.stringify(err));
+          return;
+        }
+        hilog.info(LOG_DOMAIN, LOG_TAG, 'Succeeded in loading Index page.');
+        try {
+          windowStage.getMainWindow().then((win: window.Window) => {
+            this.setupImmersiveWindow(win);
+          }).catch((winErr: Error) => {
+            const msg: string = winErr.message !== undefined ? winErr.message : 'unknown';
+            hilog.warn(LOG_DOMAIN, LOG_TAG, 'getMainWindow error: %{public}s', msg);
+          });
+        } catch (_winSyncErr) {
+          hilog.warn(LOG_DOMAIN, LOG_TAG, 'getMainWindow threw synchronously');
+        }
       });
-    });
+    } catch (_loadErr) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadContent threw synchronously');
+    }
   }
 
   private syncAvoidAreas(win: window.Window): void {
@@ -120,28 +130,32 @@ export default class EntryAbility extends UIAbility {
     this.mainWindow = win;
     ThemeRuntimeService.attachWindow(win);
 
-    win.setWindowLayoutFullScreen(true).then(() => {
-      this.syncAvoidAreas(win);
-      try {
-        const listener = (data: window.AvoidAreaOptions): void => {
-          try {
-            if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
-              AppStorage.setOrCreate('topSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.topRect.height)));
-            } else if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
-              AppStorage.setOrCreate('bottomSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.bottomRect.height)));
+    try {
+      win.setWindowLayoutFullScreen(true).then(() => {
+        this.syncAvoidAreas(win);
+        try {
+          const listener = (data: window.AvoidAreaOptions): void => {
+            try {
+              if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
+                AppStorage.setOrCreate('topSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.topRect.height)));
+              } else if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
+                AppStorage.setOrCreate('bottomSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.bottomRect.height)));
+              }
+            } catch (_cbErr) {
+              // ignore transient window context errors during rotation/fold
             }
-          } catch (_cbErr) {
-            // ignore transient window context errors during rotation/fold
-          }
-        };
-        this.avoidAreaListener = listener;
-        win.on('avoidAreaChange', listener);
-      } catch (_listenErr) {
-        // ignore if avoidAreaChange listener is unavailable
-      }
-    }).catch(() => {
+          };
+          this.avoidAreaListener = listener;
+          win.on('avoidAreaChange', listener);
+        } catch (_listenErr) {
+          // ignore if avoidAreaChange listener is unavailable
+        }
+      }).catch(() => {
+        // fallback to default safe area heights
+      });
+    } catch (_fullErr) {
       // fallback to default safe area heights
-    });
+    }
   }
 
   private releaseWindowListeners(): void {

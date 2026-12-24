@@ -37,15 +37,25 @@ export class WidgetSyncService {
     if (formIds.length === 0) {
       return;
     }
-    const binding: formBindingData.FormBindingData = WidgetSyncService.createBindingData(snapshot);
+    let binding: formBindingData.FormBindingData;
+    try {
+      binding = WidgetSyncService.createBindingData(snapshot);
+    } catch (error) {
+      const err: BusinessError = error as BusinessError;
+      const msg: string = err.message !== undefined ? err.message : 'unknown';
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to create form binding: %{public}d %{public}s',
+        err.code ?? -1, msg);
+      return;
+    }
     for (let i = 0; i < formIds.length; i++) {
       const formId: string = formIds[i];
       try {
         await formProvider.updateForm(formId, binding);
       } catch (error) {
         const err: BusinessError = error as BusinessError;
+        const msg: string = err.message !== undefined ? err.message : 'unknown';
         hilog.warn(LOG_DOMAIN, LOG_TAG, 'Failed to update form %{public}s: %{public}d %{public}s',
-          formId, err.code, err.message);
+          formId, err.code ?? -1, msg);
       }
     }
   }

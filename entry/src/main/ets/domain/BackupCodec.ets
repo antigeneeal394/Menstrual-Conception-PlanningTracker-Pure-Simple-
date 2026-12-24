@@ -132,7 +132,9 @@ export class BackupCodec {
       return new BackupDecodeResult(false, '不是素月（PureMoon）的备份文件', null);
     }
 
-    const version: number = typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 0;
+    const version: number = (typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion))
+      ? raw.schemaVersion
+      : 0;
     if (version < 1 || version > BACKUP_SCHEMA_VERSION) {
       return new BackupDecodeResult(false, `不支持的备份版本：v${version}`, null);
     }
@@ -150,13 +152,13 @@ export class BackupCodec {
           restoredSettings.mode = parsedMode;
         }
       }
-      if (typeof rs.defaultCycleLength === 'number' && rs.defaultCycleLength >= 20 && rs.defaultCycleLength <= 60) {
+      if (typeof rs.defaultCycleLength === 'number' && Number.isFinite(rs.defaultCycleLength) && rs.defaultCycleLength >= 20 && rs.defaultCycleLength <= 60) {
         restoredSettings.defaultCycleLength = Math.round(rs.defaultCycleLength);
       }
-      if (typeof rs.defaultPeriodLength === 'number' && rs.defaultPeriodLength >= 2 && rs.defaultPeriodLength <= 10) {
+      if (typeof rs.defaultPeriodLength === 'number' && Number.isFinite(rs.defaultPeriodLength) && rs.defaultPeriodLength >= 2 && rs.defaultPeriodLength <= 10) {
         restoredSettings.defaultPeriodLength = Math.round(rs.defaultPeriodLength);
       }
-      if (typeof rs.lutealPhaseLength === 'number' && rs.lutealPhaseLength >= 11 && rs.lutealPhaseLength <= 16) {
+      if (typeof rs.lutealPhaseLength === 'number' && Number.isFinite(rs.lutealPhaseLength) && rs.lutealPhaseLength >= 11 && rs.lutealPhaseLength <= 16) {
         restoredSettings.lutealPhaseLength = Math.round(rs.lutealPhaseLength);
       }
       if (typeof rs.widgetPrivacyMask === 'boolean') {
@@ -165,7 +167,7 @@ export class BackupCodec {
       if (typeof rs.showFertileInPeriodMode === 'boolean') {
         restoredSettings.showFertileInPeriodMode = rs.showFertileInPeriodMode;
       }
-      if (typeof rs.periodReminderDays === 'number' && rs.periodReminderDays >= 0 && rs.periodReminderDays <= 5) {
+      if (typeof rs.periodReminderDays === 'number' && Number.isFinite(rs.periodReminderDays) && rs.periodReminderDays >= 0 && rs.periodReminderDays <= 5) {
         restoredSettings.periodReminderDays = Math.round(rs.periodReminderDays);
       }
       if (typeof rs.ovulationReminderEnabled === 'boolean') {
@@ -225,10 +227,10 @@ export class BackupCodec {
         }
         seenLogDates.add(rl.date);
 
-        const flow: number = (typeof rl.flowLevel === 'number' && rl.flowLevel >= 0 && rl.flowLevel <= 4)
+        const flow: number = (typeof rl.flowLevel === 'number' && Number.isFinite(rl.flowLevel) && rl.flowLevel >= 0 && rl.flowLevel <= 4)
           ? Math.round(rl.flowLevel)
           : 0;
-        const pain: number = (typeof rl.painLevel === 'number' && rl.painLevel >= 0 && rl.painLevel <= 3)
+        const pain: number = (typeof rl.painLevel === 'number' && Number.isFinite(rl.painLevel) && rl.painLevel >= 0 && rl.painLevel <= 3)
           ? Math.round(rl.painLevel)
           : 0;
         const symptoms: string[] = [];
@@ -242,19 +244,21 @@ export class BackupCodec {
         const mood: string = typeof rl.mood === 'string' ? rl.mood.substring(0, 32) : '';
         const intimacy: IntimacyType = EnumParsers.parseIntimacy(rl.intimacy);
         let bbt: number = 0;
-        if (typeof rl.bbtTemp === 'number' && rl.bbtTemp >= 35.0 && rl.bbtTemp <= 40.0) {
+        if (typeof rl.bbtTemp === 'number' && Number.isFinite(rl.bbtTemp) && rl.bbtTemp >= 35.0 && rl.bbtTemp <= 40.0) {
           bbt = Math.round(rl.bbtTemp * 100) / 100;
         }
         const lh: LhTestResult = EnumParsers.parseLh(rl.lhResult);
         const mucus: MucusType = EnumParsers.parseMucus(rl.mucus);
         const note: string = typeof rl.note === 'string' ? rl.note.substring(0, 500) : '';
-        const updatedAt: number = typeof rl.updatedAt === 'number' ? rl.updatedAt : Date.now();
-        const waterCups: number = (typeof rl.waterCups === 'number' && rl.waterCups >= 0 && rl.waterCups <= 12)
+        const updatedAt: number = (typeof rl.updatedAt === 'number' && Number.isFinite(rl.updatedAt))
+          ? rl.updatedAt
+          : Date.now();
+        const waterCups: number = (typeof rl.waterCups === 'number' && Number.isFinite(rl.waterCups) && rl.waterCups >= 0 && rl.waterCups <= 12)
           ? Math.round(rl.waterCups)
           : 0;
         const folicAcid: boolean = typeof rl.folicAcidTaken === 'boolean' ? rl.folicAcidTaken : false;
         let weightKg: number = 0;
-        if (typeof rl.weightKg === 'number' && rl.weightKg >= 30.0 && rl.weightKg <= 150.0) {
+        if (typeof rl.weightKg === 'number' && Number.isFinite(rl.weightKg) && rl.weightKg >= 30.0 && rl.weightKg <= 150.0) {
           weightKg = Math.round(rl.weightKg * 10) / 10;
         }
         const bloodColor: BloodColor = EnumParsers.parseBloodColor(rl.bloodColor);

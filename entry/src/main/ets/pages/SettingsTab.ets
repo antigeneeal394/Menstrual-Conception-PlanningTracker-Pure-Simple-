@@ -319,7 +319,7 @@ export struct SettingsTab {
               .onClick(() => {
                 this.selectPalette(swatch.id);
               })
-            }, (swatch: ThemeSwatchMeta) => `swatch_${swatch.id}_${this.settings.themePalette === swatch.id}_${this.theme.isDark}`)
+            }, (swatch: ThemeSwatchMeta) => `swatch_${swatch.id}_${this.settings.themePalette === swatch.id}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
         }

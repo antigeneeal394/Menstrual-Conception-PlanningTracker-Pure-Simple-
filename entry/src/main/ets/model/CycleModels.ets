@@ -462,9 +462,6 @@ export class DayCalendarInfo {
   isFertile: boolean;
   isPeakFertile: boolean;
   isOvulation: boolean;
-  isPeriodStart: boolean;
-  isPeriodEnd: boolean;
-  hasLog: boolean;
   intimacy: IntimacyType;
   hasBbt: boolean;
   lhResult: LhTestResult;
@@ -490,9 +487,6 @@ export class DayCalendarInfo {
     this.isFertile = false;
     this.isPeakFertile = false;
     this.isOvulation = false;
-    this.isPeriodStart = false;
-    this.isPeriodEnd = false;
-    this.hasLog = false;
     this.intimacy = IntimacyType.NONE;
     this.hasBbt = false;
     this.lhResult = LhTestResult.NONE;
@@ -523,10 +517,8 @@ export class CycleSummary {
   conceptionChance: string;
   conceptionRatePercent: number; // 0 ~ 33
   isInPeriod: boolean;
-  currentPeriodDay: number;
   nextPeriodDate: string;
   nextOvulationDate: string;
-  activePeriodId: string;
   calibratedByLh: boolean;
   calibratedByBbt: boolean;
   ovulationCycleDay: number;
@@ -560,10 +552,8 @@ export class CycleSummary {
     this.conceptionChance = '待建立周期';
     this.conceptionRatePercent = 0;
     this.isInPeriod = false;
-    this.currentPeriodDay = 0;
     this.nextPeriodDate = '';
     this.nextOvulationDate = '';
-    this.activePeriodId = '';
     this.calibratedByLh = false;
     this.calibratedByBbt = false;
     this.ovulationCycleDay = 14;

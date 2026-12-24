@@ -939,13 +939,15 @@ function walkEts(dir, out = []) {
 }
 
 const etsFiles = walkEts(path.join(ROOT, 'entry/src/main/ets'));
+const testEtsFiles = walkEts(path.join(ROOT, 'entry/src/ohosTest/ets'));
+const allEtsFiles = [...etsFiles, ...testEtsFiles];
 
-test(`严格 ArkTS 规范：扫描 ${etsFiles.length} 个 .ets 文件无禁用语法、悬空导入与未使用导入`, () => {
+test(`严格 ArkTS 规范：扫描 ${allEtsFiles.length} 个 .ets 文件（含 ohosTest）无禁用语法、悬空导入与未使用导入`, () => {
   const issues = [];
   const relImportRegex = /import\s+\{([^}]+)\}\s+from\s+['"](\.[^'"]+)['"]/g;
   const anyImportRegex = /import\s+\{([^}]+)\}\s+from\s+['"][^'"]+['"]/g;
 
-  for (const file of etsFiles) {
+  for (const file of allEtsFiles) {
     const rel = path.relative(ROOT, file);
     const code = fs.readFileSync(file, 'utf8');
     const stripped = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
@@ -1249,17 +1251,23 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
   assert.equal(startHdr.height, 512, 'startIcon.png 高度须为 512');
   assert.equal(startHdr.colorType, 6, 'startIcon.png 须为透明背景 RGBA（兼容深色模式启动页）');
 
-  // 3. ArkGuard 混淆白名单完整性校验（保障开启混淆后 JSON 备份、手机克隆回执与卡片路由正常）
+  // 3. ArkGuard 混淆白名单完整性校验（1-to-1 覆盖 BackupPayload / UserSettings / PeriodRecord / DailyLog / WidgetSnapshot 全部字段）
   const obfText = fs.readFileSync(path.join(ROOT, 'entry/obfuscation-rules.txt'), 'utf8');
   assert.ok(obfText.includes('-keep-property-name'), 'obfuscation-rules.txt 必须声明 -keep-property-name');
-  const requiredKeptProps = [
-    'schemaVersion', 'appName', 'exportedAt', 'settings', 'periods', 'dailyLogs',
-    'calendarViewStyle', 'themePalette', 'colorSchemeMode', 'bloodColor', 'bloodTexture',
-    'phaseTitle', 'mainCountText', 'cardBgHex', 'inkPrimaryHex', 'trackHex',
-    'type', 'errorCode', 'errorInfo', 'targetTab'
-  ];
-  for (const prop of requiredKeptProps) {
-    assert.ok(new RegExp(`^${prop}$`, 'm').test(obfText), `obfuscation-rules.txt 缺少必保字段: ${prop}`);
+  const obfKeys = new Set(
+    obfText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0 && !l.startsWith('#') && !l.startsWith('-'))
+  );
+  const modelsText = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/model/CycleModels.ets'), 'utf8');
+  for (const clsName of ['BackupPayload', 'UserSettings', 'PeriodRecord', 'DailyLog', 'WidgetSnapshot']) {
+    const clsMatch = modelsText.match(new RegExp(`export class ${clsName}\\s*\\{([\\s\\S]*?)^\\}`, 'm'));
+    assert.ok(clsMatch, `CycleModels.ets 中未找到类 ${clsName}`);
+    const fieldMatches = [...clsMatch[1].matchAll(/^\s+([a-z][A-Za-z0-9_]*)\s*:\s*[^;(]+;/gm)];
+    for (const fm of fieldMatches) {
+      assert.ok(obfKeys.has(fm[1]), `obfuscation-rules.txt 缺少 ${clsName}.${fm[1]} 字段`);
+    }
+  }
+  for (const extraProp of ['type', 'errorCode', 'errorInfo', 'targetTab']) {
+    assert.ok(obfKeys.has(extraProp), `obfuscation-rules.txt 缺少必保字段: ${extraProp}`);
   }
 
   // 4. 版本号同步、AppScope bundleType/本地化与健康类参考免责声明校验
@@ -1274,12 +1282,23 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
   assert.ok(settingsCode.includes(`PureMoon v${appCfg.app.versionName}`), 'SettingsTab.ets 页脚版本号须与 app.json5 一致');
   assert.ok(settingsCode.includes('不作为避孕或医疗诊断依据'), 'SettingsTab.ets 须包含健康类参考免责声明');
   assert.ok(settingsCode.includes('隐私声明与权限说明') && settingsCode.includes('onOpenPrivacyStatement'), 'SettingsTab.ets 须提供应用内隐私声明入口');
+  assert.ok(settingsCode.includes('swatch_${swatch.id}_${this.settings.themePalette === swatch.id}_${this.theme.id}_${this.theme.isDark}'), 'SettingsTab.ets 主题色卡 ForEach key 须包含 theme.id 以防切换配色时未选中卡片不刷新');
 
-  // 5. 华为开发规范：动态安全区监听配对注销（WindowListenerNotOff）、后台即时隐私锁、返回手势、宽屏/平板适配、无障碍与表单上限
+  // 5. 华为开发规范：动态安全区监听配对注销（WindowListenerNotOff）、Window API try/catch、后台即时隐私锁、返回手势、宽屏/平板适配、无障碍、表单上限与数值防御
   const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
   assert.ok(abilityCode.includes("win.on('avoidAreaChange'") && abilityCode.includes(".off('avoidAreaChange'"), 'EntryAbility 须注册 avoidAreaChange 并在销毁时配对 off 注销');
+  assert.ok(abilityCode.includes('try {\n      win.setWindowLayoutFullScreen(true)'), 'EntryAbility 须以 try/catch 包裹 setWindowLayoutFullScreen');
   const onBgIdx = abilityCode.indexOf('onBackground(): void');
   assert.ok(onBgIdx > 0 && abilityCode.slice(onBgIdx).includes("AppStorage.setOrCreate('appLocked', true)"), 'EntryAbility.onBackground() 在开启隐私锁时应立即锁定防多任务缩略图泄露');
+
+  const themeRuntimeCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/ThemeRuntimeService.ets'), 'utf8');
+  assert.ok(themeRuntimeCode.includes('try {\n      win.setWindowSystemBarProperties('), 'ThemeRuntimeService 须以 try/catch 包裹 setWindowSystemBarProperties');
+
+  const settingsStoreCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/SettingsStore.ets'), 'utf8');
+  assert.ok(settingsStoreCode.includes('Number.isFinite('), 'SettingsStore.readInt 须通过 Number.isFinite 拒绝 NaN/Infinity');
+
+  const engineCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/CycleEngine.ets'), 'utf8');
+  assert.equal(/\b(?:CORAL_HEX|SAGE_HEX|AMBER_HEX|STONE_HEX|CORAL_SOFT_HEX|SAGE_SOFT_HEX|AMBER_SOFT_HEX|STONE_SOFT_HEX)\b/.test(engineCode), false, 'CycleEngine 应统一复用 ThemeRegistry.defaultLight()，禁止重复硬编码色值常量');
 
   const indexCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   assert.ok(indexCode.includes('onBackPress(): boolean'), 'Index.ets 须实现 onBackPress 优雅关闭抽屉/设置锁遮罩');

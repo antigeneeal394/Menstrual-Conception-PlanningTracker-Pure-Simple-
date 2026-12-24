@@ -109,7 +109,7 @@ export class SettingsStore {
   ): Promise<number> {
     try {
       const val: preferences.ValueType = await p.get(key, fallback);
-      if (typeof val !== 'number' || Number.isNaN(val)) {
+      if (typeof val !== 'number' || !Number.isFinite(val)) {
         return fallback;
       }
       const rounded: number = Math.round(val);

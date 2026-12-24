@@ -23,21 +23,12 @@ import {
   WidgetSnapshot
 } from '../model/CycleModels';
 import { ThemePalette, ThemeRegistry } from '../theme/AppTheme';
-import { DateUtil } from './DateUtil';
+import { DateParts, DateUtil } from './DateUtil';
 
 const MIN_VALID_CYCLE: number = 15;
 const MAX_VALID_CYCLE: number = 90;
 const MIN_VALID_PERIOD: number = 2;
 const MAX_VALID_PERIOD: number = 10;
-
-const CORAL_HEX: string = '#D97C7E';
-const CORAL_SOFT_HEX: string = '#FAEAE9';
-const SAGE_HEX: string = '#6E9C87';
-const SAGE_SOFT_HEX: string = '#E8F3EE';
-const AMBER_HEX: string = '#D89E59';
-const AMBER_SOFT_HEX: string = '#FBF2E4';
-const STONE_HEX: string = '#8B817C';
-const STONE_SOFT_HEX: string = '#F2EDE8';
 
 /**
  * 素月核心经期与备孕算法引擎（纯函数模块，支持跨端单元测试）
@@ -311,7 +302,7 @@ export class CycleEngine {
     const cycleLen: number = CycleEngine.computeWeightedCycleLength(occurred, settings.defaultCycleLength);
     const periodLen: number = CycleEngine.computeAveragePeriodLength(occurred, settings.defaultPeriodLength);
     const lutealLen: number = CycleEngine.clamp(settings.lutealPhaseLength, 11, 16);
-    let currentPeriodStart: string = anchor.startDate;
+    const currentPeriodStart: string = anchor.startDate;
 
     // 在当前周期内检查是否存在 LH 强阳（peak）用于精准校准当前周期排卵日
     let lhPeakDate: string = '';
@@ -519,16 +510,15 @@ export class CycleEngine {
     summary.cycleLength = cycleLen;
     summary.periodLength = periodLen;
     const todayLog: DailyLog | null = CycleEngine.findLogByDate(logs, today);
+    const defaultPalette: ThemePalette = ThemeRegistry.defaultLight();
 
     // 0. 好孕守护（孕期模式）
     if (settings.mode === TrackingMode.PREGNANCY) {
-      let lmpDate: string = '';
+      let lmpDate: string = DateUtil.addDays(today, -42);
       if (DateUtil.isValidDateString(settings.pregnancyLmpDate)) {
         lmpDate = settings.pregnancyLmpDate;
       } else if (occurred.length > 0) {
         lmpDate = CycleEngine.findAnchorPeriod(occurred, today).startDate;
-      } else {
-        lmpDate = DateUtil.addDays(today, -42);
       }
 
       const rawDays: number = DateUtil.diffDays(lmpDate, today);
@@ -560,7 +550,7 @@ export class CycleEngine {
       summary.conceptionChance = '好孕守护中';
       summary.conceptionRatePercent = 0;
       summary.ringProgress = CycleEngine.clamp(gestDays / 280, 0.04, 1.0);
-      summary.accentHex = SAGE_HEX;
+      summary.accentHex = defaultPalette.sage;
 
       if (weeks < 13) {
         summary.dailyTipTitle = '孕早期安胎小贴士';
@@ -618,8 +608,6 @@ export class CycleEngine {
         const dayIdx: number = DateUtil.diffDays(p.startDate, today) + 1;
         const remain: number = DateUtil.diffDays(today, p.endDate);
         summary.isInPeriod = true;
-        summary.activePeriodId = p.id;
-        summary.currentPeriodDay = dayIdx;
         summary.phase = CyclePhase.PERIOD;
         summary.phaseLabel = '经期中';
         summary.maskedPhaseLabel = '暖休期';
@@ -633,7 +621,7 @@ export class CycleEngine {
           : (p.isConfirmedEnd ? '本阶段已平稳收尾' : '今日状态平稳');
         summary.conceptionChance = '极低';
         summary.conceptionRatePercent = 1;
-        summary.accentHex = CORAL_HEX;
+        summary.accentHex = defaultPalette.coral;
         CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
         return summary;
       }
@@ -658,7 +646,7 @@ export class CycleEngine {
         summary.conceptionChance = '较低';
       }
       summary.maskedSubline = `当前周期第 ${summary.cycleDay} 天`;
-      summary.accentHex = CORAL_HEX;
+      summary.accentHex = defaultPalette.coral;
       summary.ringProgress = 1.0;
       CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
@@ -678,7 +666,7 @@ export class CycleEngine {
         : `距下次经期还有 ${summary.daysUntilNextPeriod} 天`;
       summary.maskedSubline = `距下轮节点 ${summary.daysUntilNextPeriod} 天`;
       summary.conceptionChance = '极高';
-      summary.accentHex = AMBER_HEX;
+      summary.accentHex = defaultPalette.amber;
       CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
@@ -716,7 +704,7 @@ export class CycleEngine {
       summary.maskedHeadline = `距节点 ${summary.daysUntilNextPeriod} 天`;
       summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
       summary.conceptionChance = isPeak ? '很高' : '较高';
-      summary.accentHex = SAGE_HEX;
+      summary.accentHex = defaultPalette.sage;
       CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
@@ -736,7 +724,7 @@ export class CycleEngine {
         : `预计下次经期 ${DateUtil.formatShortChinese(nextCycle.periodStart)}`;
       summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
       summary.conceptionChance = '较低';
-      summary.accentHex = STONE_HEX;
+      summary.accentHex = defaultPalette.stone;
       CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
       return summary;
     }
@@ -767,7 +755,7 @@ export class CycleEngine {
       summary.conceptionChance = '较低';
     }
     summary.maskedSubline = `周期第 ${summary.cycleDay} 天`;
-    summary.accentHex = STONE_HEX;
+    summary.accentHex = defaultPalette.stone;
     CycleEngine.populateTipsAndReminders(summary, todayLog, settings);
     return summary;
   }
@@ -800,7 +788,7 @@ export class CycleEngine {
     const cells: DayCalendarInfo[] = [];
     for (let idx = 0; idx < 42; idx++) {
       const dateStr: string = DateUtil.addDays(gridStart, idx);
-      const parts = DateUtil.parseDateParts(dateStr);
+      const parts: DateParts = DateUtil.parseDateParts(dateStr);
       const cell: DayCalendarInfo = new DayCalendarInfo(
         dateStr,
         parts.day,
@@ -813,8 +801,6 @@ export class CycleEngine {
         const p: PeriodRecord = normalized[i];
         if (DateUtil.compareDates(dateStr, p.startDate) >= 0 && DateUtil.compareDates(dateStr, p.endDate) <= 0) {
           cell.isRecordedPeriod = true;
-          cell.isPeriodStart = dateStr === p.startDate;
-          cell.isPeriodEnd = dateStr === p.endDate;
           break;
         }
       }
@@ -878,7 +864,6 @@ export class CycleEngine {
 
       const dayLog: DailyLog | undefined = logMap.get(dateStr);
       if (dayLog !== undefined && dayLog.hasAnyContent()) {
-        cell.hasLog = true;
         cell.intimacy = dayLog.intimacy;
         cell.hasBbt = dayLog.bbtTemp >= 35.0;
         cell.lhResult = dayLog.lhResult;
@@ -1047,31 +1032,14 @@ export class CycleEngine {
     palette?: ThemePalette
   ): WidgetSnapshot {
     const masked: boolean = settings.widgetPrivacyMask;
-    let accentHex: string = summary.accentHex;
-    let bgTint: string = STONE_SOFT_HEX;
-    let cardBgHex: string = '#FAF7F4';
-    let inkPrimaryHex: string = '#2F2A28';
-    let inkSecondaryHex: string = '#786D68';
-    let inkMutedHex: string = '#A89E98';
-    let trackHex: string = '#EFEAE4';
-
-    if (palette !== undefined) {
-      accentHex = ThemeRegistry.accentForPhase(summary.phase, palette);
-      bgTint = ThemeRegistry.softBgForPhase(summary.phase, palette);
-      cardBgHex = palette.bgCanvas;
-      inkPrimaryHex = palette.inkPrimary;
-      inkSecondaryHex = palette.inkSecondary;
-      inkMutedHex = palette.inkMuted;
-      trackHex = palette.ringTrack;
-    } else {
-      if (summary.phase === CyclePhase.PERIOD || summary.phase === CyclePhase.DELAYED) {
-        bgTint = CORAL_SOFT_HEX;
-      } else if (summary.phase === CyclePhase.FERTILE || summary.phase === CyclePhase.PREGNANCY) {
-        bgTint = SAGE_SOFT_HEX;
-      } else if (summary.phase === CyclePhase.OVULATION) {
-        bgTint = AMBER_SOFT_HEX;
-      }
-    }
+    const activePalette: ThemePalette = palette !== undefined ? palette : ThemeRegistry.defaultLight();
+    const accentHex: string = ThemeRegistry.accentForPhase(summary.phase, activePalette);
+    const bgTint: string = ThemeRegistry.softBgForPhase(summary.phase, activePalette);
+    const cardBgHex: string = activePalette.bgCanvas;
+    const inkPrimaryHex: string = activePalette.inkPrimary;
+    const inkSecondaryHex: string = activePalette.inkSecondary;
+    const inkMutedHex: string = activePalette.inkMuted;
+    const trackHex: string = activePalette.ringTrack;
 
     let modeTag: string = '经期守护';
     if (masked) {

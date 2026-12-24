@@ -103,7 +103,12 @@ export class CycleDatabase {
       }
     }
     this.store = db;
-    const activeVersion: number = db.version > 0 ? db.version : CURRENT_DB_SCHEMA_VERSION;
+    let activeVersion: number = CURRENT_DB_SCHEMA_VERSION;
+    try {
+      activeVersion = db.version > 0 ? db.version : CURRENT_DB_SCHEMA_VERSION;
+    } catch (_verErr) {
+      // keep target schema version for logging if getter fails
+    }
     hilog.info(
       LOG_DOMAIN,
       LOG_TAG,
