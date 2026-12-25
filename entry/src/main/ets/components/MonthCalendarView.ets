@@ -313,7 +313,7 @@ export struct MonthCalendarView {
       return this.theme.coralDeep;
     }
     if (cell.isOvulation) {
-      return this.theme.amber;
+      return this.theme.inkPrimary;
     }
     if (cell.isFertile) {
       return this.theme.sageDeep;
@@ -585,6 +585,9 @@ export struct MonthCalendarView {
           scrollBackward: NestedScrollMode.SELF_FIRST
         })
         .width('100%')
+        .onAppear(() => {
+          this.scrollSelectedWeekCardIntoView();
+        })
       } else {
         // 星期表头（圆点月历 & 卡片月历共用）
         Row() {
@@ -723,7 +726,7 @@ export struct MonthCalendarView {
                 })
               }
             }, (cell: DayCalendarInfo) =>
-              `classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+              `classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
             )
           }
           .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')

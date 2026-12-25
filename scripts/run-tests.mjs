@@ -1513,7 +1513,10 @@ test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率
     ['sageDeep', 'sageSoft', 4.5],
     ['sageDeep', 'bgCard', 4.5],
     ['danger', 'dangerSoft', 4.5],
-    ['amber', 'amberSoft', 3.0]
+    ['amber', 'amberSoft', 4.5],
+    ['amber', 'bgCard', 4.5],
+    ['inkPrimary', 'sageTint', 4.5],
+    ['inkSecondary', 'stoneSoft', 4.5]
   ];
   for (const sw of THEME_SWATCHES) {
     for (const isDark of [false, true]) {
@@ -1525,18 +1528,24 @@ test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率
           `对比度不足 [${sw.id}/${isDark ? 'dark' : 'light'}] ${fg}(${p[fg]}) on ${bg}(${p[bg]}) = ${r.toFixed(2)} < ${minRatio}`
         );
       }
+      for (const phase of Object.values(CyclePhase)) {
+        const fgHex = ThemeRegistry.badgeInkForPhase(phase, p);
+        const bgHex = ThemeRegistry.softBgForPhase(phase, p);
+        const br = contrast(fgHex, bgHex);
+        assert.ok(br >= 4.5, `阶段徽章对比度不足 [${sw.id}/${isDark ? 'dark' : 'light'}/${phase}] ${fgHex} on ${bgHex} = ${br.toFixed(2)} < 4.5`);
+      }
       if (isDark) {
         assert.equal(p.inkOnAccent, '#1B1615', `深色主题 ${sw.id} 须使用深色前景色 inkOnAccent 以保障按钮文字清晰`);
       }
     }
   }
 
-  // 7. CycleDatabase 写事务与 AppRepository 读改写均须经由串行队列防止并发交错丢数据
+  // 7. CycleDatabase 全部读写事务与 AppRepository 读改写均须经由串行队列防止并发交错
   const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
   assert.ok(dbSrc.includes('private runExclusive<T>('), 'CycleDatabase 须提供 runExclusive 串行事务队列');
-  for (const m of ['replaceAllPeriods', 'upsertDailyLog', 'replaceAllDataAtomically', 'clearAllRecords', 'saveFormId', 'removeFormId']) {
+  for (const m of ['replaceAllPeriods', 'upsertDailyLog', 'replaceAllDataAtomically', 'clearAllRecords', 'saveFormId', 'removeFormId', 'loadAllPeriods', 'loadAllDailyLogs', 'loadAllFormIds']) {
     const idx = dbSrc.indexOf(`async ${m}(`);
-    assert.ok(idx > 0 && dbSrc.slice(idx, idx + 220).includes('this.runExclusive<void>('), `CycleDatabase.${m} 须经由 runExclusive 串行化`);
+    assert.ok(idx > 0 && dbSrc.slice(idx, idx + 220).includes('this.runExclusive<'), `CycleDatabase.${m} 须经由 runExclusive 串行化`);
   }
 
   const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
@@ -1547,6 +1556,75 @@ test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率
   }
   assert.equal(repoSrc.includes('err instanceof Error'), false, 'AppRepository catch 块不应依赖 instanceof Error 以确保严格 ArkTS 兼容');
   assert.ok(repoSrc.includes('await this.reloadFromStorage();') && repoSrc.includes('importBackup failed saving settings'), 'importBackup 设置落盘失败时须重载内存态');
+});
+
+test('三轮逐文件全量审阅回归：BOM/空元素防崩、BBT 有效范围、锁屏防闪、短屏滚动、生物识别防锁死与旧色值清零', () => {
+  // 1. DailyLog.hasAnyContent 须拒绝 <35.0 的异常体温
+  const badBbt = new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.NONE, 20.0);
+  assert.equal(badBbt.hasAnyContent(), false);
+  const goodBbt = new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.NONE, 36.4);
+  assert.equal(goodBbt.hasAnyContent(), true);
+
+  // 2. BackupCodec BOM 兼容、顶级数组拒绝、periods/dailyLogs 内 null/原始值防崩与 exportedAt 清洗
+  const bomJson = '\uFEFF{"schemaVersion":1,"appName":"PureMoon","exportedAt":"bad-date","periods":[null,123,{"id":"ok","startDate":"2026-12-01","endDate":"2026-12-05"}],"dailyLogs":[null,456,[],{"date":"2026-12-02","flowLevel":2}]}';
+  const decoded = BackupCodec.decode(bomJson, new UserSettings());
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.payload.periods.length, 1);
+  assert.equal(decoded.payload.dailyLogs.length, 1);
+  assert.equal(DateUtil.isValidDateString(decoded.payload.exportedAt), true);
+  assert.equal(BackupCodec.decode('[]', new UserSettings()).ok, false);
+
+  // 3. 生产源码中不再残留旧版低对比默认珊瑚色 #D97C7E（THEME_SWATCHES 品牌色卡除外）
+  for (const rel of [
+    'entry/src/main/ets/model/CycleModels.ets',
+    'entry/src/main/ets/widget/pages/CycleWidgetCard.ets',
+    'entry/src/main/ets/components/WidgetPreviewCard.ets',
+    'entry/src/main/ets/pages/Index.ets',
+    'entry/src/main/ets/pages/SettingsTab.ets'
+  ]) {
+    const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.equal(code.includes('#D97C7E'), false, `${rel} 不应残留旧版低对比默认色 #D97C7E`);
+  }
+
+  // 4. UI 交互、防闪、防锁死与防裁切守卫
+  const ringSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringSrc.includes('ThemeRegistry.badgeInkForPhase('), 'CycleRingCard 阶段徽章须使用 WCAG AA badgeInkForPhase');
+
+  const widgetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/widget/pages/CycleWidgetCard.ets'), 'utf8');
+  assert.ok(widgetSrc.includes('.fontColor(this.inkPrimaryHex)') && widgetSrc.includes('.fontColor(this.inkSecondaryHex)'), 'CycleWidgetCard 小字徽章与操作文字须使用高对比 inkPrimaryHex/inkSecondaryHex');
+
+  const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  assert.ok(calViewSrc.includes('.onAppear(() => {\n          this.scrollSelectedWeekCardIntoView();'), 'MonthCalendarView 周卡片首屏挂载时须自动滚动到选中日');
+  assert.ok(calViewSrc.includes('classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_'), 'CLASSIC ForEach key 须与周/月卡片对齐包含 isPeakFertile');
+
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(idxSrc.indexOf('if (this.repo.getSettings().privacyLockEnabled)') < idxSrc.indexOf('this.refreshViewState();\n      this.applyPendingTab();'), 'Index 冷启动须在 refreshViewState 前置位 appLocked');
+  assert.equal((idxSrc.match(/const targetDate: string = this\.selectedDate;/g) || []).length, 2, 'Index 起止经期回调须在异步前捕获 targetDate');
+
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  assert.equal((todaySrc.match(/this\.todayLog\.note\.trim\(\)\.length > 0/g) || []).length, 2, 'TodayTab 备注判定须忽略纯空白');
+  assert.ok(todaySrc.includes('已过预产期'), 'TodayTab 孕期预产期卡片须区分今日/已过预产期');
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('this.selectedLog.note.trim().length > 0'), 'CalendarTab 备注判定须忽略纯空白');
+
+  const setSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  assert.ok(setSrc.includes('.enabled(this.biometricAvailable || this.settings.biometricEnabled)'), 'SettingsTab 生物识别开关须允许用户在移除系统生物信息后手动关闭');
+
+  const sheetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
+  assert.ok(sheetSrc.includes('if (isOn === this.isPeriodDay)') && sheetSrc.includes('if (isOn === this.folicAcidTaken)'), 'DailyRecordSheet 两个 Toggle.onChange 须具备同值防重入守卫');
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes('Scroll() {') && lockSrc.includes('minHeight: \'100%\''), 'PrivacyLockOverlay 须包裹 Scroll 防止分屏/横屏裁切 0 与退格键');
+
+  const bioSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/BiometricAuthService.ets'), 'utf8');
+  assert.ok(bioSrc.includes('if (authInstance !== null)'), 'BiometricAuthService start 抛异常时须释放 result 监听器');
+
+  const storeSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/SettingsStore.ets'), 'utf8');
+  assert.ok(storeSrc.includes('validLock && biometric'), 'SettingsStore 须确保无有效锁时 biometricEnabled 为 false');
+
+  const engSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/CycleEngine.ets'), 'utf8');
+  assert.ok(engSrc.includes('${Date.now()}_s'), 'CycleEngine 拆分经期生成 ID 须带时间戳防主键冲突');
 });
 
 fs.rmSync(tempDir, { recursive: true, force: true });

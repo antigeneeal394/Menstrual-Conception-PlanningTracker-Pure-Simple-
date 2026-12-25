@@ -302,7 +302,7 @@ export class DailyLog {
       this.symptoms.length > 0 ||
       this.mood.length > 0 ||
       this.intimacy !== IntimacyType.NONE ||
-      this.bbtTemp > 0 ||
+      this.bbtTemp >= 35.0 ||
       this.lhResult !== LhTestResult.NONE ||
       this.mucus !== MucusType.NONE ||
       this.note.trim().length > 0 ||
@@ -558,7 +558,7 @@ export class CycleSummary {
     this.calibratedByBbt = false;
     this.ovulationCycleDay = 14;
     this.ringProgress = 0;
-    this.accentHex = '#D97C7E';
+    this.accentHex = '#C47072';
     this.dailyTipTitle = '开启纯净周期记录';
     this.dailyTipBody = '点击「大姨妈来了」记录首次经期，素月将在本机为你推算排卵日、受孕率与专属贴士。';
     this.reminderBannerText = '';
@@ -758,9 +758,9 @@ export class WidgetSnapshot {
     updatedDate: string,
     cardBgHex: string = '#FAF7F4',
     inkPrimaryHex: string = '#2F2A28',
-    inkSecondaryHex: string = '#786D68',
-    inkMutedHex: string = '#A89E98',
-    trackHex: string = '#EFEAE4'
+    inkSecondaryHex: string = '#736862',
+    inkMutedHex: string = '#8A807A',
+    trackHex: string = '#EDE6DF'
   ) {
     this.phaseTitle = phaseTitle;
     this.mainCountText = mainCountText;

@@ -321,31 +321,33 @@ export class CycleDatabase {
   }
 
   async loadAllPeriods(): Promise<PeriodRecord[]> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
-    predicates.orderByAsc('start_date');
-    const list: PeriodRecord[] = [];
-    let resultSet: relationalStore.ResultSet | null = null;
-    try {
-      resultSet = await db.query(predicates);
-      while (resultSet.goToNextRow()) {
-        const id: string = this.readString(resultSet, 'id', '');
-        const startDate: string = this.readString(resultSet, 'start_date', '');
-        const endDate: string = this.readString(resultSet, 'end_date', startDate);
-        if (id.length === 0 || startDate.length === 0) {
-          continue;
+    return this.runExclusive<PeriodRecord[]>(async (): Promise<PeriodRecord[]> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
+      predicates.orderByAsc('start_date');
+      const list: PeriodRecord[] = [];
+      let resultSet: relationalStore.ResultSet | null = null;
+      try {
+        resultSet = await db.query(predicates);
+        while (resultSet.goToNextRow()) {
+          const id: string = this.readString(resultSet, 'id', '');
+          const startDate: string = this.readString(resultSet, 'start_date', '');
+          const endDate: string = this.readString(resultSet, 'end_date', startDate);
+          if (id.length === 0 || startDate.length === 0) {
+            continue;
+          }
+          const confirmed: boolean = this.readLong(resultSet, 'is_confirmed_end', 1) === 1;
+          const note: string = this.readString(resultSet, 'note', '');
+          list.push(new PeriodRecord(id, startDate, endDate, confirmed, note));
         }
-        const confirmed: boolean = this.readLong(resultSet, 'is_confirmed_end', 1) === 1;
-        const note: string = this.readString(resultSet, 'note', '');
-        list.push(new PeriodRecord(id, startDate, endDate, confirmed, note));
+        return list;
+      } catch (err) {
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllPeriods failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to load period records');
+      } finally {
+        this.safeCloseResultSet(resultSet);
       }
-      return list;
-    } catch (err) {
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllPeriods failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to load period records');
-    } finally {
-      this.safeCloseResultSet(resultSet);
-    }
+    });
   }
 
   async replaceAllPeriods(periods: PeriodRecord[]): Promise<void> {
@@ -374,60 +376,62 @@ export class CycleDatabase {
   }
 
   async loadAllDailyLogs(): Promise<DailyLog[]> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
-    predicates.orderByAsc('date');
-    const list: DailyLog[] = [];
-    let resultSet: relationalStore.ResultSet | null = null;
-    try {
-      resultSet = await db.query(predicates);
-      while (resultSet.goToNextRow()) {
-        const date: string = this.readString(resultSet, 'date', '');
-        if (date.length === 0) {
-          continue;
-        }
-        const flowLevel: number = this.readLong(resultSet, 'flow_level', 0);
-        const painLevel: number = this.readLong(resultSet, 'pain_level', 0);
-        const symptomsRaw: string = this.readString(resultSet, 'symptoms', '[]');
-        const mood: string = this.readString(resultSet, 'mood', '');
-        const intimacyRaw: string = this.readString(resultSet, 'intimacy', 'none');
-        const bbtTemp: number = this.readDouble(resultSet, 'bbt_temp', 0);
-        const lhRaw: string = this.readString(resultSet, 'lh_result', 'none');
-        const mucusRaw: string = this.readString(resultSet, 'mucus', 'none');
-        const note: string = this.readString(resultSet, 'note', '');
-        const updatedAt: number = this.readLong(resultSet, 'updated_at', 0);
-        const waterCups: number = this.readLong(resultSet, 'water_cups', 0);
-        const folicAcid: boolean = this.readLong(resultSet, 'folic_acid', 0) === 1;
-        const weightKg: number = this.readDouble(resultSet, 'weight_kg', 0);
-        const bloodColorRaw: string = this.readString(resultSet, 'blood_color', 'none');
-        const bloodTextureRaw: string = this.readString(resultSet, 'blood_texture', 'none');
+    return this.runExclusive<DailyLog[]>(async (): Promise<DailyLog[]> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
+      predicates.orderByAsc('date');
+      const list: DailyLog[] = [];
+      let resultSet: relationalStore.ResultSet | null = null;
+      try {
+        resultSet = await db.query(predicates);
+        while (resultSet.goToNextRow()) {
+          const date: string = this.readString(resultSet, 'date', '');
+          if (date.length === 0) {
+            continue;
+          }
+          const flowLevel: number = this.readLong(resultSet, 'flow_level', 0);
+          const painLevel: number = this.readLong(resultSet, 'pain_level', 0);
+          const symptomsRaw: string = this.readString(resultSet, 'symptoms', '[]');
+          const mood: string = this.readString(resultSet, 'mood', '');
+          const intimacyRaw: string = this.readString(resultSet, 'intimacy', 'none');
+          const bbtTemp: number = this.readDouble(resultSet, 'bbt_temp', 0);
+          const lhRaw: string = this.readString(resultSet, 'lh_result', 'none');
+          const mucusRaw: string = this.readString(resultSet, 'mucus', 'none');
+          const note: string = this.readString(resultSet, 'note', '');
+          const updatedAt: number = this.readLong(resultSet, 'updated_at', 0);
+          const waterCups: number = this.readLong(resultSet, 'water_cups', 0);
+          const folicAcid: boolean = this.readLong(resultSet, 'folic_acid', 0) === 1;
+          const weightKg: number = this.readDouble(resultSet, 'weight_kg', 0);
+          const bloodColorRaw: string = this.readString(resultSet, 'blood_color', 'none');
+          const bloodTextureRaw: string = this.readString(resultSet, 'blood_texture', 'none');
 
-        list.push(new DailyLog(
-          date,
-          flowLevel,
-          painLevel,
-          this.parseStringArray(symptomsRaw),
-          mood,
-          EnumParsers.parseIntimacy(intimacyRaw),
-          bbtTemp,
-          EnumParsers.parseLh(lhRaw),
-          EnumParsers.parseMucus(mucusRaw),
-          note,
-          updatedAt,
-          waterCups,
-          folicAcid,
-          weightKg,
-          EnumParsers.parseBloodColor(bloodColorRaw),
-          EnumParsers.parseBloodTexture(bloodTextureRaw)
-        ));
+          list.push(new DailyLog(
+            date,
+            flowLevel,
+            painLevel,
+            this.parseStringArray(symptomsRaw),
+            mood,
+            EnumParsers.parseIntimacy(intimacyRaw),
+            bbtTemp,
+            EnumParsers.parseLh(lhRaw),
+            EnumParsers.parseMucus(mucusRaw),
+            note,
+            updatedAt,
+            waterCups,
+            folicAcid,
+            weightKg,
+            EnumParsers.parseBloodColor(bloodColorRaw),
+            EnumParsers.parseBloodTexture(bloodTextureRaw)
+          ));
+        }
+        return list;
+      } catch (err) {
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllDailyLogs failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to load daily logs');
+      } finally {
+        this.safeCloseResultSet(resultSet);
       }
-      return list;
-    } catch (err) {
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllDailyLogs failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to load daily logs');
-    } finally {
-      this.safeCloseResultSet(resultSet);
-    }
+    });
   }
 
   async upsertDailyLog(log: DailyLog): Promise<void> {
@@ -552,25 +556,27 @@ export class CycleDatabase {
   }
 
   async loadAllFormIds(): Promise<string[]> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
-    const ids: string[] = [];
-    let resultSet: relationalStore.ResultSet | null = null;
-    try {
-      resultSet = await db.query(predicates);
-      while (resultSet.goToNextRow()) {
-        const fid: string = this.readString(resultSet, 'form_id', '');
-        if (fid.length > 0) {
-          ids.push(fid);
+    return this.runExclusive<string[]>(async (): Promise<string[]> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      const predicates: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
+      const ids: string[] = [];
+      let resultSet: relationalStore.ResultSet | null = null;
+      try {
+        resultSet = await db.query(predicates);
+        while (resultSet.goToNextRow()) {
+          const fid: string = this.readString(resultSet, 'form_id', '');
+          if (fid.length > 0) {
+            ids.push(fid);
+          }
         }
+        return ids;
+      } catch (err) {
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllFormIds failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to load widget formIds');
+      } finally {
+        this.safeCloseResultSet(resultSet);
       }
-      return ids;
-    } catch (err) {
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'loadAllFormIds failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to load widget formIds');
-    } finally {
-      this.safeCloseResultSet(resultSet);
-    }
+    });
   }
 
   private toPeriodBucket(p: PeriodRecord): relationalStore.ValuesBucket {

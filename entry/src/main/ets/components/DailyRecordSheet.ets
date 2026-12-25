@@ -289,6 +289,9 @@ export struct DailyRecordSheet {
             Toggle({ type: ToggleType.Switch, isOn: this.isPeriodDay })
               .selectedColor(this.theme.coral)
               .onChange((isOn: boolean) => {
+                if (isOn === this.isPeriodDay) {
+                  return;
+                }
                 this.isPeriodDay = isOn;
                 if (isOn && this.flowLevel === 0) {
                   this.flowLevel = 2;
@@ -692,6 +695,9 @@ export struct DailyRecordSheet {
               Toggle({ type: ToggleType.Switch, isOn: this.folicAcidTaken })
                 .selectedColor(this.theme.sage)
                 .onChange((isOn: boolean) => {
+                  if (isOn === this.folicAcidTaken) {
+                    return;
+                  }
                   this.folicAcidTaken = isOn;
                 })
             }

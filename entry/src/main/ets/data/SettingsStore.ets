@@ -152,15 +152,16 @@ export class SettingsStore {
     const schemeRaw: string = await this.readString(p, KEY_COLOR_SCHEME_MODE, ColorSchemeMode.SYSTEM);
     const calStyleRaw: string = await this.readString(p, KEY_CALENDAR_VIEW_STYLE, CalendarViewStyle.CLASSIC);
 
+    const validLock: boolean = lockEnabled && pinHash.length > 0 && pinSalt.length > 0;
     return new UserSettings(
       EnumParsers.parseTrackingMode(modeVal),
       defaultCycleLen,
       defaultPeriodLen,
       lutealLen,
-      lockEnabled && pinHash.length > 0 && pinSalt.length > 0,
+      validLock,
       pinHash,
       pinSalt,
-      biometric,
+      validLock && biometric,
       widgetMask,
       showFertile,
       periodRemindDays,

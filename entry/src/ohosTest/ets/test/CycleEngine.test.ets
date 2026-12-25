@@ -257,5 +257,26 @@ export default function cycleEngineTest(): void {
       expect(lutealSum.phase).assertEqual(CyclePhase.LUTEAL);
       expect(lutealSum.calibratedByLh).assertFalse();
     });
+
+    it('sanitizes_bom_and_null_entries_in_backup_and_validates_bbt_content', 0, () => {
+      const invalidBbtLog: DailyLog = new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.NONE, 20.0);
+      expect(invalidBbtLog.hasAnyContent()).assertFalse();
+
+      const validBbtLog: DailyLog = new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.NONE, 36.40);
+      expect(validBbtLog.hasAnyContent()).assertTrue();
+
+      const bomJson: string = '\uFEFF{"schemaVersion":1,"appName":"PureMoon","exportedAt":"bad-date","periods":[null,{"id":"ok","startDate":"2026-12-01","endDate":"2026-12-05"}],"dailyLogs":[null,123,{"date":"2026-12-02","flowLevel":2}]}';
+      const decoded = BackupCodec.decode(bomJson, new UserSettings());
+      expect(decoded.ok).assertTrue();
+      expect(decoded.payload !== null).assertTrue();
+      if (decoded.payload !== null) {
+        expect(decoded.payload.periods.length).assertEqual(1);
+        expect(decoded.payload.dailyLogs.length).assertEqual(1);
+        expect(DateUtil.isValidDateString(decoded.payload.exportedAt)).assertTrue();
+      }
+
+      const arrayDecoded = BackupCodec.decode('[]', new UserSettings());
+      expect(arrayDecoded.ok).assertFalse();
+    });
   });
 }

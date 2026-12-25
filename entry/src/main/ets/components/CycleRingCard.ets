@@ -149,7 +149,7 @@ export struct CycleRingCard {
           Text(this.summary.phaseLabel)
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.phaseAccent())
+            .fontColor(ThemeRegistry.badgeInkForPhase(this.summary.phase, this.theme))
             .backgroundColor(this.getPhaseBadgeBg())
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(AppMetrics.RADIUS_PILL)

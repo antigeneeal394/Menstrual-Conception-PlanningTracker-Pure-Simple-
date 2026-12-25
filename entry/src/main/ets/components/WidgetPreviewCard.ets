@@ -9,7 +9,7 @@ import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 export struct WidgetPreviewCard {
   @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop snapshot: WidgetSnapshot = new WidgetSnapshot(
-    '准备就绪', '记录首次经期', '纯本地离线', '#D97C7E', '#FAEAE9',
+    '准备就绪', '记录首次经期', '纯本地离线', '#C47072', '#FAEAE9',
     '经期守护', '本地离线', 0, '点击记录开启预测', false, ''
   );
 
@@ -22,7 +22,7 @@ export struct WidgetPreviewCard {
             Text(this.snapshot.phaseTitle)
               .fontSize(10)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.snapshot.accentHex)
+              .fontColor(this.snapshot.inkPrimaryHex)
               .backgroundColor(this.snapshot.bgTintHex)
               .padding({ left: 7, right: 7, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)
@@ -81,7 +81,7 @@ export struct WidgetPreviewCard {
             Text(this.snapshot.phaseTitle)
               .fontSize(10)
               .fontWeight(FontWeight.Medium)
-              .fontColor(this.snapshot.accentHex)
+              .fontColor(this.snapshot.inkPrimaryHex)
               .backgroundColor(this.snapshot.bgTintHex)
               .padding({ left: 7, right: 7, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)

@@ -65,7 +65,7 @@ struct Index {
   @State calendarCells: DayCalendarInfo[] = [];
   @State stats: CycleStats = new CycleStats();
   @State widgetSnapshot: WidgetSnapshot = new WidgetSnapshot(
-    '准备就绪', '记录首次经期', '纯本地离线', '#D97C7E', '#FAEAE9',
+    '准备就绪', '记录首次经期', '纯本地离线', '#C47072', '#FAEAE9',
     '经期守护', '本地离线', 0, '点击记录开启预测', false, ''
   );
   @State periodCount: number = 0;
@@ -135,10 +135,10 @@ struct Index {
       }
 
       ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
-      this.refreshViewState();
-      if (this.settings.privacyLockEnabled) {
+      if (this.repo.getSettings().privacyLockEnabled) {
         this.appLocked = true;
       }
+      this.refreshViewState();
       this.applyPendingTab();
     } catch (_err) {
       this.showToast('初始化本地存储异常，请重启应用');
@@ -596,24 +596,26 @@ struct Index {
                 });
               },
               onStartPeriodOnSelected: () => {
+                const targetDate: string = this.selectedDate;
                 const before: string = JSON.stringify(this.repo.getPeriods());
-                this.repo.startPeriod(this.selectedDate).then(() => {
+                this.repo.startPeriod(targetDate).then(() => {
                   const changed: boolean = JSON.stringify(this.repo.getPeriods()) !== before;
                   this.refreshViewState();
                   this.showToast(changed
-                    ? `已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期开始`
+                    ? `已标记 ${DateUtil.formatShortChinese(targetDate)} 经期开始`
                     : '该日期已处于经期记录范围内');
                 }).catch(() => {
                   this.showToast('保存失败，请稍后重试');
                 });
               },
               onEndPeriodOnSelected: () => {
+                const targetDate: string = this.selectedDate;
                 const before: string = JSON.stringify(this.repo.getPeriods());
-                this.repo.endPeriod(this.selectedDate).then(() => {
+                this.repo.endPeriod(targetDate).then(() => {
                   const changed: boolean = JSON.stringify(this.repo.getPeriods()) !== before;
                   this.refreshViewState();
                   this.showToast(changed
-                    ? `已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期结束`
+                    ? `已标记 ${DateUtil.formatShortChinese(targetDate)} 经期结束`
                     : '未找到 14 天内可结束的经期开始记录');
                 }).catch(() => {
                   this.showToast('保存失败，请稍后重试');

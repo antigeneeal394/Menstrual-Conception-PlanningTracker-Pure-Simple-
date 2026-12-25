@@ -136,155 +136,160 @@ export struct PrivacyLockOverlay {
           // 吞没底层穿透点击，确保锁屏遮罩下不可误触任何底层控件
         })
 
-      Column() {
-        if (this.mode !== PinOverlayMode.UNLOCK) {
-          Row() {
-            Blank()
-            Text('取消')
-              .fontSize(15)
-              .fontColor(this.theme.inkSecondary)
-              .padding({ left: 16, right: 16, top: 10, bottom: 10 })
-              .onClick(() => {
-                this.onCancel();
-              })
+      Scroll() {
+        Column() {
+          if (this.mode !== PinOverlayMode.UNLOCK) {
+            Row() {
+              Blank()
+              Text('取消')
+                .fontSize(15)
+                .fontColor(this.theme.inkSecondary)
+                .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+                .onClick(() => {
+                  this.onCancel();
+                })
+            }
+            .width('100%')
+            .padding({ top: 8, right: 8 })
+          } else {
+            Blank().height(28)
           }
-          .width('100%')
-          .padding({ top: 8, right: 8 })
-        } else {
-          Blank().height(28)
-        }
 
-        Blank()
+          Blank().layoutWeight(1)
 
-        // 品牌私密徽标
-        Column({ space: 10 }) {
-          Column() {
-            Text('☾')
-              .fontSize(28)
-              .fontColor(this.theme.coral)
+          // 品牌私密徽标
+          Column({ space: 10 }) {
+            Column() {
+              Text('☾')
+                .fontSize(28)
+                .fontColor(this.theme.coral)
+            }
+            .width(60)
+            .height(60)
+            .borderRadius(30)
+            .backgroundColor(this.theme.coralSoft)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(HorizontalAlign.Center)
+
+            Text(this.getTitle())
+              .fontSize(19)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+
+            Text(this.getSubtitle())
+              .fontSize(13)
+              .fontColor(this.errorTip.length > 0 ? this.theme.danger : this.theme.inkSecondary)
+              .textAlign(TextAlign.Center)
+              .padding({ left: 24, right: 24 })
           }
-          .width(60)
-          .height(60)
-          .borderRadius(30)
-          .backgroundColor(this.theme.coralSoft)
-          .justifyContent(FlexAlign.Center)
           .alignItems(HorizontalAlign.Center)
 
-          Text(this.getTitle())
-            .fontSize(19)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.theme.inkPrimary)
+          // 4 位密码圆点
+          Row({ space: 18 }) {
+            ForEach(PIN_SLOTS, (slot: number) => {
+              Row()
+                .width(14)
+                .height(14)
+                .borderRadius(7)
+                .backgroundColor(slot < this.inputPin.length ? this.theme.coral : '#00000000')
+                .border({
+                  width: 1.5,
+                  color: slot < this.inputPin.length ? this.theme.coral : this.theme.inkMuted
+                })
+            }, (slot: number) => `pin_slot_${slot}_${this.inputPin.length}_${this.theme.id}_${this.theme.isDark}`)
+          }
+          .margin({ top: 24, bottom: 28 })
 
-          Text(this.getSubtitle())
-            .fontSize(13)
-            .fontColor(this.errorTip.length > 0 ? this.theme.danger : this.theme.inkSecondary)
-            .textAlign(TextAlign.Center)
-            .padding({ left: 24, right: 24 })
-        }
-        .alignItems(HorizontalAlign.Center)
+          // 数字键盘（66vp 圆键 + 显式 padding(0) 防止默认内边距挤压符号）
+          Column({ space: 14 }) {
+            ForEach(KEY_ROWS, (row: string[], rIdx: number) => {
+              Row({ space: 22 }) {
+                ForEach(row, (digit: string) => {
+                  Button({ type: ButtonType.Circle, stateEffect: true }) {
+                    Text(digit)
+                      .fontSize(23)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.theme.inkPrimary)
+                  }
+                  .width(66)
+                  .height(66)
+                  .padding(0)
+                  .backgroundColor(this.theme.bgCard)
+                  .border({ width: 1.2, color: this.theme.borderStrong })
+                  .onClick(() => {
+                    this.onDigitTap(digit);
+                  })
+                }, (digit: string) => `${digit}_${this.theme.id}_${this.theme.isDark}`)
+              }
+            }, (_row: string[], rIdx: number) => `row_${rIdx}_${this.theme.id}_${this.theme.isDark}`)
 
-        // 4 位密码圆点
-        Row({ space: 18 }) {
-          ForEach(PIN_SLOTS, (slot: number) => {
-            Row()
-              .width(14)
-              .height(14)
-              .borderRadius(7)
-              .backgroundColor(slot < this.inputPin.length ? this.theme.coral : '#00000000')
-              .border({
-                width: 1.5,
-                color: slot < this.inputPin.length ? this.theme.coral : this.theme.inkMuted
-              })
-          }, (slot: number) => `pin_slot_${slot}_${this.inputPin.length}_${this.theme.id}_${this.theme.isDark}`)
-        }
-        .margin({ top: 24, bottom: 28 })
-
-        // 数字键盘（66vp 圆键 + 显式 padding(0) 防止默认内边距挤压符号）
-        Column({ space: 14 }) {
-          ForEach(KEY_ROWS, (row: string[], rIdx: number) => {
             Row({ space: 22 }) {
-              ForEach(row, (digit: string) => {
+              if (this.mode === PinOverlayMode.UNLOCK && this.biometricEnabled) {
                 Button({ type: ButtonType.Circle, stateEffect: true }) {
-                  Text(digit)
-                    .fontSize(23)
+                  Text('面容\n指纹')
+                    .fontSize(11)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor(this.theme.inkPrimary)
+                    .fontColor(this.theme.sageDeep)
+                    .textAlign(TextAlign.Center)
+                    .lineHeight(14)
                 }
                 .width(66)
                 .height(66)
                 .padding(0)
-                .backgroundColor(this.theme.bgCard)
-                .border({ width: 1.2, color: this.theme.borderStrong })
+                .backgroundColor(this.theme.sageSoft)
+                .border({ width: 1, color: this.theme.sageTint })
+                .accessibilityText('使用指纹或面容解锁')
                 .onClick(() => {
-                  this.onDigitTap(digit);
+                  this.triggerBiometric();
                 })
-              }, (digit: string) => `${digit}_${this.theme.id}_${this.theme.isDark}`)
-            }
-          }, (_row: string[], rIdx: number) => `row_${rIdx}_${this.theme.id}_${this.theme.isDark}`)
+              } else {
+                Blank().width(66).height(66)
+              }
 
-          Row({ space: 22 }) {
-            if (this.mode === PinOverlayMode.UNLOCK && this.biometricEnabled) {
               Button({ type: ButtonType.Circle, stateEffect: true }) {
-                Text('面容\n指纹')
-                  .fontSize(11)
+                Text('0')
+                  .fontSize(23)
                   .fontWeight(FontWeight.Medium)
-                  .fontColor(this.theme.sageDeep)
-                  .textAlign(TextAlign.Center)
-                  .lineHeight(14)
+                  .fontColor(this.theme.inkPrimary)
               }
               .width(66)
               .height(66)
               .padding(0)
-              .backgroundColor(this.theme.sageSoft)
-              .border({ width: 1, color: this.theme.sageTint })
-              .accessibilityText('使用指纹或面容解锁')
+              .backgroundColor(this.theme.bgCard)
+              .border({ width: 1.2, color: this.theme.borderStrong })
               .onClick(() => {
-                this.triggerBiometric();
+                this.onDigitTap('0');
               })
-            } else {
-              Blank().width(66).height(66)
-            }
 
-            Button({ type: ButtonType.Circle, stateEffect: true }) {
-              Text('0')
-                .fontSize(23)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.theme.inkPrimary)
+              Button({ type: ButtonType.Circle, stateEffect: true }) {
+                Text('⌫')
+                  .fontSize(22)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.inkPrimary)
+              }
+              .width(66)
+              .height(66)
+              .padding(0)
+              .backgroundColor(this.theme.bgSoft)
+              .border({ width: 1.2, color: this.theme.borderStrong })
+              .accessibilityText('删除一位密码')
+              .onClick(() => {
+                this.onBackspace();
+              })
             }
-            .width(66)
-            .height(66)
-            .padding(0)
-            .backgroundColor(this.theme.bgCard)
-            .border({ width: 1.2, color: this.theme.borderStrong })
-            .onClick(() => {
-              this.onDigitTap('0');
-            })
-
-            Button({ type: ButtonType.Circle, stateEffect: true }) {
-              Text('⌫')
-                .fontSize(22)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.inkPrimary)
-            }
-            .width(66)
-            .height(66)
-            .padding(0)
-            .backgroundColor(this.theme.bgSoft)
-            .border({ width: 1.2, color: this.theme.borderStrong })
-            .accessibilityText('删除一位密码')
-            .onClick(() => {
-              this.onBackspace();
-            })
           }
-        }
-        .alignItems(HorizontalAlign.Center)
+          .alignItems(HorizontalAlign.Center)
 
-        Blank()
+          Blank().layoutWeight(1)
+        }
+        .width('100%')
+        .constraintSize({ minHeight: '100%' })
+        .padding({ top: this.topSafeAreaHeight, bottom: Math.max(16, this.bottomSafeAreaHeight) })
+        .alignItems(HorizontalAlign.Center)
       }
       .width('100%')
       .height('100%')
-      .padding({ top: this.topSafeAreaHeight, bottom: this.bottomSafeAreaHeight })
-      .alignItems(HorizontalAlign.Center)
+      .scrollBar(BarState.Off)
     }
     .width('100%')
     .height('100%')

@@ -196,6 +196,19 @@ export class ThemeRegistry {
     return theme.stoneSoft;
   }
 
+  static badgeInkForPhase(phase: CyclePhase, theme: ThemePalette): string {
+    if (phase === CyclePhase.PERIOD || phase === CyclePhase.DELAYED || phase === CyclePhase.EMPTY) {
+      return theme.coralDeep;
+    }
+    if (phase === CyclePhase.FERTILE || phase === CyclePhase.PREGNANCY) {
+      return theme.sageDeep;
+    }
+    if (phase === CyclePhase.OVULATION) {
+      return theme.amber;
+    }
+    return theme.inkSecondary;
+  }
+
   static resolve(paletteId: ThemePaletteId, isDark: boolean): ThemePalette {
     if (paletteId === ThemePaletteId.SAKURA) {
       return isDark ? ThemeRegistry.sakuraDark() : ThemeRegistry.sakuraLight();
@@ -219,7 +232,7 @@ export class ThemeRegistry {
       '#2F2A28', '#736862', '#8A807A', '#CBC2BC', '#FFFFFF',
       '#C47072', '#A45154', '#FAEAE9', '#F2CECD', '#E09A9C',
       '#66917D', '#487661', '#E8F3EE', '#CFE6DC',
-      '#AC7D43', '#FBF1E2',
+      '#8E622E', '#FBF1E2',
       '#928680', '#F1ECE7',
       '#A74D4F', '#FBE8E8',
       '#EDE6DF', '#E8C2C3', '#EFE9E3'
@@ -247,7 +260,7 @@ export class ThemeRegistry {
       '#31262B', '#77666E', '#907F87', '#D1C0C8', '#FFFFFF',
       '#C36B88', '#A94D6E', '#FCEAF0', '#F5CEDC', '#E498B3',
       '#599185', '#3E766A', '#E6F4F1', '#CCE8E2',
-      '#AE7D4F', '#FDF2E6',
+      '#8F6132', '#FDF2E6',
       '#94848C', '#F4EBF0',
       '#AA4C5D', '#FCE8EC',
       '#F0E3E8', '#EBC1D0', '#F1E6EB'
@@ -275,7 +288,7 @@ export class ThemeRegistry {
       '#24302B', '#5E6F66', '#77867F', '#BFCBC5', '#FFFFFF',
       '#5B9279', '#3F745C', '#E5F2EC', '#C8E4D7', '#86B6A0',
       '#BE7370', '#A15552', '#FBECEB', '#F3D2D0',
-      '#A87C43', '#FAF1E2',
+      '#8C622C', '#FAF1E2',
       '#7E8F87', '#EBF2EE',
       '#A94E4E', '#FBE8E8',
       '#E2ECE7', '#B9D6C9', '#E5EFEA'
@@ -303,7 +316,7 @@ export class ThemeRegistry {
       '#2B2635', '#6D657C', '#857E94', '#C6C0D2', '#FFFFFF',
       '#8F7AC4', '#6E58A6', '#EFEAFA', '#DDD3F3', '#AE9CD8',
       '#5F9089', '#45756E', '#E6F3F1', '#CCE6E2',
-      '#AA7D47', '#FBF2E4',
+      '#8E622F', '#FBF2E4',
       '#8D859B', '#F0ECF7',
       '#A74F60', '#FCE9ED',
       '#EAE4F4', '#CBC0E6', '#ECE7F5'
@@ -331,7 +344,7 @@ export class ThemeRegistry {
       '#322923', '#77685D', '#8E8076', '#D0C3B8', '#FFFFFF',
       '#BE7454', '#A45938', '#FCEEE6', '#F5D5C4', '#E4A383',
       '#669175', '#487659', '#E7F3EB', '#CFE6D7',
-      '#AA7E3A', '#FBF2DF',
+      '#8D6328', '#FBF2DF',
       '#95867B', '#F4ECE3',
       '#A84E49', '#FBE8E6',
       '#EFE5DA', '#ECC7B4', '#F1E8DE'

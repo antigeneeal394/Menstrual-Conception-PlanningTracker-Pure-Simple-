@@ -109,7 +109,7 @@ export struct SettingsTab {
   @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop settings: UserSettings = new UserSettings();
   @Prop widgetSnapshot: WidgetSnapshot = new WidgetSnapshot(
-    '准备就绪', '记录首次经期', '纯本地离线', '#D97C7E', '#FAEAE9',
+    '准备就绪', '记录首次经期', '纯本地离线', '#C47072', '#FAEAE9',
     '经期守护', '本地离线', 0, '点击记录开启预测', false, ''
   );
   @Prop biometricAvailable: boolean = false;
@@ -551,7 +551,7 @@ export struct SettingsTab {
 
               Toggle({ type: ToggleType.Switch, isOn: this.settings.biometricEnabled })
                 .selectedColor(this.theme.sage)
-                .enabled(this.biometricAvailable)
+                .enabled(this.biometricAvailable || this.settings.biometricEnabled)
                 .onChange((isOn: boolean) => {
                   if (isOn === this.settings.biometricEnabled) {
                     return;

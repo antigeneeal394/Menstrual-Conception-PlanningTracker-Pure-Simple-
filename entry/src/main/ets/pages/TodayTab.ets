@@ -113,7 +113,7 @@ export struct TodayTab {
     if (moodText.length > 0) {
       parts.push(moodText);
     }
-    if (this.todayLog.note.length > 0) {
+    if (this.todayLog.note.trim().length > 0) {
       parts.push('有备注');
     }
     return parts.length > 0 ? parts.join(' · ') : '流量 / 经血 / 症状';
@@ -394,7 +394,9 @@ export struct TodayTab {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.sageDeep)
                 .maxLines(1)
-              Text(this.summary.daysUntilDue > 0 ? `距离还有 ${this.summary.daysUntilDue} 天` : '已临近预产期')
+              Text(this.summary.daysUntilDue > 0
+                ? `距离还有 ${this.summary.daysUntilDue} 天`
+                : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
                 .fontSize(11)
                 .fontColor(this.theme.inkMuted)
                 .maxLines(1)
@@ -665,7 +667,7 @@ export struct TodayTab {
               this.todayLog.symptoms.length > 0 ||
               this.todayLog.mucus !== MucusType.NONE ||
               this.todayLog.mood.length > 0 ||
-              this.todayLog.note.length > 0,
+              this.todayLog.note.trim().length > 0,
             onCardTap: this.onOpenTodaySheet
           })
         }

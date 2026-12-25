@@ -153,7 +153,7 @@ export class CycleEngine {
         } else {
           // 从中间拆成两段
           updated.push(new PeriodRecord(p.id, p.startDate, DateUtil.addDays(date, -1), true, p.note));
-          updated.push(new PeriodRecord(`p_${DateUtil.addDays(date, 1)}_s`, DateUtil.addDays(date, 1), p.endDate, true, ''));
+          updated.push(new PeriodRecord(`p_${DateUtil.addDays(date, 1)}_${Date.now()}_s`, DateUtil.addDays(date, 1), p.endDate, true, ''));
         }
         return CycleEngine.normalizePeriods(updated);
       }

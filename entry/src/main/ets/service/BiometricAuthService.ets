@@ -45,6 +45,7 @@ export class BiometricAuthService {
     }
     BiometricAuthService.authInFlight = true;
     return new Promise<boolean>((resolve: (value: boolean) => void) => {
+      let authInstance: userAuth.UserAuthInstance | null = null;
       try {
         const challenge: Uint8Array = BiometricAuthService.createChallenge();
         const authParam: userAuth.AuthParam = {
@@ -60,12 +61,13 @@ export class BiometricAuthService {
           title: title
         };
 
-        const authInstance: userAuth.UserAuthInstance = userAuth.getUserAuthInstance(authParam, widgetParam);
-        authInstance.on('result', {
+        authInstance = userAuth.getUserAuthInstance(authParam, widgetParam);
+        const instance: userAuth.UserAuthInstance = authInstance;
+        instance.on('result', {
           onResult(result: userAuth.UserAuthResult): void {
             const ok: boolean = result.result === userAuth.UserAuthResultCode.SUCCESS;
             try {
-              authInstance.off('result');
+              instance.off('result');
             } catch (_offErr) {
               // ignore cleanup errors
             }
@@ -73,8 +75,15 @@ export class BiometricAuthService {
             resolve(ok);
           }
         });
-        authInstance.start();
+        instance.start();
       } catch (error) {
+        if (authInstance !== null) {
+          try {
+            authInstance.off('result');
+          } catch (_offErr) {
+            // ignore cleanup errors
+          }
+        }
         const err: BusinessError = error as BusinessError;
         const msg: string = err.message !== undefined ? err.message : 'unavailable';
         hilog.warn(LOG_DOMAIN, LOG_TAG, 'Biometric auth unavailable: %{public}d %{public}s', err.code ?? -1, msg);

@@ -410,7 +410,7 @@ export struct CalendarTab {
                   accent: this.theme.sageDeep
                 })
               }
-              if (this.selectedLog.note.length > 0) {
+              if (this.selectedLog.note.trim().length > 0) {
                 Text(`备注：${this.selectedLog.note}`)
                   .fontSize(12)
                   .fontColor(this.theme.inkSecondary)

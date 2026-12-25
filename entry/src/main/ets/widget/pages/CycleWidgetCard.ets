@@ -9,16 +9,16 @@ const widgetStorage: LocalStorage = new LocalStorage();
 struct CycleWidgetCard {
   @LocalStorageProp('phaseTitle') phaseTitle: string = '素月';
   @LocalStorageProp('mainCountText') mainCountText: string = '记录首次经期';
-  @LocalStorageProp('accentHex') accentHex: string = '#D97C7E';
+  @LocalStorageProp('accentHex') accentHex: string = '#C47072';
   @LocalStorageProp('bgTintHex') bgTintHex: string = '#FAEAE9';
   @LocalStorageProp('cycleDayText') cycleDayText: string = '本地离线';
   @LocalStorageProp('progressPercent') progressPercent: number = 0;
   @LocalStorageProp('nextMilestoneText') nextMilestoneText: string = '点击进入记录';
   @LocalStorageProp('cardBgHex') cardBgHex: string = '#FAF7F4';
   @LocalStorageProp('inkPrimaryHex') inkPrimaryHex: string = '#2F2A28';
-  @LocalStorageProp('inkSecondaryHex') inkSecondaryHex: string = '#786D68';
-  @LocalStorageProp('inkMutedHex') inkMutedHex: string = '#A89E98';
-  @LocalStorageProp('trackHex') trackHex: string = '#EFEAE4';
+  @LocalStorageProp('inkSecondaryHex') inkSecondaryHex: string = '#736862';
+  @LocalStorageProp('inkMutedHex') inkMutedHex: string = '#8A807A';
+  @LocalStorageProp('trackHex') trackHex: string = '#EDE6DF';
 
   build() {
     Column() {
@@ -27,7 +27,7 @@ struct CycleWidgetCard {
         Text(this.phaseTitle)
           .fontSize(11)
           .fontWeight(FontWeight.Medium)
-          .fontColor(this.accentHex)
+          .fontColor(this.inkPrimaryHex)
           .backgroundColor(this.bgTintHex)
           .padding({ left: 8, right: 8, top: 3, bottom: 3 })
           .borderRadius(999)
@@ -83,7 +83,7 @@ struct CycleWidgetCard {
           Text('记一笔 ›')
             .fontSize(10)
             .fontWeight(FontWeight.Medium)
-            .fontColor(this.accentHex)
+            .fontColor(this.inkSecondaryHex)
             .maxLines(1)
         }
         .width('100%')

@@ -112,7 +112,8 @@ export class BackupCodec {
   }
 
   static decode(jsonText: string, currentSettings: UserSettings): BackupDecodeResult {
-    const trimmed: string = jsonText.trim();
+    const cleaned: string = jsonText.startsWith('\uFEFF') ? jsonText.substring(1) : jsonText;
+    const trimmed: string = cleaned.trim();
     if (trimmed.length === 0) {
       return new BackupDecodeResult(false, '备份文件内容为空', null);
     }
@@ -124,7 +125,7 @@ export class BackupCodec {
       return new BackupDecodeResult(false, 'JSON 格式无效，无法解析备份文件', null);
     }
 
-    if (raw === null || raw === undefined || typeof raw !== 'object') {
+    if (raw === null || raw === undefined || typeof raw !== 'object' || Array.isArray(raw)) {
       return new BackupDecodeResult(false, '备份数据结构异常', null);
     }
 
@@ -203,6 +204,9 @@ export class BackupCodec {
     if (Array.isArray(normalizedRaw.periods)) {
       for (let i = 0; i < normalizedRaw.periods.length; i++) {
         const rp: RawPeriodShape = normalizedRaw.periods[i];
+        if (rp === null || rp === undefined || typeof rp !== 'object' || Array.isArray(rp)) {
+          continue;
+        }
         if (typeof rp.startDate === 'string' && DateUtil.isValidDateString(rp.startDate)) {
           const endDate: string = (typeof rp.endDate === 'string' && DateUtil.isValidDateString(rp.endDate))
             ? rp.endDate
@@ -222,6 +226,9 @@ export class BackupCodec {
     if (Array.isArray(normalizedRaw.dailyLogs)) {
       for (let i = 0; i < normalizedRaw.dailyLogs.length; i++) {
         const rl: RawDailyLogShape = normalizedRaw.dailyLogs[i];
+        if (rl === null || rl === undefined || typeof rl !== 'object' || Array.isArray(rl)) {
+          continue;
+        }
         if (typeof rl.date !== 'string' || !DateUtil.isValidDateString(rl.date) || seenLogDates.has(rl.date)) {
           continue;
         }
@@ -285,10 +292,13 @@ export class BackupCodec {
       }
     }
 
+    const exportedAt: string = (typeof normalizedRaw.exportedAt === 'string' && DateUtil.isValidDateString(normalizedRaw.exportedAt))
+      ? normalizedRaw.exportedAt
+      : DateUtil.todayString();
     const payload: BackupPayload = new BackupPayload(
       BACKUP_SCHEMA_VERSION,
       'PureMoon',
-      typeof normalizedRaw.exportedAt === 'string' ? normalizedRaw.exportedAt : DateUtil.todayString(),
+      exportedAt,
       restoredSettings,
       CycleEngine.normalizePeriods(periods),
       logs
