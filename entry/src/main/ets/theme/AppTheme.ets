@@ -216,12 +216,12 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.CORAL, '暖月珊瑚', false,
       '#FAF7F4', '#FFFFFF', '#F3EDE7', '#ECE3DA', '#D1C4B8', '#EFE8E1',
-      '#2F2A28', '#736862', '#9D928B', '#CBC2BC', '#FFFFFF',
-      '#D97C7E', '#B85B5E', '#FAEAE9', '#F2CECD', '#E09A9C',
-      '#6E9C87', '#4B7A65', '#E8F3EE', '#CFE6DC',
-      '#D69B53', '#FBF1E2',
+      '#2F2A28', '#736862', '#8A807A', '#CBC2BC', '#FFFFFF',
+      '#C47072', '#A45154', '#FAEAE9', '#F2CECD', '#E09A9C',
+      '#66917D', '#487661', '#E8F3EE', '#CFE6DC',
+      '#AC7D43', '#FBF1E2',
       '#928680', '#F1ECE7',
-      '#C95D5F', '#FBE8E8',
+      '#A74D4F', '#FBE8E8',
       '#EDE6DF', '#E8C2C3', '#EFE9E3'
     );
   }
@@ -230,7 +230,7 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.CORAL, '暖月珊瑚', true,
       '#171413', '#231F1D', '#2E2826', '#3A322F', '#5A4F4A', '#342D2A',
-      '#F5EFEA', '#C3B7B0', '#968A83', '#615752', '#FFFFFF',
+      '#F5EFEA', '#C3B7B0', '#968A83', '#615752', '#1B1615',
       '#E2888A', '#F5B0B2', '#3B2527', '#533235', '#D68082',
       '#7BB098', '#A5D4BF', '#1E3129', '#2A4539',
       '#E3AE6B', '#382D1F',
@@ -244,12 +244,12 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.SAKURA, '樱花浅粉', false,
       '#FDF7F9', '#FFFFFF', '#F7ECF0', '#F0DFE6', '#D5BAC5', '#F2E5EB',
-      '#31262B', '#77666E', '#A18E97', '#D1C0C8', '#FFFFFF',
-      '#DE7A9B', '#B85478', '#FCEAF0', '#F5CEDC', '#E498B3',
-      '#63A093', '#427E71', '#E6F4F1', '#CCE8E2',
-      '#DC9E64', '#FDF2E6',
+      '#31262B', '#77666E', '#907F87', '#D1C0C8', '#FFFFFF',
+      '#C36B88', '#A94D6E', '#FCEAF0', '#F5CEDC', '#E498B3',
+      '#599185', '#3E766A', '#E6F4F1', '#CCE8E2',
+      '#AE7D4F', '#FDF2E6',
       '#94848C', '#F4EBF0',
-      '#CC5B70', '#FCE8EC',
+      '#AA4C5D', '#FCE8EC',
       '#F0E3E8', '#EBC1D0', '#F1E6EB'
     );
   }
@@ -258,7 +258,7 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.SAKURA, '樱花浅粉', true,
       '#1A1417', '#261E22', '#32282D', '#3E3138', '#5E4B55', '#372B31',
-      '#F7EEF2', '#C7B6BE', '#9A8891', '#64545C', '#FFFFFF',
+      '#F7EEF2', '#C7B6BE', '#9A8891', '#64545C', '#1B1615',
       '#E88CA9', '#F8B6CB', '#3E242E', '#583140', '#DE83A1',
       '#78B6A8', '#A6D9CE', '#1D332F', '#294741',
       '#E6B178', '#3B2F21',
@@ -272,12 +272,12 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.SAGE, '静谧鼠尾草', false,
       '#F4F8F6', '#FFFFFF', '#E9F1ED', '#DCE7E1', '#B8C9C0', '#E3ECE7',
-      '#24302B', '#607269', '#8B9D94', '#BFCBC5', '#FFFFFF',
+      '#24302B', '#5E6F66', '#77867F', '#BFCBC5', '#FFFFFF',
       '#5B9279', '#3F745C', '#E5F2EC', '#C8E4D7', '#86B6A0',
-      '#CF7E7A', '#AE5C58', '#FBECEB', '#F3D2D0',
-      '#CE9852', '#FAF1E2',
+      '#BE7370', '#A15552', '#FBECEB', '#F3D2D0',
+      '#A87C43', '#FAF1E2',
       '#7E8F87', '#EBF2EE',
-      '#C85D5D', '#FBE8E8',
+      '#A94E4E', '#FBE8E8',
       '#E2ECE7', '#B9D6C9', '#E5EFEA'
     );
   }
@@ -286,7 +286,7 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.SAGE, '静谧鼠尾草', true,
       '#131917', '#1D2522', '#26312D', '#303F39', '#4D6159', '#2A3832',
-      '#ECF4F0', '#B5C7BE', '#879B91', '#53645C', '#FFFFFF',
+      '#ECF4F0', '#B5C7BE', '#879B91', '#53645C', '#1B1615',
       '#70AB90', '#A1D6BD', '#1D332A', '#29493C', '#69A489',
       '#DF8D89', '#F5B5B2', '#392524', '#523432',
       '#DFAD68', '#382E1F',
@@ -300,12 +300,12 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.LAVENDER, '暮云薰衣草', false,
       '#F8F6FC', '#FFFFFF', '#EFEBF7', '#E5DEF2', '#C5B9DC', '#EAE4F5',
-      '#2B2635', '#6D657C', '#978FA8', '#C6C0D2', '#FFFFFF',
+      '#2B2635', '#6D657C', '#857E94', '#C6C0D2', '#FFFFFF',
       '#8F7AC4', '#6E58A6', '#EFEAFA', '#DDD3F3', '#AE9CD8',
-      '#689D96', '#487B74', '#E6F3F1', '#CCE6E2',
-      '#D69D5A', '#FBF2E4',
+      '#5F9089', '#45756E', '#E6F3F1', '#CCE6E2',
+      '#AA7D47', '#FBF2E4',
       '#8D859B', '#F0ECF7',
-      '#C95F73', '#FCE9ED',
+      '#A74F60', '#FCE9ED',
       '#EAE4F4', '#CBC0E6', '#ECE7F5'
     );
   }
@@ -314,7 +314,7 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.LAVENDER, '暮云薰衣草', true,
       '#16141D', '#211E2B', '#2B2738', '#383249', '#574E70', '#312C40',
-      '#F1EEF8', '#BFB8CE', '#9189A3', '#5D566D', '#FFFFFF',
+      '#F1EEF8', '#BFB8CE', '#9189A3', '#5D566D', '#1B1615',
       '#A490DB', '#C9BBF2', '#2D2542', '#40345D', '#9B86D4',
       '#7BB2AA', '#A8D8D1', '#1D3330', '#294743',
       '#E2AE6E', '#392F20',
@@ -328,12 +328,12 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.PEACH, '奶油蜜桃', false,
       '#FDF9F3', '#FFFFFF', '#F6EDE2', '#EFE2D3', '#D4C0AA', '#F2E7DA',
-      '#322923', '#78695E', '#A49488', '#D0C3B8', '#FFFFFF',
-      '#DE8862', '#BA6540', '#FCEEE6', '#F5D5C4', '#E4A383',
-      '#6C9A7C', '#4A795B', '#E7F3EB', '#CFE6D7',
-      '#D19A47', '#FBF2DF',
+      '#322923', '#77685D', '#8E8076', '#D0C3B8', '#FFFFFF',
+      '#BE7454', '#A45938', '#FCEEE6', '#F5D5C4', '#E4A383',
+      '#669175', '#487659', '#E7F3EB', '#CFE6D7',
+      '#AA7E3A', '#FBF2DF',
       '#95867B', '#F4ECE3',
-      '#CA5E58', '#FBE8E6',
+      '#A84E49', '#FBE8E6',
       '#EFE5DA', '#ECC7B4', '#F1E8DE'
     );
   }
@@ -342,7 +342,7 @@ export class ThemeRegistry {
     return new ThemePalette(
       ThemePaletteId.PEACH, '奶油蜜桃', true,
       '#1B1612', '#27201B', '#332A23', '#41352C', '#625043', '#392E26',
-      '#F7F0E9', '#C8B9AE', '#9C8D82', '#65584F', '#FFFFFF',
+      '#F7F0E9', '#C8B9AE', '#9C8D82', '#65584F', '#1B1615',
       '#E99A76', '#F8C0A5', '#3E291F', '#57392B', '#DE906C',
       '#80B191', '#AED7BC', '#1E3225', '#2A4634',
       '#E1AE5D', '#392F1C',

@@ -37,6 +37,13 @@ const ERR_RDB_CORRUPTED: number = 14800011;
 export class CycleDatabase {
   private store: relationalStore.RdbStore | null = null;
   private initPromise: Promise<void> | null = null;
+  private txQueue: Promise<void> = Promise.resolve();
+
+  private runExclusive<T>(task: () => Promise<T>): Promise<T> {
+    const result: Promise<T> = this.txQueue.then(task, task);
+    this.txQueue = result.then((): void => {}, (): void => {});
+    return result;
+  }
 
   async init(context: common.Context): Promise<void> {
     if (this.store !== null) {
@@ -342,26 +349,28 @@ export class CycleDatabase {
   }
 
   async replaceAllPeriods(periods: PeriodRecord[]): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    let inTransaction: boolean = false;
-    try {
-      db.beginTransaction();
-      inTransaction = true;
-      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
-      await db.delete(delPred);
-      for (let i = 0; i < periods.length; i++) {
-        const p: PeriodRecord = periods[i];
-        await db.insert(TABLE_PERIODS, this.toPeriodBucket(p));
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      let inTransaction: boolean = false;
+      try {
+        db.beginTransaction();
+        inTransaction = true;
+        const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_PERIODS);
+        await db.delete(delPred);
+        for (let i = 0; i < periods.length; i++) {
+          const p: PeriodRecord = periods[i];
+          await db.insert(TABLE_PERIODS, this.toPeriodBucket(p));
+        }
+        db.commit();
+        inTransaction = false;
+      } catch (err) {
+        if (inTransaction) {
+          this.safeRollback(db);
+        }
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllPeriods failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to save period records');
       }
-      db.commit();
-      inTransaction = false;
-    } catch (err) {
-      if (inTransaction) {
-        this.safeRollback(db);
-      }
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllPeriods failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to save period records');
-    }
+    });
   }
 
   async loadAllDailyLogs(): Promise<DailyLog[]> {
@@ -422,27 +431,29 @@ export class CycleDatabase {
   }
 
   async upsertDailyLog(log: DailyLog): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    let inTransaction: boolean = false;
-    try {
-      db.beginTransaction();
-      inTransaction = true;
-      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
-      delPred.equalTo('date', log.date);
-      await db.delete(delPred);
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      let inTransaction: boolean = false;
+      try {
+        db.beginTransaction();
+        inTransaction = true;
+        const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_LOGS);
+        delPred.equalTo('date', log.date);
+        await db.delete(delPred);
 
-      if (log.hasAnyContent()) {
-        await db.insert(TABLE_LOGS, this.toDailyLogBucket(log));
+        if (log.hasAnyContent()) {
+          await db.insert(TABLE_LOGS, this.toDailyLogBucket(log));
+        }
+        db.commit();
+        inTransaction = false;
+      } catch (err) {
+        if (inTransaction) {
+          this.safeRollback(db);
+        }
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'upsertDailyLog failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to save daily log');
       }
-      db.commit();
-      inTransaction = false;
-    } catch (err) {
-      if (inTransaction) {
-        this.safeRollback(db);
-      }
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'upsertDailyLog failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to save daily log');
-    }
+    });
   }
 
   /**
@@ -450,86 +461,94 @@ export class CycleDatabase {
    * 若写入中途发生任意异常，自动整库回滚至写入前完整状态，杜绝半覆盖丢数据。
    */
   async replaceAllDataAtomically(periods: PeriodRecord[], logs: DailyLog[]): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    let inTransaction: boolean = false;
-    try {
-      db.beginTransaction();
-      inTransaction = true;
-      await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
-      for (let i = 0; i < periods.length; i++) {
-        await db.insert(TABLE_PERIODS, this.toPeriodBucket(periods[i]));
-      }
-      await db.delete(new relationalStore.RdbPredicates(TABLE_LOGS));
-      for (let i = 0; i < logs.length; i++) {
-        if (!logs[i].hasAnyContent()) {
-          continue;
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      let inTransaction: boolean = false;
+      try {
+        db.beginTransaction();
+        inTransaction = true;
+        await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
+        for (let i = 0; i < periods.length; i++) {
+          await db.insert(TABLE_PERIODS, this.toPeriodBucket(periods[i]));
         }
-        await db.insert(TABLE_LOGS, this.toDailyLogBucket(logs[i]));
+        await db.delete(new relationalStore.RdbPredicates(TABLE_LOGS));
+        for (let i = 0; i < logs.length; i++) {
+          if (!logs[i].hasAnyContent()) {
+            continue;
+          }
+          await db.insert(TABLE_LOGS, this.toDailyLogBucket(logs[i]));
+        }
+        db.commit();
+        inTransaction = false;
+      } catch (err) {
+        if (inTransaction) {
+          this.safeRollback(db);
+        }
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllDataAtomically failed and rolled back: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to replace database records atomically');
       }
-      db.commit();
-      inTransaction = false;
-    } catch (err) {
-      if (inTransaction) {
-        this.safeRollback(db);
-      }
-      hilog.error(LOG_DOMAIN, LOG_TAG, 'replaceAllDataAtomically failed and rolled back: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to replace database records atomically');
-    }
+    });
   }
 
   async clearAllRecords(): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    let inTransaction: boolean = false;
-    try {
-      db.beginTransaction();
-      inTransaction = true;
-      await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
-      await db.delete(new relationalStore.RdbPredicates(TABLE_LOGS));
-      db.commit();
-      inTransaction = false;
-    } catch (err) {
-      if (inTransaction) {
-        this.safeRollback(db);
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      let inTransaction: boolean = false;
+      try {
+        db.beginTransaction();
+        inTransaction = true;
+        await db.delete(new relationalStore.RdbPredicates(TABLE_PERIODS));
+        await db.delete(new relationalStore.RdbPredicates(TABLE_LOGS));
+        db.commit();
+        inTransaction = false;
+      } catch (err) {
+        if (inTransaction) {
+          this.safeRollback(db);
+        }
+        throw new Error('Failed to clear database records');
       }
-      throw new Error('Failed to clear database records');
-    }
+    });
   }
 
   async saveFormId(formId: string, dimension: string): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    let inTransaction: boolean = false;
-    try {
-      db.beginTransaction();
-      inTransaction = true;
-      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
-      delPred.equalTo('form_id', formId);
-      await db.delete(delPred);
-      const bucket: relationalStore.ValuesBucket = {
-        'form_id': formId,
-        'dimension': dimension,
-        'created_at': Date.now()
-      };
-      await db.insert(TABLE_FORMS, bucket);
-      db.commit();
-      inTransaction = false;
-    } catch (err) {
-      if (inTransaction) {
-        this.safeRollback(db);
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      let inTransaction: boolean = false;
+      try {
+        db.beginTransaction();
+        inTransaction = true;
+        const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
+        delPred.equalTo('form_id', formId);
+        await db.delete(delPred);
+        const bucket: relationalStore.ValuesBucket = {
+          'form_id': formId,
+          'dimension': dimension,
+          'created_at': Date.now()
+        };
+        await db.insert(TABLE_FORMS, bucket);
+        db.commit();
+        inTransaction = false;
+      } catch (err) {
+        if (inTransaction) {
+          this.safeRollback(db);
+        }
+        throw new Error('Failed to save widget formId');
       }
-      throw new Error('Failed to save widget formId');
-    }
+    });
   }
 
   async removeFormId(formId: string): Promise<void> {
-    const db: relationalStore.RdbStore = this.requireStore();
-    try {
-      const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
-      delPred.equalTo('form_id', formId);
-      await db.delete(delPred);
-    } catch (err) {
-      hilog.warn(LOG_DOMAIN, LOG_TAG, 'removeFormId failed: %{public}s', JSON.stringify(err));
-      throw new Error('Failed to remove widget formId');
-    }
+    return this.runExclusive<void>(async (): Promise<void> => {
+      const db: relationalStore.RdbStore = this.requireStore();
+      try {
+        const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
+        delPred.equalTo('form_id', formId);
+        await db.delete(delPred);
+      } catch (err) {
+        hilog.warn(LOG_DOMAIN, LOG_TAG, 'removeFormId failed: %{public}s', JSON.stringify(err));
+        throw new Error('Failed to remove widget formId');
+      }
+    });
   }
 
   async loadAllFormIds(): Promise<string[]> {

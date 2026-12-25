@@ -201,5 +201,61 @@ export default function cycleEngineTest(): void {
       expect(summary.daysUntilNextPeriod).assertEqual(0);
       expect(summary.reminderBannerText.indexOf('今日')).assertLarger(-1);
     });
+
+    it('handles_float_bbt_overdue_delay_predicted_period_rate_and_spotting_guard', 0, () => {
+      // IEEE-754 边界: 36.28 + 0.2 = 36.480000000000004 >= 36.48 应准确识别升温
+      const bbtTemps: number[] = [36.25, 36.28, 36.24, 36.27, 36.26, 36.25, 36.43, 36.43, 36.48];
+      const pts: BbtPoint[] = [];
+      for (let i = 0; i < bbtTemps.length; i++) {
+        pts.push(new BbtPoint(DateUtil.addDays('2026-12-06', i), bbtTemps[i], i + 6));
+      }
+      const shift = CycleEngine.detectBbtShift(pts);
+      expect(shift.detected).assertTrue();
+      expect(shift.shiftDate).assertEqual('2026-12-12');
+
+      // 超期 > 60 天仍保持 DELAYED 且日历未来月份仍连贯预测经期
+      const oldPeriod: PeriodRecord[] = [new PeriodRecord('old', '2026-09-01', '2026-09-05')];
+      const settings: UserSettings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+      const delayedSum = CycleEngine.computeTodaySummary(oldPeriod, [], settings, '2026-12-10');
+      expect(delayedSum.phase).assertEqual(CyclePhase.DELAYED);
+      expect(delayedSum.daysUntilNextPeriod < 0).assertTrue();
+      expect(delayedSum.calibratedByLh).assertFalse();
+      const jan2027 = CycleEngine.buildMonthCalendar(2027, 1, oldPeriod, [], settings, '2026-12-10');
+      let hasPredInJan: boolean = false;
+      for (let i = 0; i < jan2027.length; i++) {
+        if (jan2027[i].inCurrentMonth && jan2027[i].isPredictedPeriod) {
+          hasPredInJan = true;
+          break;
+        }
+      }
+      expect(hasPredInJan).assertTrue();
+
+      // 预测经期日受孕几率应为 1%（非 2%）
+      const preds = CycleEngine.generatePredictions([new PeriodRecord('p1', '2026-12-01', '2026-12-05')], [], settings, '2026-12-10', 2);
+      expect(CycleEngine.estimateConceptionRate(preds[1].periodStart, false, preds)).assertEqual(1);
+
+      // 间隔 < 15 天的异常短周期不参与历史排卵估算
+      const shortPair: PeriodRecord[] = [
+        new PeriodRecord('s1', '2026-11-01', '2026-11-02'),
+        new PeriodRecord('s2', '2026-11-10', '2026-11-11')
+      ];
+      const octCells = CycleEngine.buildMonthCalendar(2026, 10, shortPair, [], settings, '2026-12-10');
+      let octOvulFound: boolean = false;
+      for (let i = 0; i < octCells.length; i++) {
+        if (octCells[i].date === '2026-10-27' && octCells[i].isOvulation) {
+          octOvulFound = true;
+        }
+      }
+      expect(octOvulFound).assertFalse();
+
+      // 黄体期 nextOvulationDate 指向下一周期未校准排卵日，calibratedByLh 须为 false
+      const lhPeriods: PeriodRecord[] = [new PeriodRecord('lh1', '2026-12-01', '2026-12-05')];
+      const lhLogs: DailyLog[] = [
+        new DailyLog('2026-12-13', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.PEAK)
+      ];
+      const lutealSum = CycleEngine.computeTodaySummary(lhPeriods, lhLogs, settings, '2026-12-18');
+      expect(lutealSum.phase).assertEqual(CyclePhase.LUTEAL);
+      expect(lutealSum.calibratedByLh).assertFalse();
+    });
   });
 }

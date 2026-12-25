@@ -50,6 +50,13 @@ export class AppRepository {
   private appContext: common.Context | null = null;
   private initialized: boolean = false;
   private initPromise: Promise<void> | null = null;
+  private mutationQueue: Promise<void> = Promise.resolve();
+
+  private enqueueMutation<T>(task: () => Promise<T>): Promise<T> {
+    const result: Promise<T> = this.mutationQueue.then(task, task);
+    this.mutationQueue = result.then((): void => {}, (): void => {});
+    return result;
+  }
 
   private periods: PeriodRecord[] = [];
   private logs: DailyLog[] = [];
@@ -179,53 +186,7 @@ export class AppRepository {
     return CycleEngine.buildWidgetSnapshot(summary, this.settings, this.resolveCurrentPalette(palette));
   }
 
-  async startPeriod(date: string): Promise<void> {
-    const nextPeriods: PeriodRecord[] = CycleEngine.startPeriodOnDate(
-      this.periods,
-      date,
-      this.settings.defaultPeriodLength
-    );
-    await this.db.replaceAllPeriods(nextPeriods);
-    this.periods = nextPeriods;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
-  }
-
-  async endPeriod(date: string): Promise<void> {
-    const nextPeriods: PeriodRecord[] = CycleEngine.endPeriodOnDate(this.periods, date);
-    await this.db.replaceAllPeriods(nextPeriods);
-    this.periods = nextPeriods;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
-  }
-
-  async togglePeriodDay(date: string): Promise<void> {
-    const nextPeriods: PeriodRecord[] = CycleEngine.togglePeriodDay(
-      this.periods,
-      date,
-      this.settings.defaultPeriodLength
-    );
-    await this.db.replaceAllPeriods(nextPeriods);
-    this.periods = nextPeriods;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
-  }
-
-  async deletePeriodById(periodId: string): Promise<void> {
-    const remaining: PeriodRecord[] = [];
-    for (let i = 0; i < this.periods.length; i++) {
-      if (this.periods[i].id !== periodId) {
-        remaining.push(this.periods[i]);
-      }
-    }
-    const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(remaining);
-    await this.db.replaceAllPeriods(nextPeriods);
-    this.periods = nextPeriods;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
-  }
-
-  async saveDailyLog(log: DailyLog): Promise<void> {
+  private async saveDailyLogInternal(log: DailyLog): Promise<void> {
     const copy: DailyLog = log.clone();
     copy.updatedAt = Date.now();
     await this.db.upsertDailyLog(copy);
@@ -240,42 +201,110 @@ export class AppRepository {
     await this.syncWidgets();
   }
 
+  async startPeriod(date: string): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const nextPeriods: PeriodRecord[] = CycleEngine.startPeriodOnDate(
+        this.periods,
+        date,
+        this.settings.defaultPeriodLength
+      );
+      await this.db.replaceAllPeriods(nextPeriods);
+      this.periods = nextPeriods;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
+    });
+  }
+
+  async endPeriod(date: string): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const nextPeriods: PeriodRecord[] = CycleEngine.endPeriodOnDate(this.periods, date);
+      await this.db.replaceAllPeriods(nextPeriods);
+      this.periods = nextPeriods;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
+    });
+  }
+
+  async togglePeriodDay(date: string): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const nextPeriods: PeriodRecord[] = CycleEngine.togglePeriodDay(
+        this.periods,
+        date,
+        this.settings.defaultPeriodLength
+      );
+      await this.db.replaceAllPeriods(nextPeriods);
+      this.periods = nextPeriods;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
+    });
+  }
+
+  async deletePeriodById(periodId: string): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const remaining: PeriodRecord[] = [];
+      for (let i = 0; i < this.periods.length; i++) {
+        if (this.periods[i].id !== periodId) {
+          remaining.push(this.periods[i]);
+        }
+      }
+      const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(remaining);
+      await this.db.replaceAllPeriods(nextPeriods);
+      this.periods = nextPeriods;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
+    });
+  }
+
+  async saveDailyLog(log: DailyLog): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      await this.saveDailyLogInternal(log);
+    });
+  }
+
   async adjustWaterCups(date: string, delta: number): Promise<DailyLog> {
-    const log: DailyLog = this.getLogForDate(date);
-    const nextVal: number = Math.max(0, Math.min(12, log.waterCups + delta));
-    log.waterCups = nextVal;
-    await this.saveDailyLog(log);
-    return log;
+    return this.enqueueMutation<DailyLog>(async (): Promise<DailyLog> => {
+      const log: DailyLog = this.getLogForDate(date);
+      const nextVal: number = Math.max(0, Math.min(12, log.waterCups + delta));
+      log.waterCups = nextVal;
+      await this.saveDailyLogInternal(log);
+      return log;
+    });
   }
 
   async toggleFolicAcid(date: string): Promise<DailyLog> {
-    const log: DailyLog = this.getLogForDate(date);
-    log.folicAcidTaken = !log.folicAcidTaken;
-    await this.saveDailyLog(log);
-    return log;
+    return this.enqueueMutation<DailyLog>(async (): Promise<DailyLog> => {
+      const log: DailyLog = this.getLogForDate(date);
+      log.folicAcidTaken = !log.folicAcidTaken;
+      await this.saveDailyLogInternal(log);
+      return log;
+    });
   }
 
   async quickUpdateFlowPain(date: string, flowLevel: number, painLevel: number): Promise<DailyLog> {
-    const log: DailyLog = this.getLogForDate(date);
-    if (flowLevel >= 0 && flowLevel <= 4) {
-      log.flowLevel = flowLevel;
-    }
-    if (painLevel >= 0 && painLevel <= 3) {
-      log.painLevel = painLevel;
-    }
-    await this.saveDailyLog(log);
-    return log;
+    return this.enqueueMutation<DailyLog>(async (): Promise<DailyLog> => {
+      const log: DailyLog = this.getLogForDate(date);
+      if (flowLevel >= 0 && flowLevel <= 4) {
+        log.flowLevel = flowLevel;
+      }
+      if (painLevel >= 0 && painLevel <= 3) {
+        log.painLevel = painLevel;
+      }
+      await this.saveDailyLogInternal(log);
+      return log;
+    });
   }
 
   async quickUpdateBlood(date: string, bloodColor: BloodColor, bloodTexture: BloodTexture): Promise<DailyLog> {
-    const log: DailyLog = this.getLogForDate(date);
-    log.bloodColor = bloodColor;
-    log.bloodTexture = bloodTexture;
-    await this.saveDailyLog(log);
-    return log;
+    return this.enqueueMutation<DailyLog>(async (): Promise<DailyLog> => {
+      const log: DailyLog = this.getLogForDate(date);
+      log.bloodColor = bloodColor;
+      log.bloodTexture = bloodTexture;
+      await this.saveDailyLogInternal(log);
+      return log;
+    });
   }
 
-  async updateSettings(next: UserSettings): Promise<void> {
+  private async updateSettingsInternal(next: UserSettings): Promise<void> {
     const copy: UserSettings = next.clone();
     await this.settingsStore.saveSettings(copy);
     this.settings = copy;
@@ -283,23 +312,33 @@ export class AppRepository {
     await this.syncWidgets();
   }
 
+  async updateSettings(next: UserSettings): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      await this.updateSettingsInternal(next);
+    });
+  }
+
   async enablePinLock(pin: string): Promise<void> {
-    const salt: string = PrivacyHash.generateSalt();
-    const hash: string = PrivacyHash.hashPin(pin, salt);
-    const next: UserSettings = this.settings.clone();
-    next.privacyLockEnabled = true;
-    next.pinSalt = salt;
-    next.pinHash = hash;
-    await this.updateSettings(next);
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const salt: string = PrivacyHash.generateSalt();
+      const hash: string = PrivacyHash.hashPin(pin, salt);
+      const next: UserSettings = this.settings.clone();
+      next.privacyLockEnabled = true;
+      next.pinSalt = salt;
+      next.pinHash = hash;
+      await this.updateSettingsInternal(next);
+    });
   }
 
   async disablePinLock(): Promise<void> {
-    const next: UserSettings = this.settings.clone();
-    next.privacyLockEnabled = false;
-    next.pinHash = '';
-    next.pinSalt = '';
-    next.biometricEnabled = false;
-    await this.updateSettings(next);
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const next: UserSettings = this.settings.clone();
+      next.privacyLockEnabled = false;
+      next.pinHash = '';
+      next.pinSalt = '';
+      next.biometricEnabled = false;
+      await this.updateSettingsInternal(next);
+    });
   }
 
   verifyPin(pin: string): boolean {
@@ -322,37 +361,51 @@ export class AppRepository {
       return new ImportOutcome(false, false, decoded.errorMessage);
     }
 
-    // 覆盖前自动保留旧数据保护快照，且使用单事务原子写入两张表，落盘成功后再更新内存态
-    if (this.appContext !== null) {
-      UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
-    }
-    await this.db.replaceAllDataAtomically(decoded.payload.periods, decoded.payload.dailyLogs);
-    await this.settingsStore.saveSettings(decoded.payload.settings);
+    return this.enqueueMutation<ImportOutcome>(async (): Promise<ImportOutcome> => {
+      if (decoded.payload === null) {
+        return new ImportOutcome(false, false, '备份数据结构异常');
+      }
+      // 覆盖前自动保留旧数据保护快照，且使用单事务原子写入两张表，落盘成功后再更新内存态
+      if (this.appContext !== null) {
+        UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
+      }
+      await this.db.replaceAllDataAtomically(decoded.payload.periods, decoded.payload.dailyLogs);
+      try {
+        await this.settingsStore.saveSettings(decoded.payload.settings);
+      } catch (err) {
+        // 若设置落盘失败，从存储重载确保内存态与数据库严格一致
+        hilog.error(LOG_DOMAIN, LOG_TAG, 'importBackup failed saving settings: %{public}s', JSON.stringify(err));
+        await this.reloadFromStorage();
+        throw new Error('Failed to save restored settings');
+      }
 
-    this.periods = decoded.payload.periods;
-    this.logs = decoded.payload.dailyLogs;
-    this.rebuildLogMap();
-    this.settings = decoded.payload.settings;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
+      this.periods = decoded.payload.periods;
+      this.logs = decoded.payload.dailyLogs;
+      this.rebuildLogMap();
+      this.settings = decoded.payload.settings;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
 
-    return new ImportOutcome(
-      true,
-      false,
-      `已恢复 ${this.periods.length} 段经期与 ${this.logs.length} 条每日记录`
-    );
+      return new ImportOutcome(
+        true,
+        false,
+        `已恢复 ${this.periods.length} 段经期与 ${this.logs.length} 条每日记录`
+      );
+    });
   }
 
   async clearAllData(): Promise<void> {
-    await this.db.clearAllRecords();
-    if (this.appContext !== null) {
-      // 用户显式清空数据时同步清除本地兜底快照，确保私密记录彻底抹除
-      UpgradeSafetyService.clearSnapshots(this.appContext);
-    }
-    this.periods = [];
-    this.logs = [];
-    this.logMap.clear();
-    await this.syncWidgets();
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      await this.db.clearAllRecords();
+      if (this.appContext !== null) {
+        // 用户显式清空数据时同步清除本地兜底快照，确保私密记录彻底抹除
+        UpgradeSafetyService.clearSnapshots(this.appContext);
+      }
+      this.periods = [];
+      this.logs = [];
+      this.logMap.clear();
+      await this.syncWidgets();
+    });
   }
 
   async registerWidgetForm(formId: string, dimension: string, palette?: ThemePalette): Promise<void> {

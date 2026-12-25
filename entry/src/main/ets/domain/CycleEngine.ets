@@ -250,7 +250,7 @@ export class CycleEngine {
 
   /**
    * 基础体温 3-over-6 双相升温法（症状体温法简化实现）
-   * 寻找连续 6 天低温基线后出现连续 3 天高出最高基线 >= 0.2℃ 的升温转折点
+   * 寻找连续 6 天低温基线后出现连续 3 天升温（前两日 >= 基线+0.15℃、第 3 日 >= 基线+0.20℃）
    */
   static detectBbtShift(bbtPoints: BbtPoint[]): BbtShiftResult {
     const valid: BbtPoint[] = [];
@@ -263,6 +263,7 @@ export class CycleEngine {
       return new BbtShiftResult(false, 0, '');
     }
 
+    const eps: number = 1e-6;
     for (let i = 6; i <= valid.length - 3; i++) {
       let maxLow: number = 0;
       for (let j = i - 6; j < i; j++) {
@@ -274,7 +275,7 @@ export class CycleEngine {
       const t1: number = valid[i].temp;
       const t2: number = valid[i + 1].temp;
       const t3: number = valid[i + 2].temp;
-      if (t1 >= maxLow + 0.15 && t2 >= maxLow + 0.15 && t3 >= maxLow + 0.2) {
+      if (t1 + eps >= maxLow + 0.15 && t2 + eps >= maxLow + 0.15 && t3 + eps >= maxLow + 0.2) {
         return new BbtShiftResult(true, coverline, valid[i].date);
       }
     }
@@ -356,19 +357,11 @@ export class CycleEngine {
       calibratedByBbt
     ));
 
-    // 如果经过 LH/BBT 校准，下次预计经期相应更新为 currentOvulation + lutealLen
-    let nextPeriodStart: string = (calibratedByLh || calibratedByBbt)
+    // 如果经过 LH/BBT 校准，下次预计经期相应更新为 currentOvulation + lutealLen；
+    // 保持 predictions[1] 为真实预计经期日（即使超期 > 60 天也不前跳，防止推迟态被误判为黄体期/易孕期）
+    const nextPeriodStart: string = (calibratedByLh || calibratedByBbt)
       ? DateUtil.addDays(currentOvulation, lutealLen)
       : DateUtil.addDays(currentPeriodStart, cycleLen);
-
-    // 如果已推迟超过 60 天仍未记录新经期，后续预测仍按锚点顺延，确保日历向后翻页连贯
-    const daysSinceLatest: number = DateUtil.diffDays(currentPeriodStart, today);
-    if (daysSinceLatest > cycleLen + 60) {
-      const skipped: number = Math.floor((daysSinceLatest - cycleLen) / cycleLen);
-      if (skipped > 0) {
-        nextPeriodStart = DateUtil.addDays(nextPeriodStart, skipped * cycleLen);
-      }
-    }
 
     for (let k = 1; k <= futureCycles; k++) {
       const pStart: string = k === 1 ? nextPeriodStart : DateUtil.addDays(nextPeriodStart, (k - 1) * cycleLen);
@@ -406,6 +399,7 @@ export class CycleEngine {
       return 1;
     }
     let bestRate: number = 2;
+    let inPredictedPeriod: boolean = false;
     for (let i = 0; i < predictions.length; i++) {
       const pred: PredictedCycle = predictions[i];
       const offset: number = DateUtil.diffDays(pred.ovulationDate, date);
@@ -429,13 +423,14 @@ export class CycleEngine {
         DateUtil.compareDates(date, pred.periodStart) >= 0 &&
         DateUtil.compareDates(date, pred.periodEnd) <= 0
       ) {
+        inPredictedPeriod = true;
         candidate = 1;
       }
       if (candidate > bestRate) {
         bestRate = candidate;
       }
     }
-    return bestRate;
+    return (bestRate === 2 && inPredictedPeriod) ? 1 : bestRate;
   }
 
   /**
@@ -587,13 +582,14 @@ export class CycleEngine {
     const cycleDay: number = DateUtil.diffDays(anchor.startDate, today) + 1;
     summary.cycleDay = cycleDay > 0 ? cycleDay : 1;
     summary.nextPeriodDate = nextCycle.periodStart;
-    summary.nextOvulationDate = DateUtil.compareDates(today, currentCycle.ovulationDate) <= 0
+    const isCurrentOvulationTarget: boolean = DateUtil.compareDates(today, currentCycle.ovulationDate) <= 0;
+    summary.nextOvulationDate = isCurrentOvulationTarget
       ? currentCycle.ovulationDate
       : nextCycle.ovulationDate;
     summary.daysUntilNextPeriod = DateUtil.diffDays(today, nextCycle.periodStart);
     summary.daysUntilOvulation = DateUtil.diffDays(today, summary.nextOvulationDate);
-    summary.calibratedByLh = currentCycle.calibratedByLh;
-    summary.calibratedByBbt = currentCycle.calibratedByBbt;
+    summary.calibratedByLh = isCurrentOvulationTarget && currentCycle.calibratedByLh;
+    summary.calibratedByBbt = isCurrentOvulationTarget && currentCycle.calibratedByBbt;
     summary.ovulationCycleDay = CycleEngine.clamp(
       DateUtil.diffDays(anchor.startDate, currentCycle.ovulationDate) + 1,
       periodLen + 1,
@@ -772,16 +768,34 @@ export class CycleEngine {
     today: string
   ): DayCalendarInfo[] {
     const normalized: PeriodRecord[] = CycleEngine.normalizePeriods(periods);
-    const predictions: PredictedCycle[] = CycleEngine.generatePredictions(normalized, logs, settings, today, 8);
+    const cycleLen: number = CycleEngine.computeWeightedCycleLength(normalized, settings.defaultCycleLength);
+    const firstOfMonth: string = DateUtil.formatDateParts(year, month, 1);
+    const leadOffset: number = DateUtil.weekdayMondayFirst(firstOfMonth);
+    const gridStart: string = DateUtil.addDays(firstOfMonth, -leadOffset);
+    const gridEnd: string = DateUtil.addDays(gridStart, 41);
+
+    // 即使当前已超期 > 60 天，predictions[1] 仍保持真实逾期日；这里按需扩充预测周期数，确保未来月份日历仍连贯显示预测
+    let futureCycles: number = 8;
+    if (normalized.length > 0) {
+      const anchor: PeriodRecord = CycleEngine.findAnchorPeriod(normalized, today);
+      const maxSpan: number = Math.max(
+        DateUtil.diffDays(anchor.startDate, today),
+        DateUtil.diffDays(anchor.startDate, gridEnd)
+      );
+      if (maxSpan > 0) {
+        const needed: number = Math.ceil(maxSpan / cycleLen) + 2;
+        if (needed > futureCycles) {
+          futureCycles = Math.min(60, needed);
+        }
+      }
+    }
+    const predictions: PredictedCycle[] = CycleEngine.generatePredictions(normalized, logs, settings, today, futureCycles);
 
     const logMap: Map<string, DailyLog> = new Map<string, DailyLog>();
     for (let i = 0; i < logs.length; i++) {
       logMap.set(logs[i].date, logs[i]);
     }
 
-    const firstOfMonth: string = DateUtil.formatDateParts(year, month, 1);
-    const leadOffset: number = DateUtil.weekdayMondayFirst(firstOfMonth);
-    const gridStart: string = DateUtil.addDays(firstOfMonth, -leadOffset);
     const isPregnancy: boolean = settings.mode === TrackingMode.PREGNANCY;
     const showFertile: boolean = !isPregnancy && (settings.mode === TrackingMode.CONCEPTION || settings.showFertileInPeriodMode);
 
@@ -838,10 +852,13 @@ export class CycleEngine {
         }
       }
 
-      // 历史周期的回顾排卵估算（仅针对有历史周期且未落在经期内）
+      // 历史周期的回顾排卵估算（仅针对间隔 >= 15 天的正常周期且未落在经期内）
       if (showFertile && !cell.isRecordedPeriod && !cell.isFertile && normalized.length >= 2) {
         const luteal: number = CycleEngine.clamp(settings.lutealPhaseLength, 11, 16);
         for (let i = 1; i < normalized.length; i++) {
+          if (DateUtil.diffDays(normalized[i - 1].startDate, normalized[i].startDate) < MIN_VALID_CYCLE) {
+            continue;
+          }
           const histOvul: string = DateUtil.addDays(normalized[i].startDate, -luteal);
           if (dateStr === histOvul) {
             cell.isOvulation = true;

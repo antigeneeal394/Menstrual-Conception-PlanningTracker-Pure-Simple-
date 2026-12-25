@@ -1433,6 +1433,122 @@ test('全工程深度审计回归防线：边界值、异常隔离、ForEach键�
   assert.equal((setSrc.match(/if \(isOn === this\.settings\./g) || []).length, 5, 'SettingsTab 全部 5 个 Toggle.onChange 须具备同值防重入守卫');
 });
 
+test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率、短间隔历史排卵守卫、10 套主题 WCAG 对比度与并发串行锁', () => {
+  // 1. IEEE-754 浮点精度边界：36.28 + 0.2 = 36.480000000000004
+  const bbtTemps = [36.25, 36.28, 36.24, 36.27, 36.26, 36.25, 36.43, 36.43, 36.48];
+  const bbtPts = bbtTemps.map((t, i) => new BbtPoint(DateUtil.addDays('2026-12-06', i), t, i + 6));
+  const shift = CycleEngine.detectBbtShift(bbtPts);
+  assert.equal(shift.detected, true, 'IEEE-754 边界升温点（36.28 + 0.2 vs 36.48）应判定为已升温');
+  assert.equal(shift.shiftDate, '2026-12-12');
+
+  // 2. 超期 > 60 天与 > 12 个月均保持 DELAYED，同时未来月份日历仍连贯显示预测经期
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const oldPeriod = [new PeriodRecord('old', '2026-09-01', '2026-09-05')];
+  const predsOld = CycleEngine.generatePredictions(oldPeriod, [], settings, '2026-12-10', 3);
+  assert.equal(predsOld[1].periodStart, '2026-09-29', 'predictions[1] 不得跳过真实逾期日');
+  const delayedSum = CycleEngine.computeTodaySummary(oldPeriod, [], settings, '2026-12-10');
+  assert.equal(delayedSum.phase, CyclePhase.DELAYED);
+  assert.ok(delayedSum.daysUntilNextPeriod < -60);
+  const janCells = CycleEngine.buildMonthCalendar(2027, 1, oldPeriod, [], settings, '2026-12-10');
+  assert.equal(janCells.some(c => c.inCurrentMonth && c.isPredictedPeriod), true, '超期 > 60 天时 2027-01 日历仍须展示预测经期');
+
+  const yearOldPeriod = [new PeriodRecord('yold', '2025-11-01', '2025-11-05')];
+  const yearDelayedSum = CycleEngine.computeTodaySummary(yearOldPeriod, [], settings, '2026-12-10');
+  assert.equal(yearDelayedSum.phase, CyclePhase.DELAYED);
+  const janCellsYear = CycleEngine.buildMonthCalendar(2027, 1, yearOldPeriod, [], settings, '2026-12-10');
+  assert.equal(janCellsYear.some(c => c.inCurrentMonth && c.isPredictedPeriod), true, '超期 > 12 个月时 2027-01 日历仍须展示预测经期');
+
+  // 3. 预测经期日受孕率应准确返回 1%（而非因 bestRate 初值 2 误返 2%）
+  const curPeriods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const predsCur = CycleEngine.generatePredictions(curPeriods, [], settings, '2026-12-10', 2);
+  assert.equal(CycleEngine.estimateConceptionRate(predsCur[1].periodStart, false, predsCur), 1);
+
+  // 4. 间隔 < 15 天的异常短周期/点滴出血不参与历史排卵估算
+  const shortPair = [
+    new PeriodRecord('s1', '2026-11-01', '2026-11-02'),
+    new PeriodRecord('s2', '2026-11-10', '2026-11-11')
+  ];
+  const octCells = CycleEngine.buildMonthCalendar(2026, 10, shortPair, [], settings, '2026-12-10');
+  const oct27 = octCells.find(c => c.date === '2026-10-27');
+  assert.equal(oct27.isOvulation, false, '9 天短间隔不应倒推历史排卵日 2026-10-27');
+
+  // 5. 黄体期/推迟态 nextOvulationDate 指向下一周期未校准排卵日，calibratedByLh/calibratedByBbt 须为 false
+  const lhLogs = [new DailyLog('2026-12-13', 0, 0, [], '', IntimacyType.NONE, 0, LhTestResult.PEAK)];
+  const lutealSum = CycleEngine.computeTodaySummary(curPeriods, lhLogs, settings, '2026-12-18');
+  assert.equal(lutealSum.phase, CyclePhase.LUTEAL);
+  assert.equal(lutealSum.calibratedByLh, false, '黄体期 nextOvulationDate 已切换至下周期，不应误标试纸校准');
+
+  // 6. 全 10 套主题 × 18 组关键前背景色 WCAG 对比度零失败校验
+  const srgb = (c) => {
+    const v = c / 255.0;
+    return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  };
+  const lum = (hex) => {
+    const h = hex.replace('#', '');
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return 0.2126 * srgb(r) + 0.7152 * srgb(g) + 0.0722 * srgb(b);
+  };
+  const contrast = (a, b) => {
+    const la = lum(a);
+    const lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const wcagPairs = [
+    ['inkPrimary', 'bgCanvas', 4.5],
+    ['inkPrimary', 'bgCard', 4.5],
+    ['inkPrimary', 'bgSoft', 4.5],
+    ['inkSecondary', 'bgCanvas', 4.5],
+    ['inkSecondary', 'bgCard', 4.5],
+    ['inkMuted', 'bgCanvas', 3.5],
+    ['inkMuted', 'bgCard', 3.5],
+    ['inkOnAccent', 'coral', 3.0],
+    ['inkOnAccent', 'sage', 3.0],
+    ['inkOnAccent', 'amber', 3.0],
+    ['inkOnAccent', 'danger', 3.0],
+    ['inkOnAccent', 'stone', 3.0],
+    ['coralDeep', 'coralSoft', 4.5],
+    ['coralDeep', 'bgCard', 4.5],
+    ['sageDeep', 'sageSoft', 4.5],
+    ['sageDeep', 'bgCard', 4.5],
+    ['danger', 'dangerSoft', 4.5],
+    ['amber', 'amberSoft', 3.0]
+  ];
+  for (const sw of THEME_SWATCHES) {
+    for (const isDark of [false, true]) {
+      const p = ThemeRegistry.resolve(sw.id, isDark);
+      for (const [fg, bg, minRatio] of wcagPairs) {
+        const r = contrast(p[fg], p[bg]);
+        assert.ok(
+          r >= minRatio,
+          `对比度不足 [${sw.id}/${isDark ? 'dark' : 'light'}] ${fg}(${p[fg]}) on ${bg}(${p[bg]}) = ${r.toFixed(2)} < ${minRatio}`
+        );
+      }
+      if (isDark) {
+        assert.equal(p.inkOnAccent, '#1B1615', `深色主题 ${sw.id} 须使用深色前景色 inkOnAccent 以保障按钮文字清晰`);
+      }
+    }
+  }
+
+  // 7. CycleDatabase 写事务与 AppRepository 读改写均须经由串行队列防止并发交错丢数据
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  assert.ok(dbSrc.includes('private runExclusive<T>('), 'CycleDatabase 须提供 runExclusive 串行事务队列');
+  for (const m of ['replaceAllPeriods', 'upsertDailyLog', 'replaceAllDataAtomically', 'clearAllRecords', 'saveFormId', 'removeFormId']) {
+    const idx = dbSrc.indexOf(`async ${m}(`);
+    assert.ok(idx > 0 && dbSrc.slice(idx, idx + 220).includes('this.runExclusive<void>('), `CycleDatabase.${m} 须经由 runExclusive 串行化`);
+  }
+
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoSrc.includes('private enqueueMutation<T>('), 'AppRepository 须提供 enqueueMutation 串行变更队列');
+  for (const m of ['startPeriod', 'endPeriod', 'togglePeriodDay', 'deletePeriodById', 'saveDailyLog', 'adjustWaterCups', 'toggleFolicAcid', 'quickUpdateFlowPain', 'quickUpdateBlood', 'updateSettings', 'enablePinLock', 'disablePinLock', 'clearAllData']) {
+    const idx = repoSrc.indexOf(`async ${m}(`);
+    assert.ok(idx > 0 && repoSrc.slice(idx, idx + 220).includes('this.enqueueMutation<'), `AppRepository.${m} 须经由 enqueueMutation 串行化`);
+  }
+  assert.equal(repoSrc.includes('err instanceof Error'), false, 'AppRepository catch 块不应依赖 instanceof Error 以确保严格 ArkTS 兼容');
+  assert.ok(repoSrc.includes('await this.reloadFromStorage();') && repoSrc.includes('importBackup failed saving settings'), 'importBackup 设置落盘失败时须重载内存态');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

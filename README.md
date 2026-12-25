@@ -57,11 +57,11 @@
         │       ├── entrybackupability/   # PureMoonBackupAbility（手机克隆 + 系统整机云备份跨机迁移）
         │       ├── widget/pages/         # CycleWidgetCard（2×2 / 2×4 主题自适应卡片 UI）
         │       ├── model/                # 严格 ArkTS 领域模型（含经血颜色/性状、主题配色模型）
-        │       ├── domain/               # DateUtil / CycleEngine / BackupCodec / PrivacyHash
-        │       ├── data/                 # 加密 RDB 数据库 / Preferences / FileBackupService / AppRepository
+        │       ├── domain/               # DateUtil / CycleEngine / BackupCodec / PrivacyHash / SchemaMigrationPlan
+        │       ├── data/                 # 加密 RDB 数据库 / Preferences / LocalFileUtil / FileBackupService / UpgradeSafetyService / AppRepository
         │       ├── service/              # ThemeRuntimeService / BiometricAuthService / WidgetSyncService
         │       ├── theme/                # AppTheme（5 套主题 × 浅/深色动态令牌注册表）
-        │       ├── components/           # CycleRingCard / MonthCalendarView / DailyRecordSheet / 图表 / 隐私锁
+        │       ├── components/           # CycleRingCard / MonthCalendarView / DailyRecordSheet / PrivacyStatementSheet / WidgetPreviewCard / 图表 / 隐私锁
         │       └── pages/                # Index / TodayTab / CalendarTab / InsightsTab / SettingsTab
         └── ohosTest/ets/test/            # DevEco Studio Hypium 单元测试
 ```
