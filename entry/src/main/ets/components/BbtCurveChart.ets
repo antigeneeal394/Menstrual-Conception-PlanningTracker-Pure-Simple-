@@ -179,7 +179,7 @@ export struct BbtCurveChart {
     this.ctx.lineJoin = 'round';
     this.ctx.stroke();
 
-    // 5. 节点、LH 强阳标记与同房点
+    // 5. 温度节点
     for (let i = 0; i < tempPts.length; i++) {
       const pt: BbtPoint = tempPts[i];
       const px: number = xForDay(pt.cycleDay);
@@ -192,12 +192,18 @@ export struct BbtCurveChart {
       this.ctx.strokeStyle = pt.isOvulation ? this.theme.amber : this.theme.sageDeep;
       this.ctx.lineWidth = 2;
       this.ctx.stroke();
+    }
 
+    // 5b. LH 强阳/阳性徽标与备孕同房节点（覆盖仅记录试纸/同房而未测体温的日期）
+    for (let i = 0; i < this.points.length; i++) {
+      const pt: BbtPoint = this.points[i];
+      const px: number = xForDay(pt.cycleDay);
       if (pt.lhResult === LhTestResult.PEAK || pt.lhResult === LhTestResult.POSITIVE) {
+        const badgeY: number = pt.temp >= 35.0 ? Math.max(padTop + 9, yForTemp(pt.temp) - 9) : padTop + 10;
         this.ctx.font = '9vp sans-serif';
         this.ctx.fillStyle = this.theme.amber;
         this.ctx.textAlign = 'center';
-        this.ctx.fillText(pt.lhResult === LhTestResult.PEAK ? '强阳' : '阳', px, py - 9);
+        this.ctx.fillText(pt.lhResult === LhTestResult.PEAK ? '强阳' : '阳', px, badgeY);
       }
 
       if (pt.intimacy === IntimacyType.UNPROTECTED) {

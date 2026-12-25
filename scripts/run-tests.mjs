@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -1625,6 +1626,60 @@ test('三轮逐文件全量审阅回归：BOM/空元素防崩、BBT 有效范围
 
   const engSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/CycleEngine.ets'), 'utf8');
   assert.ok(engSrc.includes('${Date.now()}_s'), 'CycleEngine 拆分经期生成 ID 须带时间戳防主键冲突');
+});
+
+test('四轮收尾深查回归：UTF-8 代理对/孤立代理 SHA-256、生物识别 CSPRNG、无体温曲线标记、转正卡片保留尺寸与安全重载串行化', () => {
+  // 1. PrivacyHash.sha256Hex 对 4 字节 UTF-8 代理对及孤立高/低代理（含末尾孤立高代理）须与 Node crypto UTF-8 摘要一致
+  for (const sample of ['素月🌙', 'a\uD800b', '\uDC00a', 'a\uD800']) {
+    const expected = crypto.createHash('sha256').update(sample, 'utf8').digest('hex');
+    assert.equal(PrivacyHash.sha256Hex(sample), expected, `SHA-256 不一致: ${JSON.stringify(sample)}`);
+  }
+
+  // 2. 仅记录同房（无体温、无 LH）的日期也应进入 stats.bbtPoints 且不影响 BBT 覆盖线判定
+  const periods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const intimacyOnlyLogs = [
+    new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.UNPROTECTED, 0, LhTestResult.NONE)
+  ];
+  const stats = CycleEngine.computeStats(periods, intimacyOnlyLogs, new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14), '2026-12-15');
+  assert.ok(
+    stats.bbtPoints.some(p => p.date === '2026-12-10' && p.intimacy === IntimacyType.UNPROTECTED),
+    '仅记录无措施同房的日期应纳入 stats.bbtPoints 供曲线底部打点'
+  );
+  assert.equal(stats.bbtCoverline, 0, '无体温记录时不得误检升温覆盖线');
+
+  // 3. BbtCurveChart 第 5b 步须遍历 this.points 以渲染无体温日期的 LH 徽标与同房节点
+  const chartSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
+  assert.ok(
+    chartSrc.includes('// 5b.') && chartSrc.includes('for (let i = 0; i < this.points.length; i++)') && chartSrc.includes('pt.temp >= 35.0 ?'),
+    'BbtCurveChart 须单独遍历 this.points 绘制无体温日期的 LH/同房标记'
+  );
+
+  // 4. BiometricAuthService 须使用 @kit.CryptoArchitectureKit 的 CSPRNG 生成 challenge
+  const bioSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/BiometricAuthService.ets'), 'utf8');
+  assert.ok(
+    bioSrc.includes("import { cryptoFramework } from '@kit.CryptoArchitectureKit';") && bioSrc.includes('generateRandomSync(16)'),
+    'BiometricAuthService.createChallenge 须优先使用 cryptoFramework CSPRNG'
+  );
+
+  // 5. CycleDatabase.saveFormId 须在 dimension 为空时保留已有尺寸且在 finally 关闭 existingSet
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  assert.ok(
+    dbSrc.includes('if (finalDim.length === 0)') && dbSrc.includes('this.safeCloseResultSet(existingSet);'),
+    'CycleDatabase.saveFormId 须支持保留已有卡片尺寸并在 finally 中关闭 ResultSet'
+  );
+
+  // 6. AppRepository.safeReloadFromStorage 须经由 enqueueMutation 串行化
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  const reloadIdx = repoSrc.indexOf('async safeReloadFromStorage(');
+  assert.ok(
+    reloadIdx > 0 && repoSrc.slice(reloadIdx, reloadIdx + 180).includes('this.enqueueMutation<void>('),
+    'AppRepository.safeReloadFromStorage 须经由 enqueueMutation<void> 串行化'
+  );
+
+  // 7. CycleFormAbility 转正卡片时传空串以保留原尺寸，且两处重载均改用 safeReloadFromStorage
+  const formSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryformability/CycleFormAbility.ets'), 'utf8');
+  assert.ok(formSrc.includes("this.refreshSingleForm(formId, '', true);"), 'onCastToNormalForm 须传空串保留已有 2*4 卡片尺寸');
+  assert.equal((formSrc.match(/await repo\.safeReloadFromStorage\(\);/g) || []).length, 2, 'CycleFormAbility 两处重载须使用 safeReloadFromStorage');
 });
 
 fs.rmSync(tempDir, { recursive: true, force: true });

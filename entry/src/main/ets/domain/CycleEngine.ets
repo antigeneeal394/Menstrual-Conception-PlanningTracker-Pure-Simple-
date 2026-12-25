@@ -13,6 +13,7 @@ import {
   HabitStatsSummary,
   HealthCheckItem,
   HealthCheckStatus,
+  IntimacyType,
   LhTestResult,
   PeriodRecord,
   PredictedCycle,
@@ -1417,7 +1418,7 @@ export class CycleEngine {
     for (let i = 0; i < sorted.length; i++) {
       const log: DailyLog = sorted[i];
       const offset: number = DateUtil.diffDays(cycleStart, log.date);
-      if (offset >= 0 && offset < maxDays && (log.bbtTemp >= 35.0 || log.lhResult !== LhTestResult.NONE)) {
+      if (offset >= 0 && offset < maxDays && (log.bbtTemp >= 35.0 || log.lhResult !== LhTestResult.NONE || log.intimacy !== IntimacyType.NONE)) {
         pts.push(new BbtPoint(
           log.date,
           log.bbtTemp,

@@ -1,3 +1,4 @@
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { userAuth } from '@kit.UserAuthenticationKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -28,6 +29,15 @@ export class BiometricAuthService {
   }
 
   private static createChallenge(): Uint8Array {
+    try {
+      const rand: cryptoFramework.Random = cryptoFramework.createRandom();
+      const blob: cryptoFramework.DataBlob = rand.generateRandomSync(16);
+      if (blob.data.length === 16) {
+        return blob.data;
+      }
+    } catch (_err) {
+      // 预览器等异常环境回退至时间戳 + 随机混合字节
+    }
     const buf: Uint8Array = new Uint8Array(16);
     const now: number = Date.now();
     for (let i = 0; i < 8; i++) {

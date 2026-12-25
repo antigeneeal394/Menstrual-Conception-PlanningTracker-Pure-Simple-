@@ -63,7 +63,7 @@ export default class CycleFormAbility extends FormExtensionAbility {
 
   onCastToNormalForm(formId: string): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'onCastToNormalForm formId=%{public}s', formId);
-    this.refreshSingleForm(formId, '2*2', true);
+    this.refreshSingleForm(formId, '', true);
   }
 
   onUpdateForm(formId: string): void {
@@ -83,7 +83,7 @@ export default class CycleFormAbility extends FormExtensionAbility {
     const sysDark: boolean = newConfig.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
     const repo: AppRepository = AppRepository.getInstance();
     repo.init(this.context).then(async () => {
-      await repo.reloadFromStorage();
+      await repo.safeReloadFromStorage();
       const saved: UserSettings = repo.getSettings();
       const isDark: boolean = ThemeRegistry.resolveEffectiveDark(saved.colorSchemeMode, sysDark);
       const palette: ThemePalette = ThemeRegistry.resolve(saved.themePalette, isDark);
@@ -118,7 +118,7 @@ export default class CycleFormAbility extends FormExtensionAbility {
   private refreshSingleForm(formId: string, dimension: string, shouldRegister: boolean): void {
     const repo: AppRepository = AppRepository.getInstance();
     repo.init(this.context).then(async () => {
-      await repo.reloadFromStorage();
+      await repo.safeReloadFromStorage();
       const palette: ThemePalette = this.resolvePalette(repo.getSettings());
       if (shouldRegister) {
         // 单次携带正确深浅主题注册并同步全部卡片，避免双推与暗色首帧闪白

@@ -278,5 +278,27 @@ export default function cycleEngineTest(): void {
       const arrayDecoded = BackupCodec.decode('[]', new UserSettings());
       expect(arrayDecoded.ok).assertFalse();
     });
+
+    it('handles_utf8_surrogate_sha256_and_intimacy_only_bbt_points', 0, () => {
+      // UTF-8 4 字节代理对与末尾孤立高代理项须与标准 UTF-8 SHA-256 摘要完全一致
+      expect(PrivacyHash.sha256Hex('素月🌙')).assertEqual('efa1b1a37c29bac821abceaf8eeb34f935d6c6f3d7ff2ff7a4a21a3fb444698e');
+      expect(PrivacyHash.sha256Hex('a\uD800')).assertEqual('51d277510ba4bf97b25f12d38513c1b620a2a33fc83b3beeeb0dd971bf429e6d');
+      expect(PrivacyHash.sha256Hex('\uDC00a')).assertEqual('94b964456d33b6a0fb82bd59fb16d700eb6d2fea5366d4974e28980cc9c7144e');
+
+      // 仅记录同房且无体温/LH 时也应进入 stats.bbtPoints 供曲线标记，且不干扰升温检测
+      const periods: PeriodRecord[] = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+      const logs: DailyLog[] = [
+        new DailyLog('2026-12-10', 0, 0, [], '', IntimacyType.UNPROTECTED, 0, LhTestResult.NONE)
+      ];
+      const stats = CycleEngine.computeStats(periods, logs, new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14), '2026-12-15');
+      let foundIntimacyOnly: boolean = false;
+      for (let i = 0; i < stats.bbtPoints.length; i++) {
+        if (stats.bbtPoints[i].date === '2026-12-10' && stats.bbtPoints[i].intimacy === IntimacyType.UNPROTECTED) {
+          foundIntimacyOnly = true;
+        }
+      }
+      expect(foundIntimacyOnly).assertTrue();
+      expect(stats.bbtCoverline).assertEqual(0);
+    });
   });
 }

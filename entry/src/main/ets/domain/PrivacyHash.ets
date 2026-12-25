@@ -164,6 +164,24 @@ export class PrivacyHash {
       } else if (code < 0x800) {
         out.push(0xc0 | (code >> 6));
         out.push(0x80 | (code & 0x3f));
+      } else if (code >= 0xd800 && code <= 0xdbff) {
+        if (i + 1 < str.length) {
+          const low: number = str.charCodeAt(i + 1);
+          if (low >= 0xdc00 && low <= 0xdfff) {
+            const cp: number = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
+            out.push(0xf0 | (cp >> 18));
+            out.push(0x80 | ((cp >> 12) & 0x3f));
+            out.push(0x80 | ((cp >> 6) & 0x3f));
+            out.push(0x80 | (cp & 0x3f));
+            i++;
+          } else {
+            out.push(0xef, 0xbf, 0xbd);
+          }
+        } else {
+          out.push(0xef, 0xbf, 0xbd);
+        }
+      } else if (code >= 0xdc00 && code <= 0xdfff) {
+        out.push(0xef, 0xbf, 0xbd);
       } else {
         out.push(0xe0 | (code >> 12));
         out.push(0x80 | ((code >> 6) & 0x3f));

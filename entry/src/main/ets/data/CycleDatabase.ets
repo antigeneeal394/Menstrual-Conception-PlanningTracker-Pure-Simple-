@@ -518,15 +518,29 @@ export class CycleDatabase {
     return this.runExclusive<void>(async (): Promise<void> => {
       const db: relationalStore.RdbStore = this.requireStore();
       let inTransaction: boolean = false;
+      let existingSet: relationalStore.ResultSet | null = null;
       try {
         db.beginTransaction();
         inTransaction = true;
+        let finalDim: string = dimension;
+        if (finalDim.length === 0) {
+          const queryPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
+          queryPred.equalTo('form_id', formId);
+          existingSet = await db.query(queryPred);
+          if (existingSet.goToFirstRow()) {
+            finalDim = this.readString(existingSet, 'dimension', '2*2');
+          } else {
+            finalDim = '2*2';
+          }
+          this.safeCloseResultSet(existingSet);
+          existingSet = null;
+        }
         const delPred: relationalStore.RdbPredicates = new relationalStore.RdbPredicates(TABLE_FORMS);
         delPred.equalTo('form_id', formId);
         await db.delete(delPred);
         const bucket: relationalStore.ValuesBucket = {
           'form_id': formId,
-          'dimension': dimension,
+          'dimension': finalDim,
           'created_at': Date.now()
         };
         await db.insert(TABLE_FORMS, bucket);
@@ -537,6 +551,8 @@ export class CycleDatabase {
           this.safeRollback(db);
         }
         throw new Error('Failed to save widget formId');
+      } finally {
+        this.safeCloseResultSet(existingSet);
       }
     });
   }

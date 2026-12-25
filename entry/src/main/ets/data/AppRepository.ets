@@ -122,6 +122,12 @@ export class AppRepository {
     this.settings = await this.settingsStore.loadSettings();
   }
 
+  async safeReloadFromStorage(): Promise<void> {
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      await this.reloadFromStorage();
+    });
+  }
+
   isInitialized(): boolean {
     return this.initialized;
   }
