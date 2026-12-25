@@ -136,6 +136,7 @@ export struct CycleRingCard {
         Canvas(this.ctx)
           .width(224)
           .height(224)
+          .hitTestBehavior(HitTestMode.None)
           .onReady(() => {
             this.canvasReady = true;
             this.drawRing();

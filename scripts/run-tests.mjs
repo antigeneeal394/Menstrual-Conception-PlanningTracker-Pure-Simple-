@@ -1303,6 +1303,10 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
   const indexCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   assert.ok(indexCode.includes('onBackPress(): boolean'), 'Index.ets 须实现 onBackPress 优雅关闭抽屉/设置锁遮罩');
   assert.ok(indexCode.includes('PrivacyStatementSheet') && indexCode.includes('showPrivacySheet'), 'Index.ets 须挂载应用内离线隐私声明抽屉');
+  assert.ok(indexCode.includes('.zIndex(120)') && indexCode.includes('.zIndex(100)'), 'Index.ets Stack 内 PrivacyLockOverlay 须显式声明 sibling zIndex（解锁层高于设置层）');
+
+  const ringHitCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringHitCode.includes('.hitTestBehavior(HitTestMode.None)'), 'CycleRingCard 装饰性 Canvas 须标记 HitTestMode.None 避免吞噬点击事件');
 
   const privacySheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
   assert.ok(privacySheetCode.includes('ohos.permission.ACCESS_BIOMETRIC') && privacySheetCode.includes('不构成任何医疗诊断'), 'PrivacyStatementSheet 须清晰披露权限用途与非医疗免责声明');

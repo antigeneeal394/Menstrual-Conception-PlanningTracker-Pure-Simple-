@@ -626,10 +626,14 @@ struct Index {
                 this.handleUpdateSettings(next);
               },
               onRequestEnablePin: () => {
+                this.showRecordSheet = false;
+                this.showPrivacySheet = false;
                 this.pinOverlayMode = PinOverlayMode.SETUP;
                 this.pinOverlayVisible = true;
               },
               onRequestDisablePin: () => {
+                this.showRecordSheet = false;
+                this.showPrivacySheet = false;
                 this.pinOverlayMode = PinOverlayMode.DISABLE;
                 this.pinOverlayVisible = true;
               },
@@ -670,7 +674,7 @@ struct Index {
         }
       })
 
-      // 锁屏遮罩（启动/后台返回触发）
+      // 锁屏遮罩（启动/后台返回触发，显式 sibling zIndex 确保始终高于普通页面与设置浮层）
       if (this.appLocked && this.settings.privacyLockEnabled) {
         PrivacyLockOverlay({
           mode: PinOverlayMode.UNLOCK,
@@ -680,6 +684,7 @@ struct Index {
             this.appLocked = false;
           }
         })
+          .zIndex(120)
       }
 
       // PIN 设置 / 关闭遮罩
@@ -711,6 +716,7 @@ struct Index {
             this.pinOverlayVisible = false;
           }
         })
+          .zIndex(100)
       }
     }
     .width('100%')
