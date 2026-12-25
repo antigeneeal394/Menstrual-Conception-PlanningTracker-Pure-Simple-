@@ -515,6 +515,10 @@ struct Index {
   }
 
   private async handleCopyReportText(content: string, label: string): Promise<void> {
+    if (content.trim().length === 0) {
+      this.showToast('暂无可复制的内容');
+      return;
+    }
     try {
       const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, content);
       await pasteboard.getSystemPasteboard().setData(data);
@@ -525,6 +529,10 @@ struct Index {
   }
 
   private async handleExportReportFile(content: string, isCsv: boolean): Promise<void> {
+    if (content.trim().length === 0) {
+      this.showToast('暂无可导出的内容');
+      return;
+    }
     try {
       const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const dateTag: string = this.today.replace(/-/g, '');

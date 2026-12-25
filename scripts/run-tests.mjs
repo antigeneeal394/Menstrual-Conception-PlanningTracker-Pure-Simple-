@@ -1515,6 +1515,8 @@ test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率
     ['sageDeep', 'bgCard', 4.5],
     ['danger', 'dangerSoft', 4.5],
     ['amber', 'amberSoft', 4.5],
+    ['inkSecondary', 'amberSoft', 4.5],
+    ['inkPrimary', 'amberSoft', 4.5],
     ['amber', 'bgCard', 4.5],
     ['inkPrimary', 'sageTint', 4.5],
     ['inkSecondary', 'stoneSoft', 4.5]
@@ -1767,16 +1769,27 @@ test('行业对标功能与页面升级：Clue 节律条、Apple 偏移筛查、
   const novCells = CycleEngine.buildMonthCalendar(2026, 11, periods, shortLutealLogs, settings, '2026-12-15');
   assert.equal(novCells.find(c => c.date === '2026-11-26').painLevel, 2);
 
-  // 6. 新组件与主框架层级互斥静态守卫
+  // 6. 新组件与主框架层级互斥 + 华为热区/对比度/空值守卫
   const timelineSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CyclePhaseTimeline.ets'), 'utf8');
   assert.ok(timelineSrc.includes('this.toneSoft(seg.toneKey)') && timelineSrc.includes('this.toneDeep(seg.toneKey)'), 'CyclePhaseTimeline 小字芯片须使用高对比 soft 底 + deep 字配色');
+  assert.ok(timelineSrc.includes('.height(28)') && timelineSrc.includes('minHeight: 44') && timelineSrc.includes('this.theme.bgCard'), 'CyclePhaseTimeline 须提供 28vp 进度条热区、44vp 阶段芯片与 bgCard 高对比未选中底色');
   assert.equal(timelineSrc.includes('activeSegment()!'), false, 'CyclePhaseTimeline 不得保留非空断言 !');
+
+  const insSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  assert.ok(insSrc.includes('.fontColor(this.theme.inkSecondary)\n                    }\n                  }\n                  .width(\'100%\')\n                  Text(dev.detail)'), 'InsightsTab 偏移卡片右侧提示文案须使用 inkSecondary 确保 amberSoft 上 >=4.5:1');
+  assert.ok(insSrc.includes('.flexShrink(1)\n                      .textOverflow({ overflow: TextOverflow.Ellipsis })'), 'InsightsTab 症状阶段聚集徽章须支持窄屏收缩省略');
+  assert.ok(insSrc.includes("Button('就诊报告 ›')\n            .height(36)"), 'InsightsTab 就诊报告按钮须至少 36vp 高');
+
+  const calTabCheckSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabCheckSrc.includes('.height(36)') && calTabCheckSrc.includes("Text('经期/天')\n                .fontSize(10)\n                .minFontSize(9)"), 'CalendarTab 样式切换条须为 36vp 且月度速览带字号缩放边界');
 
   const reportSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DoctorReportSheet.ets'), 'utf8');
   assert.ok(reportSrc.includes('CopyOptions.LocalDevice') && reportSrc.includes('导出 CSV 文件'), 'DoctorReportSheet 须支持正文复制与 TXT/CSV 导出');
+  assert.ok(reportSrc.includes('.height(38)') && reportSrc.includes('.accessibilityText(') && reportSrc.includes('.minFontSize(10)') && reportSrc.includes('.minFontSize(11)'), 'DoctorReportSheet 按钮与切换条须配置 38vp 高度、无障碍文案与字号范围');
 
   const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   assert.ok(idxSrc.includes('pasteboard.MIMETYPE_TEXT_PLAIN') && idxSrc.includes('FileBackupService.exportTextFile('), 'Index 须使用原生零权限 pasteboard 与 DocumentViewPicker 导出');
+  assert.equal((idxSrc.match(/if \(content\.trim\(\)\.length === 0\)/g) || []).length, 2, 'Index 复制与导出报告回调须具备空内容守卫');
   assert.equal((idxSrc.match(/this\.showReportSheet = false;/g) || []).length >= 6, true, 'Index 锁屏/返回/切抽屉/切 PIN 均须关闭 showReportSheet 确保层级互斥');
 
   const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');

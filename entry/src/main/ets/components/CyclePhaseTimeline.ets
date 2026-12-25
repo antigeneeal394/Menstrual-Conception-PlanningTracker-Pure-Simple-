@@ -133,30 +133,36 @@ export struct CyclePhaseTimeline {
       }
       .width('100%')
 
-      // 比例分段进度条
+      // 比例分段进度条（外层 28vp 触控热区，内层保持纤细 8/12vp 视觉条）
       Row({ space: 3 }) {
         ForEach(this.segments, (seg: CyclePhaseBarItem) => {
-          Row()
-            .layoutWeight(Math.max(1, seg.weight))
-            .height(this.selectedKey === seg.key ? 12 : 8)
-            .borderRadius(6)
-            .backgroundColor(seg.isCurrent || this.selectedKey === seg.key
-              ? this.toneAccent(seg.toneKey)
-              : this.toneSoft(seg.toneKey))
-            .border({
-              width: seg.isCurrent ? 1.5 : 0,
-              color: seg.isCurrent ? this.theme.inkPrimary : '#00000000'
-            })
-            .onClick(() => {
-              this.selectedKey = seg.key;
-            })
+          Row() {
+            Row()
+              .width('100%')
+              .height(this.selectedKey === seg.key ? 12 : 8)
+              .borderRadius(6)
+              .backgroundColor(seg.isCurrent || this.selectedKey === seg.key
+                ? this.toneAccent(seg.toneKey)
+                : this.toneSoft(seg.toneKey))
+              .border({
+                width: seg.isCurrent ? 1.5 : 0,
+                color: seg.isCurrent ? this.theme.inkPrimary : '#00000000'
+              })
+          }
+          .layoutWeight(Math.max(1, seg.weight))
+          .height(28)
+          .alignItems(VerticalAlign.Center)
+          .accessibilityText(`查看${seg.label}阶段进度条`)
+          .onClick(() => {
+            this.selectedKey = seg.key;
+          })
         }, (seg: CyclePhaseBarItem) => `segbar_${seg.key}_${seg.weight}_${seg.isCurrent}_${this.selectedKey === seg.key}_${this.theme.id}_${this.theme.isDark}`)
       }
       .width('100%')
-      .height(14)
+      .height(28)
       .alignItems(VerticalAlign.Center)
 
-      // 可点击阶段标签行
+      // 可点击阶段标签行（>= 44vp 热区 + bgCard 高对比底色保障全 10 套主题 >= 4.5:1）
       Row({ space: 6 }) {
         ForEach(this.segments, (seg: CyclePhaseBarItem) => {
           Column({ space: 2 }) {
@@ -175,8 +181,10 @@ export struct CyclePhaseTimeline {
               .fontColor(this.selectedKey === seg.key ? this.theme.inkPrimary : this.theme.inkSecondary)
           }
           .layoutWeight(1)
+          .constraintSize({ minHeight: 44 })
+          .justifyContent(FlexAlign.Center)
           .padding({ left: 4, right: 4, top: 6, bottom: 6 })
-          .backgroundColor(this.selectedKey === seg.key ? this.toneSoft(seg.toneKey) : this.theme.bgSoft)
+          .backgroundColor(this.selectedKey === seg.key ? this.toneSoft(seg.toneKey) : this.theme.bgCard)
           .border({
             width: this.selectedKey === seg.key ? 1.5 : 1,
             color: this.selectedKey === seg.key ? this.toneAccent(seg.toneKey) : this.theme.borderLight

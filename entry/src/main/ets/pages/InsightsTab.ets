@@ -106,9 +106,12 @@ export struct InsightsTab {
           .alignItems(HorizontalAlign.Start)
 
           Button('就诊报告 ›')
-            .height(34)
+            .height(36)
             .padding({ left: 12, right: 12 })
             .fontSize(12)
+            .minFontSize(10)
+            .maxFontSize(12)
+            .maxLines(1)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.theme.coralDeep)
             .backgroundColor(this.theme.coralSoft)
@@ -281,7 +284,7 @@ export struct InsightsTab {
                     if (dev.periodHint.length > 0) {
                       Text(dev.periodHint)
                         .fontSize(10)
-                        .fontColor(this.theme.inkMuted)
+                        .fontColor(this.theme.inkSecondary)
                     }
                   }
                   .width('100%')
@@ -356,6 +359,7 @@ export struct InsightsTab {
                     .fontSize(12)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.theme.inkPrimary)
+                    .maxLines(1)
                   if (sym.dominantPhase.length > 0) {
                     Text(`多见于${sym.dominantPhase} ${sym.phaseRatioPercent}%`)
                       .fontSize(10)
@@ -364,12 +368,15 @@ export struct InsightsTab {
                       .padding({ left: 6, right: 6, top: 1, bottom: 1 })
                       .borderRadius(AppMetrics.RADIUS_PILL)
                       .maxLines(1)
+                      .flexShrink(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
                   }
                   Blank()
                   Text(`${sym.count} 次`)
                     .fontSize(12)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.theme.coralDeep)
+                    .maxLines(1)
                 }
                 .width('100%')
 
