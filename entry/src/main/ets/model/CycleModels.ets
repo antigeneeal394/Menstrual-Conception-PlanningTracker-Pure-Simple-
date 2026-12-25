@@ -471,6 +471,7 @@ export class DayCalendarInfo {
   waterCups: number;
   bloodColor: BloodColor;
   bloodTexture: BloodTexture;
+  painLevel: number;
 
   constructor(
     date: string,
@@ -496,6 +497,7 @@ export class DayCalendarInfo {
     this.waterCups = 0;
     this.bloodColor = BloodColor.NONE;
     this.bloodTexture = BloodTexture.NONE;
+    this.painLevel = 0;
   }
 }
 
@@ -533,6 +535,8 @@ export class CycleSummary {
   daysUntilDue: number;
   babySizeText: string;
   trimesterLabel: string;
+  phaseSegments: CyclePhaseBarItem[];
+  fertilityAdvice: string;
 
   constructor(today: string) {
     this.today = today;
@@ -568,6 +572,39 @@ export class CycleSummary {
     this.daysUntilDue = 0;
     this.babySizeText = '';
     this.trimesterLabel = '';
+    this.phaseSegments = [];
+    this.fertilityAdvice = '';
+  }
+}
+
+export class CyclePhaseBarItem {
+  key: string;
+  label: string;
+  rangeText: string;
+  weight: number;
+  toneKey: string; // 'coral' | 'sage' | 'amber' | 'stone'
+  energyHint: string;
+  careAdvice: string;
+  isCurrent: boolean;
+
+  constructor(
+    key: string,
+    label: string,
+    rangeText: string,
+    weight: number,
+    toneKey: string,
+    energyHint: string,
+    careAdvice: string,
+    isCurrent: boolean
+  ) {
+    this.key = key;
+    this.label = label;
+    this.rangeText = rangeText;
+    this.weight = weight;
+    this.toneKey = toneKey;
+    this.energyHint = energyHint;
+    this.careAdvice = careAdvice;
+    this.isCurrent = isCurrent;
   }
 }
 
@@ -658,12 +695,45 @@ export class SymptomFrequencyItem {
   label: string;
   count: number;
   ratioPercent: number;
+  dominantPhase: string;
+  phaseRatioPercent: number;
 
-  constructor(code: string, label: string, count: number, ratioPercent: number) {
+  constructor(
+    code: string,
+    label: string,
+    count: number,
+    ratioPercent: number,
+    dominantPhase: string = '',
+    phaseRatioPercent: number = 0
+  ) {
     this.code = code;
     this.label = label;
     this.count = count;
     this.ratioPercent = ratioPercent;
+    this.dominantPhase = dominantPhase;
+    this.phaseRatioPercent = phaseRatioPercent;
+  }
+}
+
+export class CycleDeviationItem {
+  code: string;
+  title: string;
+  severity: HealthCheckStatus;
+  detail: string;
+  periodHint: string;
+
+  constructor(
+    code: string,
+    title: string,
+    severity: HealthCheckStatus,
+    detail: string,
+    periodHint: string = ''
+  ) {
+    this.code = code;
+    this.title = title;
+    this.severity = severity;
+    this.detail = detail;
+    this.periodHint = periodHint;
   }
 }
 
@@ -699,11 +769,16 @@ export class CycleStats {
   bbtCoverline: number;
   bbtShiftDate: string;
   healthChecks: HealthCheckItem[];
+  deviations: CycleDeviationItem[];
   symptomTop: SymptomFrequencyItem[];
   habits: HabitStatsSummary;
   recentBloodSummary: string;
   bloodDaysLogged: number;
   bloodAttentionCount: number;
+  spottingDaysLast90: number;
+  painDaysLast90: number;
+  earliestRecordDate: string;
+  totalLoggedDays: number;
 
   constructor() {
     this.completedCyclesCount = 0;
@@ -718,11 +793,16 @@ export class CycleStats {
     this.bbtCoverline = 0;
     this.bbtShiftDate = '';
     this.healthChecks = [];
+    this.deviations = [];
     this.symptomTop = [];
     this.habits = new HabitStatsSummary();
     this.recentBloodSummary = '';
     this.bloodDaysLogged = 0;
     this.bloodAttentionCount = 0;
+    this.spottingDaysLast90 = 0;
+    this.painDaysLast90 = 0;
+    this.earliestRecordDate = '';
+    this.totalLoggedDays = 0;
   }
 }
 

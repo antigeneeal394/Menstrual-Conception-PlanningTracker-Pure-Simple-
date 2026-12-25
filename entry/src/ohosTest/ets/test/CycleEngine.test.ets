@@ -300,5 +300,46 @@ export default function cycleEngineTest(): void {
       expect(foundIntimacyOnly).assertTrue();
       expect(stats.bbtCoverline).assertEqual(0);
     });
+
+    it('builds_phase_timeline_deviations_symptom_clustering_medical_report_and_safe_csv', 0, () => {
+      const periods: PeriodRecord[] = [
+        new PeriodRecord('p1', '2026-09-01', '2026-09-09'), // 9 天偏长
+        new PeriodRecord('p2', '2026-09-20', '2026-09-24'), // 间隔 19 天偏短
+        new PeriodRecord('p3', '2026-10-28', '2026-11-01'), // 间隔 38 天偏长，波动 19 天
+        new PeriodRecord('p4', '2026-11-25', '2026-11-29')
+      ];
+      const logs: DailyLog[] = [
+        new DailyLog('2026-11-26', 3, 2, ['cramps'], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '=SUM(A1)'),
+        new DailyLog('2026-11-27', 2, 1, ['cramps']),
+        new DailyLog('2026-12-10', 1, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.LIGHT_PINK)
+      ];
+      const settings: UserSettings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+      const summary = CycleEngine.computeTodaySummary(periods, logs, settings, '2026-12-09');
+      expect(summary.phaseSegments.length).assertLarger(2);
+      expect(summary.fertilityAdvice.length > 0).assertTrue();
+
+      const stats = CycleEngine.computeStats(periods, logs, settings, '2026-12-15');
+      expect(stats.spottingDaysLast90).assertEqual(1);
+      expect(stats.painDaysLast90).assertEqual(2);
+      expect(stats.deviations.length).assertLarger(3);
+      expect(stats.symptomTop.length > 0).assertTrue();
+      expect(stats.symptomTop[0].dominantPhase).assertEqual('经期');
+      expect(stats.symptomTop[0].phaseRatioPercent).assertEqual(100);
+
+      const pregSettings: UserSettings = new UserSettings(TrackingMode.PREGNANCY, 28, 5, 14);
+      pregSettings.pregnancyLmpDate = '2026-10-10';
+      const pregSummary = CycleEngine.computeTodaySummary(periods, logs, pregSettings, '2026-12-15');
+      expect(pregSummary.phaseSegments.length).assertEqual(3);
+      const pregStats = CycleEngine.computeStats(periods, logs, pregSettings, '2026-12-15');
+      expect(pregStats.deviations.length).assertEqual(0);
+
+      const report: string = CycleEngine.buildMedicalSummaryReport(periods, logs, settings, '2026-12-15');
+      expect(report.indexOf('个人周期健康摘要报告')).assertLarger(-1);
+      expect(report.indexOf('非经期出血记录')).assertLarger(-1);
+
+      const csv: string = CycleEngine.buildCsvExport(periods, logs);
+      expect(csv.charCodeAt(0)).assertEqual(0xFEFF);
+      expect(csv.indexOf("'=SUM(A1)")).assertLarger(-1);
+    });
   });
 }

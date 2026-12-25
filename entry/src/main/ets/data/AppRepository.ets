@@ -419,6 +419,14 @@ export class AppRepository {
     await this.syncWidgets(palette);
   }
 
+  getMedicalSummaryReport(today: string): string {
+    return CycleEngine.buildMedicalSummaryReport(this.periods, this.logs, this.settings, today);
+  }
+
+  getCsvExport(): string {
+    return CycleEngine.buildCsvExport(this.periods, this.logs);
+  }
+
   async unregisterWidgetForm(formId: string): Promise<void> {
     await this.db.removeFormId(formId);
   }

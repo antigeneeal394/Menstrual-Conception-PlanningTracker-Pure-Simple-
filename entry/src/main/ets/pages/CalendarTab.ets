@@ -158,6 +158,54 @@ export struct CalendarTab {
     return parts.join(' · ');
   }
 
+  private monthPeriodDays(): number {
+    let cnt: number = 0;
+    for (let i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].inCurrentMonth && this.cells[i].isRecordedPeriod) {
+        cnt++;
+      }
+    }
+    return cnt;
+  }
+
+  private monthIntimacyCount(): number {
+    let cnt: number = 0;
+    for (let i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].inCurrentMonth && this.cells[i].intimacy !== IntimacyType.NONE) {
+        cnt++;
+      }
+    }
+    return cnt;
+  }
+
+  private monthLhPositiveCount(): number {
+    let cnt: number = 0;
+    for (let i = 0; i < this.cells.length; i++) {
+      const lh: LhTestResult = this.cells[i].lhResult;
+      if (this.cells[i].inCurrentMonth && (lh === LhTestResult.POSITIVE || lh === LhTestResult.PEAK)) {
+        cnt++;
+      }
+    }
+    return cnt;
+  }
+
+  private monthPainDays(): number {
+    let cnt: number = 0;
+    for (let i = 0; i < this.cells.length; i++) {
+      if (this.cells[i].inCurrentMonth && this.cells[i].painLevel > 0) {
+        cnt++;
+      }
+    }
+    return cnt;
+  }
+
+  private monthSummaryVisible(): boolean {
+    return this.monthPeriodDays() > 0 ||
+      this.monthIntimacyCount() > 0 ||
+      this.monthLhPositiveCount() > 0 ||
+      this.monthPainDays() > 0;
+  }
+
   build() {
     Scroll() {
       Column({ space: AppMetrics.SECTION_GAP }) {
@@ -207,6 +255,63 @@ export struct CalendarTab {
         .border({ width: 1, color: this.theme.borderLight })
 
         // 日历主体（支持圆点月历 / 卡片月历 / 周卡片三种样式）
+        if (this.monthSummaryVisible()) {
+          Row({ space: 6 }) {
+            Column({ space: 1 }) {
+              Text(`${this.monthPeriodDays()}`)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.coralDeep)
+              Text('经期/天')
+                .fontSize(10)
+                .fontColor(this.theme.inkMuted)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+
+            Column({ space: 1 }) {
+              Text(`${this.monthIntimacyCount()}`)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+              Text('同房/次')
+                .fontSize(10)
+                .fontColor(this.theme.inkMuted)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+
+            Column({ space: 1 }) {
+              Text(`${this.monthLhPositiveCount()}`)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.amber)
+              Text('LH阳/天')
+                .fontSize(10)
+                .fontColor(this.theme.inkMuted)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+
+            Column({ space: 1 }) {
+              Text(`${this.monthPainDays()}`)
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.sageDeep)
+              Text('痛经/天')
+                .fontSize(10)
+                .fontColor(this.theme.inkMuted)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center)
+          }
+          .width('100%')
+          .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+          .backgroundColor(this.theme.bgCard)
+          .borderRadius(AppMetrics.RADIUS_MD)
+          .border({ width: 1, color: this.theme.borderLight })
+        }
+
         MonthCalendarView({
           year: this.year,
           month: this.month,

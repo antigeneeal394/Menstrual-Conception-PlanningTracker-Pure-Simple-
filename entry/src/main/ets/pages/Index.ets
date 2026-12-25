@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { pasteboard } from '@kit.BasicServicesKit';
 import {
   BloodColor,
   BloodTexture,
@@ -14,10 +15,11 @@ import {
 } from '../model/CycleModels';
 import { DateParts, DateUtil, YearMonth } from '../domain/DateUtil';
 import { AppRepository, ImportOutcome } from '../data/AppRepository';
-import { BackupExportResult } from '../data/FileBackupService';
+import { BackupExportResult, FileBackupService } from '../data/FileBackupService';
 import { BiometricAuthService } from '../service/BiometricAuthService';
 import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
 import { DailyRecordSheet } from '../components/DailyRecordSheet';
+import { DoctorReportSheet } from '../components/DoctorReportSheet';
 import { PinOverlayMode, PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
 import { PrivacyStatementSheet } from '../components/PrivacyStatementSheet';
 import { TodayTab } from './TodayTab';
@@ -81,6 +83,11 @@ struct Index {
   // 应用内隐私声明与权限说明抽屉状态
   @State showPrivacySheet: boolean = false;
 
+  // 就诊摘要与 CSV 导出抽屉状态
+  @State showReportSheet: boolean = false;
+  @State reportText: string = '';
+  @State csvText: string = '';
+
   // PIN 设置/关闭弹窗状态
   @State pinOverlayVisible: boolean = false;
   @State pinOverlayMode: PinOverlayMode = PinOverlayMode.SETUP;
@@ -99,6 +106,7 @@ struct Index {
       // 锁屏时立即关闭底部模态抽屉，避免 bindSheet 层级高于页面 Stack 导致隐私泄露
       this.showRecordSheet = false;
       this.showPrivacySheet = false;
+      this.showReportSheet = false;
       this.pinOverlayVisible = false;
     }
   }
@@ -107,6 +115,10 @@ struct Index {
     // 优先关闭非锁屏浮层/抽屉，不直接退出应用；锁屏态交由系统退回桌面，绝不绕过解锁
     if (this.pinOverlayVisible) {
       this.pinOverlayVisible = false;
+      return true;
+    }
+    if (this.showReportSheet) {
+      this.showReportSheet = false;
       return true;
     }
     if (this.showPrivacySheet) {
@@ -203,6 +215,7 @@ struct Index {
 
   private openSheetForDate(date: string): void {
     this.showPrivacySheet = false;
+    this.showReportSheet = false;
     this.sheetDate = date;
     this.sheetInitialPeriod = this.repo.isRecordedPeriodDate(date);
     this.sheetInitialLog = this.repo.getLogForDate(date);
@@ -211,6 +224,7 @@ struct Index {
 
   private openPrivacyStatement(): void {
     this.showRecordSheet = false;
+    this.showReportSheet = false;
     this.showPrivacySheet = true;
   }
 
@@ -491,11 +505,67 @@ struct Index {
     })
   }
 
+  private openDoctorReport(): void {
+    this.showRecordSheet = false;
+    this.showPrivacySheet = false;
+    this.pinOverlayVisible = false;
+    this.reportText = this.repo.getMedicalSummaryReport(this.today);
+    this.csvText = this.repo.getCsvExport();
+    this.showReportSheet = true;
+  }
+
+  private async handleCopyReportText(content: string, label: string): Promise<void> {
+    try {
+      const data: pasteboard.PasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, content);
+      await pasteboard.getSystemPasteboard().setData(data);
+      this.showToast(label);
+    } catch (_err) {
+      this.showToast('复制失败，请长按正文手动选择复制');
+    }
+  }
+
+  private async handleExportReportFile(content: string, isCsv: boolean): Promise<void> {
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const dateTag: string = this.today.replace(/-/g, '');
+      const result: BackupExportResult = await FileBackupService.exportTextFile(
+        ctx,
+        content,
+        isCsv ? `PureMoon_Records_${dateTag}.csv` : `PureMoon_Summary_${dateTag}.txt`,
+        isCsv ? ['CSV|.csv'] : ['TXT|.txt'],
+        isCsv ? 'CSV 明细已导出到本地文件' : '就诊摘要报告已导出到本地文件'
+      );
+      if (!result.cancelled) {
+        this.showToast(result.message);
+      }
+    } catch (_err) {
+      this.showToast('导出失败，请稍后重试');
+    }
+  }
+
   @Builder
   private PrivacyStatementSheetBuilder() {
     PrivacyStatementSheet({
       onClose: () => {
         this.showPrivacySheet = false;
+      }
+    })
+  }
+
+  @Builder
+  private DoctorReportSheetBuilder() {
+    DoctorReportSheet({
+      reportText: this.reportText,
+      csvText: this.csvText,
+      today: this.today,
+      onCopyText: (content: string, label: string) => {
+        this.handleCopyReportText(content, label);
+      },
+      onExportReportFile: (content: string, isCsv: boolean) => {
+        this.handleExportReportFile(content, isCsv);
+      },
+      onClose: () => {
+        this.showReportSheet = false;
       }
     })
   }
@@ -633,6 +703,9 @@ struct Index {
               mode: this.settings.mode,
               onDeletePeriod: (id: string) => {
                 this.confirmDeletePeriod(id);
+              },
+              onOpenDoctorReport: () => {
+                this.openDoctorReport();
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[2]))
@@ -650,12 +723,14 @@ struct Index {
               onRequestEnablePin: () => {
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
+                this.showReportSheet = false;
                 this.pinOverlayMode = PinOverlayMode.SETUP;
                 this.pinOverlayVisible = true;
               },
               onRequestDisablePin: () => {
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
+                this.showReportSheet = false;
                 this.pinOverlayMode = PinOverlayMode.DISABLE;
                 this.pinOverlayVisible = true;
               },
@@ -670,6 +745,9 @@ struct Index {
               },
               onOpenPrivacyStatement: () => {
                 this.openPrivacyStatement();
+              },
+              onOpenDoctorReport: () => {
+                this.openDoctorReport();
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[3]))
@@ -682,6 +760,14 @@ struct Index {
           this.refreshViewState();
         })
         .layoutWeight(1)
+        .bindSheet($$this.showReportSheet, this.DoctorReportSheetBuilder(), {
+          height: SheetSize.LARGE,
+          dragBar: true,
+          backgroundColor: this.theme.bgCanvas,
+          onDisappear: () => {
+            this.showReportSheet = false;
+          }
+        })
       }
       .width('100%')
       .height('100%')

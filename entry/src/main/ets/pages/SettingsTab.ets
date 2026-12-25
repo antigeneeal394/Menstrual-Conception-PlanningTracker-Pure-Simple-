@@ -123,6 +123,7 @@ export struct SettingsTab {
   onImportBackup: () => void = () => {};
   onRequestClearAll: () => void = () => {};
   onOpenPrivacyStatement: () => void = () => {};
+  onOpenDoctorReport: () => void = () => {};
 
   private updateCycleParam(field: string, delta: number): void {
     const next: UserSettings = this.settings.clone();
@@ -698,6 +699,19 @@ export struct SettingsTab {
               })
           }
           .width('100%')
+
+          Button('就诊摘要报告 / 导出 CSV 表格')
+            .width('100%')
+            .height(40)
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme.coralDeep)
+            .backgroundColor(this.theme.coralSoft)
+            .border({ width: 1, color: this.theme.coral })
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .onClick(() => {
+              this.onOpenDoctorReport();
+            })
 
           Button('清空全部记录')
             .width('100%')

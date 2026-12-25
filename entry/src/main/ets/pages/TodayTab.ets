@@ -21,6 +21,7 @@ import {
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
 import { CycleRingCard } from '../components/CycleRingCard';
+import { CyclePhaseTimeline } from '../components/CyclePhaseTimeline';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
 const WATER_SLOTS: number[] = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -472,6 +473,15 @@ export struct TodayTab {
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
+        }
+
+        // Clue 风格周期节律 / 孕期三阶段互动条（含备孕精准时机提示）
+        if (this.summary.phaseSegments.length > 0) {
+          CyclePhaseTimeline({
+            segments: this.summary.phaseSegments,
+            isPregnancy: this.summary.phase === CyclePhase.PREGNANCY,
+            fertilityAdvice: this.summary.fertilityAdvice
+          })
         }
 
         // 本地暖心健康贴士卡

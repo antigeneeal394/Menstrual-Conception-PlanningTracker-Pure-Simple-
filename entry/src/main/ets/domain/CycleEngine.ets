@@ -4,8 +4,10 @@ import {
   BloodColor,
   BloodMetaHelper,
   BloodTexture,
+  CycleDeviationItem,
   CycleHistoryItem,
   CyclePhase,
+  CyclePhaseBarItem,
   CycleStats,
   CycleSummary,
   DailyLog,
@@ -15,6 +17,7 @@ import {
   HealthCheckStatus,
   IntimacyType,
   LhTestResult,
+  LogLabelHelper,
   PeriodRecord,
   PredictedCycle,
   SYMPTOM_OPTIONS,
@@ -568,6 +571,7 @@ export class CycleEngine {
       } else if (weeks >= 36) {
         summary.reminderBannerText = '待产节点提醒：孕 36 周起建议每周产检与胎心监护，留意宫缩信号';
       }
+      CycleEngine.populatePregnancyPhaseSegments(summary);
       return summary;
     }
 
@@ -890,6 +894,7 @@ export class CycleEngine {
         cell.waterCups = dayLog.waterCups;
         cell.bloodColor = dayLog.bloodColor;
         cell.bloodTexture = dayLog.bloodTexture;
+        cell.painLevel = dayLog.painLevel;
       }
 
       cells.push(cell);
@@ -1002,18 +1007,44 @@ export class CycleEngine {
       stats.bbtShiftDate = shift.shiftDate;
     }
 
+    let earliest: string = '';
+    for (let i = 0; i < normalized.length; i++) {
+      if (earliest.length === 0 || DateUtil.compareDates(normalized[i].startDate, earliest) < 0) {
+        earliest = normalized[i].startDate;
+      }
+    }
+    let loggedDays: number = 0;
+    for (let i = 0; i < logs.length; i++) {
+      if (logs[i].hasAnyContent()) {
+        loggedDays++;
+        if (earliest.length === 0 || DateUtil.compareDates(logs[i].date, earliest) < 0) {
+          earliest = logs[i].date;
+        }
+      }
+    }
+    stats.earliestRecordDate = earliest;
+    stats.totalLoggedDays = loggedDays;
+
     stats.habits = CycleEngine.buildHabitSummary(logs, today);
-    stats.symptomTop = CycleEngine.buildSymptomTop(logs);
+    stats.symptomTop = CycleEngine.buildSymptomTop(logs, normalized, settings);
     stats.healthChecks = CycleEngine.buildHealthChecks(stats, normalized.length);
-    CycleEngine.populateBloodObservationStats(stats, logs, today);
+    CycleEngine.populateBloodObservationStats(stats, logs, normalized, today);
+    stats.deviations = CycleEngine.computeDeviations(stats, normalized, logs, settings, today);
 
     return stats;
   }
 
-  private static populateBloodObservationStats(stats: CycleStats, logs: DailyLog[], today: string): void {
+  private static populateBloodObservationStats(
+    stats: CycleStats,
+    logs: DailyLog[],
+    normalized: PeriodRecord[],
+    today: string
+  ): void {
     const start90: string = DateUtil.addDays(today, -90);
     let bloodCount: number = 0;
     let attentionCount: number = 0;
+    let spottingCount: number = 0;
+    let painCount: number = 0;
     let latestDate: string = '';
     let latestDesc: string = '';
 
@@ -1021,6 +1052,16 @@ export class CycleEngine {
       const log: DailyLog = logs[i];
       if (DateUtil.compareDates(log.date, start90) < 0 || DateUtil.compareDates(log.date, today) > 0) {
         continue;
+      }
+      if (log.painLevel > 0) {
+        painCount++;
+      }
+      if (
+        normalized.length > 0 &&
+        !CycleEngine.isDateInPeriods(log.date, normalized) &&
+        (log.flowLevel > 0 || log.bloodColor !== BloodColor.NONE)
+      ) {
+        spottingCount++;
       }
       if (log.bloodColor !== BloodColor.NONE || log.bloodTexture !== BloodTexture.NONE) {
         bloodCount++;
@@ -1036,6 +1077,8 @@ export class CycleEngine {
 
     stats.bloodDaysLogged = bloodCount;
     stats.bloodAttentionCount = attentionCount;
+    stats.spottingDaysLast90 = spottingCount;
+    stats.painDaysLast90 = painCount;
     if (bloodCount > 0 && latestDesc.length > 0) {
       stats.recentBloodSummary = `近 90 天记录 ${bloodCount} 天 · 最近（${DateUtil.formatShortChinese(latestDate)}）：${latestDesc}`;
     }
@@ -1217,6 +1260,32 @@ export class CycleEngine {
     ) {
       summary.reminderBannerText = '备孕每日提醒：今日叶酸尚未打卡，在下方健康打卡中点一下即可完成';
     }
+
+    // 3. 备孕期精准时机建议（仅备孕模式展示）
+    if (settings.mode === TrackingMode.CONCEPTION) {
+      if (hasLhPeak) {
+        summary.fertilityAdvice = '已检测到 LH 强阳，建议今明两天安排同房，排卵前 1 天~排卵日受孕窗口最佳。';
+      } else if (summary.phase === CyclePhase.OVULATION) {
+        summary.fertilityAdvice = '今日为预计排卵日，建议今日安排并保持心情舒缓，明日可测晨起体温验证升温。';
+      } else if (summary.phase === CyclePhase.FERTILE) {
+        summary.fertilityAdvice = summary.daysUntilOvulation >= 2
+          ? '已进入易孕窗口，建议隔日安排同房，每日固定时间测排卵试纸捕捉强阳。'
+          : '距预计排卵不足 2 天，建议今日或明日安排同房，兼顾活力与命中率。';
+      } else if (summary.phase === CyclePhase.FOLLICULAR) {
+        summary.fertilityAdvice = '卵泡发育阶段，坚持记录基础体温形成低温基线，临近排卵前 5 天起加测 LH 试纸。';
+      } else if (summary.phase === CyclePhase.LUTEAL) {
+        summary.fertilityAdvice = summary.dpo >= 12
+          ? '已到排卵后第 12 天以上，如体温持续高位可使用晨尿测早孕试纸。'
+          : '排卵后黄体支持阶段，注意叶酸与规律作息，避免过度焦虑。';
+      } else {
+        summary.fertilityAdvice = '';
+      }
+    } else {
+      summary.fertilityAdvice = '';
+    }
+
+    // 4. Clue 风格 4 阶段周期节律条（经期/卵泡/排卵窗/黄体）
+    CycleEngine.populateCyclePhaseSegments(summary, settings.mode);
   }
 
   private static buildHabitSummary(logs: DailyLog[], today: string): HabitStatsSummary {
@@ -1250,14 +1319,37 @@ export class CycleEngine {
     return new HabitStatsSummary(folicDays, avgWater, latestWeight, waterDays);
   }
 
-  private static buildSymptomTop(logs: DailyLog[]): SymptomFrequencyItem[] {
+  private static buildSymptomTop(
+    logs: DailyLog[],
+    normalized: PeriodRecord[],
+    settings: UserSettings
+  ): SymptomFrequencyItem[] {
     const countMap: Map<string, number> = new Map<string, number>();
+    const phaseMap: Map<string, Map<string, number>> = new Map<string, Map<string, number>>();
+    const avgCycle: number = CycleEngine.computeWeightedCycleLength(normalized, settings.defaultCycleLength);
+    const lutealLen: number = CycleEngine.clamp(settings.lutealPhaseLength, 11, 16);
+
     for (let i = 0; i < logs.length; i++) {
-      const syms: string[] = logs[i].symptoms;
+      const log: DailyLog = logs[i];
+      const syms: string[] = log.symptoms;
+      if (syms.length === 0) {
+        continue;
+      }
+      const phaseName: string = CycleEngine.classifyDatePhase(log.date, normalized, avgCycle, lutealLen);
       for (let j = 0; j < syms.length; j++) {
         const code: string = syms[j];
         const prev: number | undefined = countMap.get(code);
         countMap.set(code, prev !== undefined ? prev + 1 : 1);
+
+        if (phaseName.length > 0) {
+          let pm: Map<string, number> | undefined = phaseMap.get(code);
+          if (pm === undefined) {
+            pm = new Map<string, number>();
+            phaseMap.set(code, pm);
+          }
+          const pPrev: number | undefined = pm.get(phaseName);
+          pm.set(phaseName, pPrev !== undefined ? pPrev + 1 : 1);
+        }
       }
     }
 
@@ -1274,7 +1366,20 @@ export class CycleEngine {
           break;
         }
       }
-      items.push(new SymptomFrequencyItem(code, label, cnt, 0));
+
+      let domPhase: string = '';
+      let domCount: number = 0;
+      const pm: Map<string, number> | undefined = phaseMap.get(code);
+      if (pm !== undefined) {
+        pm.forEach((pc: number, pn: string) => {
+          if (pc > domCount) {
+            domCount = pc;
+            domPhase = pn;
+          }
+        });
+      }
+      const phasePct: number = cnt > 0 && domCount > 0 ? Math.round((domCount / cnt) * 100) : 0;
+      items.push(new SymptomFrequencyItem(code, label, cnt, 0, phasePct >= 50 ? domPhase : '', phasePct >= 50 ? phasePct : 0));
     });
 
     items.sort((a: SymptomFrequencyItem, b: SymptomFrequencyItem): number => b.count - a.count);
@@ -1431,6 +1536,473 @@ export class CycleEngine {
       }
     }
     return pts;
+  }
+
+  private static isDateInPeriods(date: string, normalized: PeriodRecord[]): boolean {
+    for (let i = 0; i < normalized.length; i++) {
+      const p: PeriodRecord = normalized[i];
+      if (DateUtil.compareDates(date, p.startDate) >= 0 && DateUtil.compareDates(date, p.endDate) <= 0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static classifyDatePhase(
+    date: string,
+    normalized: PeriodRecord[],
+    avgCycle: number,
+    lutealLen: number
+  ): string {
+    if (normalized.length === 0 || !DateUtil.isValidDateString(date)) {
+      return '';
+    }
+    if (CycleEngine.isDateInPeriods(date, normalized)) {
+      return '经期';
+    }
+    let anchor: PeriodRecord | null = null;
+    for (let i = normalized.length - 1; i >= 0; i--) {
+      if (DateUtil.compareDates(normalized[i].startDate, date) <= 0) {
+        anchor = normalized[i];
+        break;
+      }
+    }
+    if (anchor === null) {
+      return '';
+    }
+    const dayIdx: number = DateUtil.diffDays(anchor.startDate, date) + 1;
+    let ovulDay: number = avgCycle - lutealLen + 1;
+    for (let i = 0; i < normalized.length - 1; i++) {
+      if (normalized[i].startDate === anchor.startDate) {
+        const span: number = DateUtil.diffDays(anchor.startDate, normalized[i + 1].startDate);
+        if (span >= MIN_VALID_CYCLE && span <= MAX_VALID_CYCLE) {
+          ovulDay = span - lutealLen + 1;
+        }
+        break;
+      }
+    }
+    if (dayIdx >= ovulDay - 5 && dayIdx <= ovulDay + 1) {
+      return '排卵窗';
+    }
+    if (dayIdx > ovulDay + 1) {
+      return '黄体期';
+    }
+    return '卵泡期';
+  }
+
+  private static populateCyclePhaseSegments(summary: CycleSummary, mode: TrackingMode): void {
+    if (summary.phase === CyclePhase.EMPTY) {
+      summary.phaseSegments = [];
+      return;
+    }
+    const cycleLen: number = Math.max(20, summary.cycleLength);
+    const pEnd: number = CycleEngine.clamp(summary.periodLength, 2, Math.min(10, cycleLen - 10));
+    const fallbackOvul: number = Math.max(pEnd + 2, cycleLen - 13);
+    const ovulDay: number = summary.ovulationCycleDay > pEnd
+      ? Math.min(cycleLen - 1, summary.ovulationCycleDay)
+      : fallbackOvul;
+    const fStart: number = Math.max(pEnd + 1, ovulDay - 5);
+    const fEnd: number = Math.min(cycleLen - 1, ovulDay + 1);
+    const folDays: number = Math.max(0, fStart - pEnd - 1);
+    const fertDays: number = Math.max(1, fEnd - fStart + 1);
+    const lutealDays: number = Math.max(1, cycleLen - fEnd);
+
+    let currentKey: string = 'luteal';
+    if (summary.phase === CyclePhase.PERIOD) {
+      currentKey = 'period';
+    } else if (summary.phase === CyclePhase.FOLLICULAR) {
+      currentKey = folDays > 0 ? 'follicular' : 'fertile';
+    } else if (summary.phase === CyclePhase.FERTILE || summary.phase === CyclePhase.OVULATION) {
+      currentKey = 'fertile';
+    } else {
+      currentKey = 'luteal';
+    }
+
+    const segs: CyclePhaseBarItem[] = [];
+    segs.push(new CyclePhaseBarItem(
+      'period',
+      '经期',
+      `D1~D${pEnd}`,
+      pEnd,
+      'coral',
+      '能量偏低 · 气血缓行',
+      '腰腹保暖、补充铁质与温水，避免熬夜与剧烈运动。',
+      currentKey === 'period'
+    ));
+    if (folDays > 0) {
+      segs.push(new CyclePhaseBarItem(
+        'follicular',
+        '卵泡期',
+        `D${pEnd + 1}~D${fStart - 1}`,
+        folDays,
+        'stone',
+        '精力回升 · 情绪轻盈',
+        mode === TrackingMode.CONCEPTION
+          ? '雌激素逐步升高，适合记录晨起体温建立低温基线。'
+          : '新陈代谢加快，适合专注规划与轻中等强度运动。',
+        currentKey === 'follicular'
+      ));
+    }
+    segs.push(new CyclePhaseBarItem(
+      'fertile',
+      '排卵窗',
+      `D${fStart}~D${fEnd}`,
+      fertDays,
+      'sage',
+      '活力高峰 · 专注敏锐',
+      mode === TrackingMode.CONCEPTION
+        ? '黄金受孕窗口（含排卵前 5 天至排卵后 1 天），建议结合 LH 试纸与隔日安排。'
+        : '分泌物可能呈清亮拉丝状；若无备孕计划请注意防护。',
+      currentKey === 'fertile'
+    ));
+    segs.push(new CyclePhaseBarItem(
+      'luteal',
+      '黄体期',
+      `D${fEnd + 1}~D${cycleLen}`,
+      lutealDays,
+      'amber',
+      '代谢放缓 · 易敏感疲劳',
+      mode === TrackingMode.CONCEPTION
+        ? '孕酮升高带来体温高位，注意叶酸与放松心态，避免过早反复测早孕。'
+        : '经前可能出现胸胀、水肿或情绪波动，清淡少盐并早睡更舒服。',
+      currentKey === 'luteal'
+    ));
+    summary.phaseSegments = segs;
+  }
+
+  private static populatePregnancyPhaseSegments(summary: CycleSummary): void {
+    const w: number = summary.gestationWeeks;
+    const currentKey: string = w < 13 ? 't1' : (w < 28 ? 't2' : 't3');
+    summary.phaseSegments = [
+      new CyclePhaseBarItem(
+        't1',
+        '孕早期',
+        '1~12 周',
+        12,
+        'amber',
+        '胚胎成形 · 注重安稳',
+        '每日规律补充叶酸，少食多餐缓解孕吐，孕 11~13 周预约 NT 与建档。',
+        currentKey === 't1'
+      ),
+      new CyclePhaseBarItem(
+        't2',
+        '孕中期',
+        '13~27 周',
+        15,
+        'sage',
+        '舒适稳定 · 胎宝快长',
+        '均衡补充钙铁与优质蛋白，留意孕 20~24 周系统排畸 B 超及糖耐量检查。',
+        currentKey === 't2'
+      ),
+      new CyclePhaseBarItem(
+        't3',
+        '孕晚期',
+        '28~40 周',
+        13,
+        'coral',
+        '临近迎接 · 密切守护',
+        '定时数胎动、左侧卧位缓解腰背压力，提前准备待产包并按时产检监护。',
+        currentKey === 't3'
+      )
+    ];
+  }
+
+  private static computeDeviations(
+    stats: CycleStats,
+    normalized: PeriodRecord[],
+    logs: DailyLog[],
+    settings: UserSettings,
+    today: string
+  ): CycleDeviationItem[] {
+    const list: CycleDeviationItem[] = [];
+    if (settings.mode === TrackingMode.PREGNANCY) {
+      return list;
+    }
+    const occurred: PeriodRecord[] = CycleEngine.filterOccurredPeriods(normalized, today);
+    if (occurred.length === 0) {
+      return list;
+    }
+
+    const recentStartIdx: number = occurred.length > 6 ? occurred.length - 6 : 0;
+    let prolongedCount: number = 0;
+    let shortCycleCount: number = 0;
+    let longCycleCount: number = 0;
+    let shortLutealCount: number = 0;
+    const validRecentCycles: number[] = [];
+
+    for (let i = recentStartIdx; i < occurred.length; i++) {
+      const p: PeriodRecord = occurred[i];
+      const pLen: number = DateUtil.diffDays(p.startDate, p.endDate) + 1;
+      if (pLen > 7) {
+        prolongedCount++;
+      }
+      if (i + 1 < occurred.length) {
+        const nextP: PeriodRecord = occurred[i + 1];
+        const gap: number = DateUtil.diffDays(p.startDate, nextP.startDate);
+        if (gap >= MIN_VALID_CYCLE && gap <= MAX_VALID_CYCLE) {
+          validRecentCycles.push(gap);
+          if (gap < 21) {
+            shortCycleCount++;
+          } else if (gap > 35) {
+            longCycleCount++;
+          }
+          const cPts: BbtPoint[] = CycleEngine.collectCycleBbtPoints(p.startDate, gap, logs);
+          const shift: BbtShiftResult = CycleEngine.detectBbtShift(cPts);
+          if (shift.detected) {
+            const actualLuteal: number = DateUtil.diffDays(shift.shiftDate, nextP.startDate);
+            if (actualLuteal >= 5 && actualLuteal < 10) {
+              shortLutealCount++;
+            }
+          }
+        }
+      }
+    }
+
+    if (prolongedCount > 0) {
+      list.push(new CycleDeviationItem(
+        'prolonged_period',
+        '经期偏长',
+        HealthCheckStatus.ATTENTION,
+        `近 ${occurred.length - recentStartIdx} 段中有 ${prolongedCount} 段持续超过 7 天，建议留意经量与乏力情况。`,
+        '参考范围 3~7 天'
+      ));
+    }
+    if (shortCycleCount > 0) {
+      list.push(new CycleDeviationItem(
+        'short_cycle',
+        '周期偏短',
+        HealthCheckStatus.ATTENTION,
+        `近期出现 ${shortCycleCount} 次不足 21 天的短周期，可能受压力、作息或黄体功能影响。`,
+        '参考范围 21~35 天'
+      ));
+    }
+    if (longCycleCount > 0) {
+      list.push(new CycleDeviationItem(
+        'long_cycle',
+        '周期偏长',
+        HealthCheckStatus.ATTENTION,
+        `近期出现 ${longCycleCount} 次超过 35 天的长周期，若连续出现建议携带报告线下咨询。`,
+        '参考范围 21~35 天'
+      ));
+    }
+    if (validRecentCycles.length >= 2) {
+      let minC: number = validRecentCycles[0];
+      let maxC: number = validRecentCycles[0];
+      for (let i = 1; i < validRecentCycles.length; i++) {
+        if (validRecentCycles[i] < minC) {
+          minC = validRecentCycles[i];
+        }
+        if (validRecentCycles[i] > maxC) {
+          maxC = validRecentCycles[i];
+        }
+      }
+      if (maxC - minC >= 8) {
+        list.push(new CycleDeviationItem(
+          'irregular_range',
+          '周期波动较大',
+          HealthCheckStatus.ATTENTION,
+          `近 ${validRecentCycles.length} 个完整周期最短 ${minC} 天、最长 ${maxC} 天（差值 ${maxC - minC} 天）。`,
+          '参考差值 ≤7 天'
+        ));
+      }
+    }
+    if (stats.spottingDaysLast90 > 0) {
+      list.push(new CycleDeviationItem(
+        'intermenstrual_spotting',
+        '非经期出血记录',
+        HealthCheckStatus.ATTENTION,
+        `近 90 天有 ${stats.spottingDaysLast90} 天在已记录经期外标注了经量或血色，可能为排卵期少量出血或经期尾声漏标。`,
+        '请结合实际核对'
+      ));
+    }
+    if (shortLutealCount > 0) {
+      list.push(new CycleDeviationItem(
+        'short_luteal',
+        '黄体期偏短提示',
+        HealthCheckStatus.ATTENTION,
+        `依据双相升温推算，有 ${shortLutealCount} 个完整周期升温至下次经期不足 10 天（备孕期可留意黄体支持）。`,
+        '参考通常 11~16 天'
+      ));
+    }
+    return list;
+  }
+
+  /**
+   * 生成适合妇科/生殖科就诊沟通的纯离线文本摘要报告（参考 Flo / Apple 健康报告结构）
+   */
+  static buildMedicalSummaryReport(
+    periods: PeriodRecord[],
+    logs: DailyLog[],
+    settings: UserSettings,
+    today: string
+  ): string {
+    const normalized: PeriodRecord[] = CycleEngine.normalizePeriods(periods);
+    const stats: CycleStats = CycleEngine.computeStats(normalized, logs, settings, today);
+    const summary: CycleSummary = CycleEngine.computeTodaySummary(normalized, logs, settings, today);
+    const modeName: string = settings.mode === TrackingMode.CONCEPTION
+      ? '科学备孕'
+      : (settings.mode === TrackingMode.PREGNANCY ? '好孕守护' : '经期守护');
+
+    const lines: string[] = [];
+    lines.push('【素月 PureMoon · 个人周期健康摘要报告】');
+    lines.push(`生成日期：${today}`);
+    lines.push(`当前模式：${modeName}`);
+    lines.push(`记录范围：${stats.earliestRecordDate.length > 0 ? stats.earliestRecordDate + ' 至 ' + today : '暂无记录'}（${normalized.length} 段经期 / ${stats.totalLoggedDays} 天日志）`);
+    lines.push('');
+
+    lines.push('一、核心周期指标');
+    if (settings.mode === TrackingMode.PREGNANCY) {
+      const lmpShow: string = DateUtil.isValidDateString(settings.pregnancyLmpDate)
+        ? settings.pregnancyLmpDate
+        : (normalized.length > 0 ? CycleEngine.findAnchorPeriod(normalized, today).startDate : '未设置');
+      lines.push(`- 末次经期（LMP）：${lmpShow}`);
+      lines.push(`- 当前孕周：孕 ${summary.gestationWeeks} 周 + ${summary.gestationDaysRemainder} 天（${summary.trimesterLabel}）`);
+      lines.push(`- 预计预产期：${summary.dueDate}`);
+    } else {
+      lines.push(`- 平均周期长度：${stats.averageCycleLength} 天（默认设定 ${settings.defaultCycleLength} 天）`);
+      lines.push(`- 周期波动范围：${stats.shortestCycle > 0 ? stats.shortestCycle + '~' + stats.longestCycle + ' 天' : '记录不足 2 个完整周期'}`);
+      lines.push(`- 平均经期持续：${stats.averagePeriodLength} 天（参考 3~7 天）`);
+      lines.push(`- 周期规律评估：${stats.regularityLabel}${stats.regularityScore > 0 ? '（节律分 ' + stats.regularityScore + '/100）' : ''}`);
+      lines.push(`- 末次经期开始：${normalized.length > 0 ? CycleEngine.findAnchorPeriod(normalized, today).startDate : '暂无'}`);
+      if (summary.nextPeriodDate.length > 0) {
+        lines.push(`- 预计下次经期：${summary.nextPeriodDate}`);
+      }
+      if (summary.nextOvulationDate.length > 0) {
+        const calTag: string = summary.calibratedByLh
+          ? '（LH 强阳校准）'
+          : (summary.calibratedByBbt ? '（BBT 升温校准）' : '（周期推算）');
+        lines.push(`- 本周期预计排卵：${summary.nextOvulationDate}${calTag}`);
+      }
+      if (stats.bbtCoverline > 0) {
+        lines.push(`- 双相体温覆盖线：${stats.bbtCoverline.toFixed(2)}℃（升温日 ${stats.bbtShiftDate}）`);
+      }
+    }
+    lines.push('');
+
+    lines.push('二、节律偏移与重点筛查（非诊断参考）');
+    if (stats.deviations.length === 0) {
+      lines.push('- 近期记录中未检测到明显周期长度、经期过长或非经期出血偏移。');
+    } else {
+      for (let i = 0; i < stats.deviations.length; i++) {
+        lines.push(`- ${stats.deviations[i].title}：${stats.deviations[i].detail}`);
+      }
+    }
+    lines.push('');
+
+    lines.push('三、近 90 天经血与体感统计');
+    lines.push(`- 痛经记录天数：${stats.painDaysLast90} 天`);
+    lines.push(`- 非经期出血记录：${stats.spottingDaysLast90} 天`);
+    lines.push(`- 经血观察摘要：${stats.bloodDaysLogged > 0 ? stats.recentBloodSummary : '暂未记录经血颜色/性状'}`);
+    if (stats.symptomTop.length > 0) {
+      const symStrs: string[] = [];
+      for (let i = 0; i < stats.symptomTop.length; i++) {
+        const item: SymptomFrequencyItem = stats.symptomTop[i];
+        const phaseNote: string = item.dominantPhase.length > 0 ? `，多见于${item.dominantPhase} ${item.phaseRatioPercent}%` : '';
+        symStrs.push(`${item.label}（${item.count}次${phaseNote}）`);
+      }
+      lines.push(`- 高频体感 Top 5：${symStrs.join('、')}`);
+    } else {
+      lines.push('- 高频体感 Top 5：暂无记录');
+    }
+    lines.push('');
+
+    lines.push('四、近 14 天习惯摘要');
+    lines.push(`- 叶酸打卡：${stats.habits.folicDaysLast14} / 14 天`);
+    lines.push(`- 日均饮水：${stats.habits.waterDaysLogged > 0 ? stats.habits.avgWaterCups + ' 杯（已记 ' + stats.habits.waterDaysLogged + ' 天）' : '暂无记录'}`);
+    lines.push(`- 最新体重：${stats.habits.latestWeightKg >= 30.0 ? stats.habits.latestWeightKg.toFixed(1) + ' kg' : '暂无记录'}`);
+    lines.push('');
+
+    lines.push('五、近期经期起止明细（最多展示 6 段）');
+    if (stats.history.length === 0) {
+      lines.push('- 暂无经期记录');
+    } else {
+      const showCount: number = Math.min(6, stats.history.length);
+      for (let i = 0; i < showCount; i++) {
+        const h: CycleHistoryItem = stats.history[i];
+        const cText: string = h.cycleLength > 0 ? `周期 ${h.cycleLength} 天` : '当前周期';
+        lines.push(`- ${h.startDate} 至 ${h.endDate}（经期 ${h.periodLength} 天，${cText}）`);
+      }
+    }
+    lines.push('');
+    lines.push('免责声明：以上内容仅依据本机记录自动汇总，用于个人就诊沟通参考，不构成任何医疗诊断或避孕依据。');
+    return lines.join('\n');
+  }
+
+  /**
+   * 导出兼容 Excel/WPS 的 UTF-8 BOM CSV 明细表（含防公式注入转义）
+   */
+  static buildCsvExport(periods: PeriodRecord[], logs: DailyLog[]): string {
+    const normalized: PeriodRecord[] = CycleEngine.normalizePeriods(periods);
+    const logMap: Map<string, DailyLog> = new Map<string, DailyLog>();
+    const dateSet: Set<string> = new Set<string>();
+
+    for (let i = 0; i < logs.length; i++) {
+      if (DateUtil.isValidDateString(logs[i].date)) {
+        logMap.set(logs[i].date, logs[i]);
+        dateSet.add(logs[i].date);
+      }
+    }
+    for (let i = 0; i < normalized.length; i++) {
+      const p: PeriodRecord = normalized[i];
+      const span: number = Math.min(400, Math.max(0, DateUtil.diffDays(p.startDate, p.endDate)));
+      for (let d = 0; d <= span; d++) {
+        dateSet.add(DateUtil.addDays(p.startDate, d));
+      }
+    }
+
+    const dates: string[] = [];
+    dateSet.forEach((d: string) => {
+      dates.push(d);
+    });
+    dates.sort((a: string, b: string): number => DateUtil.compareDates(a, b));
+
+    const rows: string[] = [];
+    rows.push('日期,是否经期,经量,痛经,经血颜色,经血性状,基础体温(℃),排卵试纸,宫颈黏液,同房记录,饮水(杯),叶酸打卡,体重(kg),情绪,体感症状,备注');
+
+    for (let i = 0; i < dates.length; i++) {
+      const d: string = dates[i];
+      const inPeriod: boolean = CycleEngine.isDateInPeriods(d, normalized);
+      const log: DailyLog | undefined = logMap.get(d);
+      const cells: string[] = [
+        d,
+        inPeriod ? '是' : '否',
+        log !== undefined ? LogLabelHelper.flowLabel(log.flowLevel) : '',
+        log !== undefined ? LogLabelHelper.painLabel(log.painLevel) : '',
+        log !== undefined ? BloodMetaHelper.colorLabel(log.bloodColor) : '',
+        log !== undefined ? BloodMetaHelper.textureLabel(log.bloodTexture) : '',
+        log !== undefined && log.bbtTemp >= 35.0 ? log.bbtTemp.toFixed(2) : '',
+        log !== undefined ? LogLabelHelper.lhLabel(log.lhResult, false) : '',
+        log !== undefined ? LogLabelHelper.mucusLabel(log.mucus) : '',
+        log !== undefined ? LogLabelHelper.intimacyLabel(log.intimacy) : '',
+        log !== undefined && log.waterCups > 0 ? String(log.waterCups) : '',
+        log !== undefined && log.folicAcidTaken ? '已服' : '',
+        log !== undefined && log.weightKg >= 30.0 ? log.weightKg.toFixed(1) : '',
+        log !== undefined ? LogLabelHelper.moodLabel(log.mood) : '',
+        log !== undefined ? LogLabelHelper.symptomNames(log.symptoms) : '',
+        log !== undefined ? log.note.replace(/\r?\n/g, ' ') : ''
+      ];
+      const escaped: string[] = [];
+      for (let c = 0; c < cells.length; c++) {
+        escaped.push(CycleEngine.escapeCsvCell(cells[c]));
+      }
+      rows.push(escaped.join(','));
+    }
+
+    return '\uFEFF' + rows.join('\n');
+  }
+
+  private static escapeCsvCell(raw: string): string {
+    let val: string = raw;
+    if (val.length > 0) {
+      const first: string = val.charAt(0);
+      if (first === '=' || first === '+' || first === '-' || first === '@' || first === '\t' || first === '\r') {
+        val = "'" + val;
+      }
+    }
+    if (val.indexOf(',') >= 0 || val.indexOf('"') >= 0 || val.indexOf('\n') >= 0 || val.indexOf('\r') >= 0) {
+      return '"' + val.replace(/"/g, '""') + '"';
+    }
+    return val;
   }
 
   private static clamp(val: number, min: number, max: number): number {

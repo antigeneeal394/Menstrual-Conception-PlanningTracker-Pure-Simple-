@@ -1682,6 +1682,107 @@ test('四轮收尾深查回归：UTF-8 代理对/孤立代理 SHA-256、生物�
   assert.equal((formSrc.match(/await repo\.safeReloadFromStorage\(\);/g) || []).length, 2, 'CycleFormAbility 两处重载须使用 safeReloadFromStorage');
 });
 
+test('行业对标功能与页面升级：Clue 节律条、Apple 偏移筛查、Bearable 症状阶段聚集、Flo 就诊摘要与安全 CSV 导出', () => {
+  const settings = new UserSettings(TrackingMode.CONCEPTION, 28, 5, 14);
+  const periods = [
+    new PeriodRecord('p1', '2026-09-01', '2026-09-09'), // 9 天（>7 偏长）
+    new PeriodRecord('p2', '2026-09-20', '2026-09-24'), // 间隔 19 天（<21 偏短）
+    new PeriodRecord('p3', '2026-10-28', '2026-11-01'), // 间隔 38 天（>35 偏长），波动差 19 天
+    new PeriodRecord('p4', '2026-11-25', '2026-11-29')
+  ];
+  const shortLutealLogs = [
+    // 11-25 周期内的 BBT 升温日 12-08 -> 若下一经期为 12-16（8 天后）则触发黄体期偏短提示
+    new DailyLog('2026-11-26', 3, 2, ['cramps'], 'tired', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '=SUM(A1), "quoted"'),
+    new DailyLog('2026-11-27', 2, 1, ['cramps']),
+    new DailyLog('2026-12-10', 1, 0, [], '', IntimacyType.NONE, 0, LhTestResult.NONE, MucusType.NONE, '', 0, 0, false, 0, BloodColor.LIGHT_PINK)
+  ];
+
+  // 1. Clue 周期节律条（4 阶段权重大于 0 且总和等于周期长度）+ 备孕时机建议
+  const sum = CycleEngine.computeTodaySummary(periods, shortLutealLogs, settings, '2026-12-09');
+  assert.equal(sum.phaseSegments.length, 4);
+  const weightSum = sum.phaseSegments.reduce((acc, s) => acc + s.weight, 0);
+  assert.equal(weightSum, sum.cycleLength, '节律条各阶段权重之和须等于周期长度');
+  assert.ok(sum.phaseSegments.some(s => s.isCurrent), '必须恰有当前高亮阶段');
+  assert.ok(sum.fertilityAdvice.length > 0, '备孕模式须提供精准时机指引');
+
+  // 非备孕模式不应展示备孕建议文案
+  const periodSum = CycleEngine.computeTodaySummary(periods, shortLutealLogs, new UserSettings(TrackingMode.PERIOD, 28, 5, 14), '2026-12-09');
+  assert.equal(periodSum.fertilityAdvice, '');
+
+  // 好孕模式展示孕早/中/晚 3 阶段且关闭节律偏移告警
+  const pregSettings = new UserSettings(TrackingMode.PREGNANCY, 28, 5, 14);
+  pregSettings.pregnancyLmpDate = '2026-10-10';
+  const pregSum = CycleEngine.computeTodaySummary(periods, shortLutealLogs, pregSettings, '2026-12-15');
+  assert.equal(pregSum.phaseSegments.length, 3);
+  assert.equal(pregSum.phaseSegments[0].isCurrent, true);
+  assert.equal(CycleEngine.computeStats(periods, shortLutealLogs, pregSettings, '2026-12-15').deviations.length, 0);
+
+  // 2. Apple 节律偏移筛查（经期偏长 / 周期偏短 / 周期偏长 / 波动较大 / 非经期出血 / 黄体期偏短）
+  const stats = CycleEngine.computeStats(periods, shortLutealLogs, settings, '2026-12-15');
+  const devCodes = new Set(stats.deviations.map(d => d.code));
+  assert.ok(devCodes.has('prolonged_period'), '应检出经期偏长');
+  assert.ok(devCodes.has('short_cycle'), '应检出周期偏短');
+  assert.ok(devCodes.has('long_cycle'), '应检出周期偏长');
+  assert.ok(devCodes.has('irregular_range'), '应检出周期波动较大');
+  assert.ok(devCodes.has('intermenstrual_spotting'), '应检出非经期出血');
+  assert.equal(stats.spottingDaysLast90, 1);
+  assert.equal(stats.painDaysLast90, 2);
+
+  // 单独验证基于 BBT 双相升温的黄体期偏短 (<10 天)
+  const lutPeriods = [
+    new PeriodRecord('lp1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('lp2', '2026-11-22', '2026-11-26')
+  ];
+  const lutTemps = [36.25, 36.26, 36.24, 36.27, 36.25, 36.26, 36.48, 36.52, 36.58];
+  const lutLogs = lutTemps.map((t, idx) => new DailyLog(DateUtil.addDays('2026-11-08', idx), 0, 0, [], '', IntimacyType.NONE, t));
+  // 升温日 2026-11-14 -> 距下一次 2026-11-22 仅 8 天 (<10)
+  const lutStats = CycleEngine.computeStats(lutPeriods, lutLogs, settings, '2026-11-28');
+  assert.ok(lutStats.deviations.some(d => d.code === 'short_luteal'), '实际黄体期仅 8 天时应触发黄体期偏短提示');
+
+  // 3. Bearable 症状与周期阶段聚集分析
+  assert.equal(stats.symptomTop[0].code, 'cramps');
+  assert.equal(stats.symptomTop[0].dominantPhase, '经期');
+  assert.equal(stats.symptomTop[0].phaseRatioPercent, 100);
+
+  // 4. Flo 就诊摘要报告 (TXT) 与防公式注入 CSV 导出
+  const report = CycleEngine.buildMedicalSummaryReport(periods, shortLutealLogs, settings, '2026-12-15');
+  assert.ok(report.includes('个人周期健康摘要报告'));
+  assert.ok(report.includes('非经期出血记录'));
+  assert.ok(report.includes('免责声明'));
+  assert.ok(report.includes('多见于经期 100%'));
+
+  const pregReport = CycleEngine.buildMedicalSummaryReport(
+    [new PeriodRecord('past', '2026-10-10', '2026-10-14'), new PeriodRecord('fut', '2026-12-28', '2027-01-01')],
+    [],
+    new UserSettings(TrackingMode.PREGNANCY, 28, 5, 14),
+    '2026-12-15'
+  );
+  assert.ok(pregReport.includes('末次经期（LMP）：2026-10-10'), '孕期报告 LMP 回退不得被未来经期污染');
+
+  const csv = CycleEngine.buildCsvExport(periods, shortLutealLogs);
+  assert.equal(csv.charCodeAt(0), 0xFEFF, 'CSV 须带 UTF-8 BOM 以兼容 Excel/WPS 中文打开');
+  assert.ok(csv.includes('"\'=SUM(A1), ""quoted"""'), 'CSV 须对公式前缀与双引号/逗号安全转义');
+
+  // 5. 月历 cell.painLevel 透传
+  const novCells = CycleEngine.buildMonthCalendar(2026, 11, periods, shortLutealLogs, settings, '2026-12-15');
+  assert.equal(novCells.find(c => c.date === '2026-11-26').painLevel, 2);
+
+  // 6. 新组件与主框架层级互斥静态守卫
+  const timelineSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CyclePhaseTimeline.ets'), 'utf8');
+  assert.ok(timelineSrc.includes('this.toneSoft(seg.toneKey)') && timelineSrc.includes('this.toneDeep(seg.toneKey)'), 'CyclePhaseTimeline 小字芯片须使用高对比 soft 底 + deep 字配色');
+  assert.equal(timelineSrc.includes('activeSegment()!'), false, 'CyclePhaseTimeline 不得保留非空断言 !');
+
+  const reportSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DoctorReportSheet.ets'), 'utf8');
+  assert.ok(reportSrc.includes('CopyOptions.LocalDevice') && reportSrc.includes('导出 CSV 文件'), 'DoctorReportSheet 须支持正文复制与 TXT/CSV 导出');
+
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(idxSrc.includes('pasteboard.MIMETYPE_TEXT_PLAIN') && idxSrc.includes('FileBackupService.exportTextFile('), 'Index 须使用原生零权限 pasteboard 与 DocumentViewPicker 导出');
+  assert.equal((idxSrc.match(/this\.showReportSheet = false;/g) || []).length >= 6, true, 'Index 锁屏/返回/切抽屉/切 PIN 均须关闭 showReportSheet 确保层级互斥');
+
+  const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
+  assert.ok(privSrc.includes('TXT 就诊摘要报告') && privSrc.includes('CSV 明细表格'), 'PrivacyStatementSheet 须同步披露 TXT/CSV 导出说明');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

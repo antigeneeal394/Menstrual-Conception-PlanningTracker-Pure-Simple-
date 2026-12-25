@@ -40,15 +40,17 @@ export class BackupImportReadResult {
  * 无需申请存储权限，直接拉起系统文件管理器导出/导入 JSON 备份。
  */
 export class FileBackupService {
-  static async exportJsonFile(
+  static async exportTextFile(
     context: common.UIAbilityContext,
-    jsonContent: string,
-    dateTag: string
+    textContent: string,
+    fileName: string,
+    fileSuffixChoices: string[],
+    successMessage: string
   ): Promise<BackupExportResult> {
     try {
       const saveOptions: picker.DocumentSaveOptions = new picker.DocumentSaveOptions();
-      saveOptions.newFileNames = [`PureMoon_Backup_${dateTag}.json`];
-      saveOptions.fileSuffixChoices = ['JSON|.json'];
+      saveOptions.newFileNames = [fileName];
+      saveOptions.fileSuffixChoices = fileSuffixChoices;
 
       const documentPicker: picker.DocumentViewPicker = new picker.DocumentViewPicker(context);
       const uris: string[] = await documentPicker.save(saveOptions);
@@ -62,18 +64,32 @@ export class FileBackupService {
         fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC
       );
       try {
-        fileIo.writeSync(file.fd, jsonContent);
+        fileIo.writeSync(file.fd, textContent);
       } finally {
         LocalFileUtil.safeClose(file);
       }
 
-      return new BackupExportResult(true, false, '备份已安全导出到本地文件', targetUri);
+      return new BackupExportResult(true, false, successMessage, targetUri);
     } catch (error) {
       const err: BusinessError = error as BusinessError;
       const msg: string = err.message !== undefined ? err.message : '请稍后重试';
       hilog.error(LOG_DOMAIN, LOG_TAG, 'Export failed: %{public}d %{public}s', err.code ?? -1, msg);
       return new BackupExportResult(false, false, `导出失败：${msg}`);
     }
+  }
+
+  static async exportJsonFile(
+    context: common.UIAbilityContext,
+    jsonContent: string,
+    dateTag: string
+  ): Promise<BackupExportResult> {
+    return FileBackupService.exportTextFile(
+      context,
+      jsonContent,
+      `PureMoon_Backup_${dateTag}.json`,
+      ['JSON|.json'],
+      '备份已安全导出到本地文件'
+    );
   }
 
   static async pickAndReadJsonFile(

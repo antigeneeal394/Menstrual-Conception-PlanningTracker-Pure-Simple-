@@ -28,9 +28,12 @@
 - **应用隐私锁**：支持 4 位 PIN 密码（纯本地 1000 轮加盐 SHA-256 校验，不保存明文）+ 鸿蒙原生 `@kit.UserAuthenticationKit` 指纹/面容解锁；切换后台再回到前台自动重锁。
 - **JSON 本地导入/导出备份**：通过 `@kit.CoreFileKit` 系统文件选择器零权限导出/恢复 JSON 备份，且导出时自动剥离本机 PIN 哈希。
 
-### 4. 周期健康自检报告与原生 Canvas 图表
-- **4 维周期健康自检报告 + 经血观察汇总**：从周期长度（21~35 天）、经期时长（3~7 天）、周期波动差值（≤7 天）、近 14 日养护习惯与近期经血观察给出清晰状态评估与建议。
-- **常见体感 Top 5 排行**：自动汇总历史高频症状与出现次数，直观掌握身体节律。
+### 4. 周期节律条、健康自检、偏移筛查、就诊报告与原生 Canvas 图表
+- **周期节律 / 孕期三阶段互动条**（参考 Clue Cycle Phase Insights）：首页按比例展示「经期 / 卵泡期 / 排卵窗 / 黄体期」（孕期模式切换为孕早/中/晚期），点击任意阶段即可查看能量与养护建议，备孕模式额外展示精准时机指引。
+- **日历月度速览微条**：切换月份时自动统计本月经期天数、同房次数、LH 阳性/强阳天数与痛经天数。
+- **4 维周期健康自检报告 + 节律偏移筛查**（参考 Apple Cycle Tracking）：自动评估周期长度（21~35 天）、经期时长（3~7 天）、周期波动差值（≤7 天），并筛查经期过长（>7 天）、周期过短/过长、相邻剧烈波动、近 90 天非经期出血与基于 BBT 的黄体期偏短提示（孕期模式自动静默）。
+- **常见体感 Top 5 与周期阶段聚集分析**（参考 Bearable）：自动识别症状高发阶段（如「多见于经期 80%」）。
+- **一键就诊摘要报告 (TXT) 与表格明细 (CSV) 离线导出**（参考 Flo / Apple 健康报告）：支持在「趋势 → 就诊报告」或「我的 → 备份与换机迁移」预览、一键复制或零权限导出，CSV 含 UTF-8 BOM 与防公式注入转义。
 - **周期趋势柱状图 & BBT 双相曲线**：原生 ArkUI Canvas 绘制近期周期波动、均值参考线、易孕带、双相升温覆盖线、LH 强阳与同房节点，实时响应主题与深浅模式切换。
 
 ### 5. 鸿蒙桌面万能卡片（FormExtensionAbility）
@@ -56,12 +59,12 @@
         │       ├── entryformability/     # CycleFormAbility（桌面万能卡片生命周期管理）
         │       ├── entrybackupability/   # PureMoonBackupAbility（手机克隆 + 系统整机云备份跨机迁移）
         │       ├── widget/pages/         # CycleWidgetCard（2×2 / 2×4 主题自适应卡片 UI）
-        │       ├── model/                # 严格 ArkTS 领域模型（含经血颜色/性状、主题配色模型）
+        │       ├── model/                # 严格 ArkTS 领域模型（含经血颜色/性状、节律阶段、偏移筛查与主题模型）
         │       ├── domain/               # DateUtil / CycleEngine / BackupCodec / PrivacyHash / SchemaMigrationPlan
         │       ├── data/                 # 加密 RDB 数据库 / Preferences / LocalFileUtil / FileBackupService / UpgradeSafetyService / AppRepository
         │       ├── service/              # ThemeRuntimeService / BiometricAuthService / WidgetSyncService
         │       ├── theme/                # AppTheme（5 套主题 × 浅/深色动态令牌注册表）
-        │       ├── components/           # CycleRingCard / MonthCalendarView / DailyRecordSheet / PrivacyStatementSheet / WidgetPreviewCard / 图表 / 隐私锁
+        │       ├── components/           # CycleRingCard / CyclePhaseTimeline / MonthCalendarView / DailyRecordSheet / DoctorReportSheet / PrivacyStatementSheet / WidgetPreviewCard / 图表 / 隐私锁
         │       └── pages/                # Index / TodayTab / CalendarTab / InsightsTab / SettingsTab
         └── ohosTest/ets/test/            # DevEco Studio Hypium 单元测试
 ```

@@ -1,4 +1,5 @@
 import {
+  CycleDeviationItem,
   CycleHistoryItem,
   CycleStats,
   HealthCheckItem,
@@ -55,6 +56,7 @@ export struct InsightsTab {
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
 
   onDeletePeriod: (periodId: string) => void = (_id: string) => {};
+  onOpenDoctorReport: () => void = () => {};
 
   private checkBadgeText(status: HealthCheckStatus): string {
     if (status === HealthCheckStatus.NORMAL) {
@@ -89,15 +91,33 @@ export struct InsightsTab {
   build() {
     Scroll() {
       Column({ space: AppMetrics.SECTION_GAP }) {
-        Row() {
-          Text('统计与趋势')
-            .fontSize(22)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.theme.inkPrimary)
-          Blank()
-          Text(`共 ${this.stats.history.length} 段记录`)
+        Row({ space: 8 }) {
+          Column({ space: 2 }) {
+            Text('统计与趋势')
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.theme.inkPrimary)
+            Text(`共 ${this.stats.history.length} 段经期 · ${this.stats.totalLoggedDays} 天日志`)
+              .fontSize(11)
+              .fontColor(this.theme.inkMuted)
+              .maxLines(1)
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Start)
+
+          Button('就诊报告 ›')
+            .height(34)
+            .padding({ left: 12, right: 12 })
             .fontSize(12)
-            .fontColor(this.theme.inkMuted)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.theme.coralDeep)
+            .backgroundColor(this.theme.coralSoft)
+            .border({ width: 1, color: this.theme.coral })
+            .borderRadius(AppMetrics.RADIUS_PILL)
+            .accessibilityText('打开就诊摘要报告与导出')
+            .onClick(() => {
+              this.onOpenDoctorReport();
+            })
         }
         .width('100%')
         .padding({ top: 6 })
@@ -224,6 +244,67 @@ export struct InsightsTab {
           .border({ width: 1, color: this.theme.borderLight })
         }
 
+        // Apple 健康灵感：节律偏移筛查（非诊断参考，孕期模式不提示）
+        if (this.mode !== TrackingMode.PREGNANCY && this.stats.history.length > 0) {
+          Column({ space: 8 }) {
+            Row({ space: 8 }) {
+              Text('节律偏移筛查')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+                .layoutWeight(1)
+              Text(this.stats.deviations.length === 0 ? '未见明显偏移' : `${this.stats.deviations.length} 项提醒`)
+                .fontSize(10)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.stats.deviations.length === 0 ? this.theme.sageDeep : this.theme.amber)
+                .backgroundColor(this.stats.deviations.length === 0 ? this.theme.sageSoft : this.theme.amberSoft)
+                .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+                .borderRadius(AppMetrics.RADIUS_PILL)
+            }
+            .width('100%')
+
+            if (this.stats.deviations.length === 0) {
+              Text('近 6 段记录中未检测到经期过长（>7天）、周期过短/过长（<21或>35天）、剧烈波动或非经期出血。')
+                .fontSize(12)
+                .fontColor(this.theme.inkSecondary)
+                .lineHeight(18)
+                .width('100%')
+            } else {
+              ForEach(this.stats.deviations, (dev: CycleDeviationItem) => {
+                Column({ space: 3 }) {
+                  Row({ space: 6 }) {
+                    Text(dev.title)
+                      .fontSize(13)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.theme.amber)
+                      .layoutWeight(1)
+                    if (dev.periodHint.length > 0) {
+                      Text(dev.periodHint)
+                        .fontSize(10)
+                        .fontColor(this.theme.inkMuted)
+                    }
+                  }
+                  .width('100%')
+                  Text(dev.detail)
+                    .fontSize(11)
+                    .fontColor(this.theme.inkPrimary)
+                    .lineHeight(17)
+                    .width('100%')
+                }
+                .width('100%')
+                .padding(10)
+                .backgroundColor(this.theme.amberSoft)
+                .borderRadius(AppMetrics.RADIUS_MD)
+              }, (dev: CycleDeviationItem) => `dev_${dev.code}_${dev.detail.length}_${this.theme.id}_${this.theme.isDark}`)
+            }
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(this.theme.bgCard)
+          .borderRadius(AppMetrics.RADIUS_LG)
+          .border({ width: 1, color: this.theme.borderLight })
+        }
+
         // 备孕模式优先展示 BBT + LH 曲线；经期模式优先展示周期长度趋势
         if (this.mode === TrackingMode.CONCEPTION) {
           BbtCurveChart({
@@ -247,7 +328,7 @@ export struct InsightsTab {
           })
         }
 
-        // 美柚经典：常见体感 Top 5 频率排行
+        // 美柚/Clue 经典：常见体感 Top 5 频率排行（含周期阶段聚集分析）
         Column({ space: 10 }) {
           Row() {
             Text('常见体感频率排行')
@@ -255,14 +336,14 @@ export struct InsightsTab {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
             Blank()
-            Text('Top 5')
+            Text('Top 5 · 阶段关联')
               .fontSize(11)
               .fontColor(this.theme.inkMuted)
           }
           .width('100%')
 
           if (this.stats.symptomTop.length === 0) {
-            Text('记录身体体感后，这里会自动统计最常出现的症状规律。')
+            Text('记录身体体感后，这里会自动统计最常出现的症状规律与高发周期阶段。')
               .fontSize(12)
               .fontColor(this.theme.inkMuted)
               .width('100%')
@@ -270,11 +351,20 @@ export struct InsightsTab {
           } else {
             ForEach(this.stats.symptomTop, (sym: SymptomFrequencyItem) => {
               Column({ space: 5 }) {
-                Row() {
+                Row({ space: 6 }) {
                   Text(sym.label)
                     .fontSize(12)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.theme.inkPrimary)
+                  if (sym.dominantPhase.length > 0) {
+                    Text(`多见于${sym.dominantPhase} ${sym.phaseRatioPercent}%`)
+                      .fontSize(10)
+                      .fontColor(this.theme.sageDeep)
+                      .backgroundColor(this.theme.sageSoft)
+                      .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+                      .borderRadius(AppMetrics.RADIUS_PILL)
+                      .maxLines(1)
+                  }
                   Blank()
                   Text(`${sym.count} 次`)
                     .fontSize(12)
@@ -290,7 +380,7 @@ export struct InsightsTab {
                   .backgroundColor(this.theme.bgSoft)
               }
               .width('100%')
-            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}_${sym.ratioPercent}_${this.theme.id}_${this.theme.isDark}`)
+            }, (sym: SymptomFrequencyItem) => `${sym.code}_${sym.count}_${sym.ratioPercent}_${sym.dominantPhase}_${this.theme.id}_${this.theme.isDark}`)
           }
         }
         .width('100%')
