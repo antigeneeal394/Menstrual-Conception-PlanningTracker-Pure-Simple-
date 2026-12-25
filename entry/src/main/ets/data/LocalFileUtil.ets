@@ -87,6 +87,7 @@ export class LocalFileUtil {
       if (file !== null) {
         LocalFileUtil.safeClose(file);
       }
+      LocalFileUtil.unlinkIfExists(tmpFilePath);
       throw new Error(`Failed to write UTF-8 file atomically: ${JSON.stringify(err)}`);
     }
   }

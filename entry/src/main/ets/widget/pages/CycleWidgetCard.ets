@@ -74,14 +74,17 @@ struct CycleWidgetCard {
 
         Row() {
           Text(this.cycleDayText)
+            .layoutWeight(1)
             .fontSize(10)
             .fontColor(this.inkMutedHex)
             .maxLines(1)
-          Blank()
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ right: 6 })
           Text('记一笔 ›')
             .fontSize(10)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.accentHex)
+            .maxLines(1)
         }
         .width('100%')
       }

@@ -217,7 +217,16 @@ export class SettingsStore {
       return null;
     }
     try {
-      return JSON.parse(raw) as WidgetSnapshot;
+      const parsed: WidgetSnapshot | null = JSON.parse(raw) as WidgetSnapshot | null;
+      if (
+        parsed === null ||
+        typeof parsed !== 'object' ||
+        typeof parsed.phaseTitle !== 'string' ||
+        typeof parsed.mainCountText !== 'string'
+      ) {
+        return null;
+      }
+      return parsed;
     } catch (_err) {
       return null;
     }

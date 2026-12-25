@@ -573,7 +573,7 @@ export struct MonthCalendarView {
                 this.onSelectDate(cell.date);
               })
             }, (cell: DayCalendarInfo) =>
-              `wkcard_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.conceptionRate}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+              `wkcard_${cell.date}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_${cell.isOvulation}_${cell.conceptionRate}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
             )
           }
           .padding({ left: 2, right: 2, top: 2, bottom: 4 })
@@ -657,7 +657,7 @@ export struct MonthCalendarView {
                 })
               }
             }, (cell: DayCalendarInfo) =>
-              `mcard_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+              `mcard_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
             )
           }
           .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
@@ -723,7 +723,7 @@ export struct MonthCalendarView {
                 })
               }
             }, (cell: DayCalendarInfo) =>
-              `classic_${cell.date}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+              `classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
             )
           }
           .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')

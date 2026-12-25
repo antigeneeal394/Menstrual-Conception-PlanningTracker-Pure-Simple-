@@ -1,3 +1,4 @@
+import { ConfigurationConstant } from '@kit.AbilityKit';
 import { BackupExtensionAbility, BundleVersion, fileIo } from '@kit.CoreFileKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
@@ -8,7 +9,6 @@ import { BackupCodec, BackupDecodeResult } from '../domain/BackupCodec';
 import { CycleEngine } from '../domain/CycleEngine';
 import { DateUtil } from '../domain/DateUtil';
 import {
-  ColorSchemeMode,
   CycleSummary,
   DailyLog,
   PeriodRecord,
@@ -136,7 +136,8 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
         restoredSettings,
         today
       );
-      const isDark: boolean = restoredSettings.colorSchemeMode === ColorSchemeMode.DARK;
+      const sysDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const isDark: boolean = ThemeRegistry.resolveEffectiveDark(restoredSettings.colorSchemeMode, sysDark);
       const palette: ThemePalette = ThemeRegistry.resolve(restoredSettings.themePalette, isDark);
       const widgetSnapshot: WidgetSnapshot = CycleEngine.buildWidgetSnapshot(summary, restoredSettings, palette);
       await settingsStore.saveWidgetSnapshot(widgetSnapshot);
@@ -193,5 +194,6 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
     const filesRoot: string = LocalFileUtil.trimTrailingSlash(this.context.filesDir);
     LocalFileUtil.unlinkIfExists(restoredPath);
     LocalFileUtil.unlinkIfExists(`${filesRoot}/${BACKUP_DIR_NAME}/${SNAPSHOT_FILE_NAME}`);
+    LocalFileUtil.unlinkIfExists(`${filesRoot}/${BACKUP_DIR_NAME}/${BACKUP_TMP_DIR_NAME}/${SNAPSHOT_FILE_NAME}.tmp`);
   }
 }

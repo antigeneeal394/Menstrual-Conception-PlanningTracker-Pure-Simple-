@@ -45,7 +45,9 @@ export default class EntryAbility extends UIAbility {
       if (savedSettings.privacyLockEnabled) {
         AppStorage.setOrCreate('appLocked', true);
       }
-      repo.syncWidgets(activePalette);
+      repo.syncWidgets(activePalette).catch(() => {
+        hilog.warn(LOG_DOMAIN, LOG_TAG, 'Initial widget sync failed');
+      });
     }).catch((err: Error) => {
       const msg: string = err.message !== undefined ? err.message : 'unknown';
       hilog.error(LOG_DOMAIN, LOG_TAG, 'Repository init failed: %{public}s', msg);
@@ -60,7 +62,9 @@ export default class EntryAbility extends UIAbility {
       const currentSettings: UserSettings = repo.isInitialized() ? repo.getSettings() : new UserSettings();
       const palette: ThemePalette = ThemeRuntimeService.updateSystemColorMode(newConfig.colorMode, currentSettings);
       if (repo.isInitialized()) {
-        repo.syncWidgets(palette);
+        repo.syncWidgets(palette).catch(() => {
+          hilog.warn(LOG_DOMAIN, LOG_TAG, 'Config-update widget sync failed');
+        });
       }
     }
   }

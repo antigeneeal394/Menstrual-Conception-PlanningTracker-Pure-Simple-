@@ -197,6 +197,9 @@ export struct DailyRecordSheet {
   }
 
   private handleSave(): void {
+    if (!DateUtil.isValidDateString(this.targetDate)) {
+      return;
+    }
     const nextLog: DailyLog = new DailyLog(
       this.targetDate,
       this.isPeriodDay ? this.flowLevel : 0,
@@ -223,7 +226,9 @@ export struct DailyRecordSheet {
       // 顶部标题栏
       Row({ space: 8 }) {
         Column({ space: 2 }) {
-          Text(DateUtil.formatShortChinese(this.targetDate) + ' · ' + DateUtil.weekdayLabel(this.targetDate))
+          Text(DateUtil.isValidDateString(this.targetDate)
+            ? DateUtil.formatShortChinese(this.targetDate) + ' · ' + DateUtil.weekdayLabel(this.targetDate)
+            : '每日记录')
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)

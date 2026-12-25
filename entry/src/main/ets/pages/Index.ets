@@ -146,6 +146,7 @@ struct Index {
   }
 
   onPageShow(): void {
+    this.biometricAvailable = BiometricAuthService.isBiometricAvailable();
     if (this.repo.isInitialized()) {
       const prevToday: string = this.today;
       const latestToday: string = DateUtil.todayString();
@@ -252,11 +253,14 @@ struct Index {
       next.mode = mode;
       if (mode === TrackingMode.PREGNANCY && next.pregnancyLmpDate.length === 0) {
         const periods: PeriodRecord[] = this.repo.getPeriods();
-        if (periods.length > 0) {
-          next.pregnancyLmpDate = periods[periods.length - 1].startDate;
-        } else {
-          next.pregnancyLmpDate = DateUtil.addDays(this.today, -42);
+        let chosenLmp: string = '';
+        for (let i = periods.length - 1; i >= 0; i--) {
+          if (DateUtil.compareDates(periods[i].startDate, this.today) <= 0) {
+            chosenLmp = periods[i].startDate;
+            break;
+          }
         }
+        next.pregnancyLmpDate = chosenLmp.length > 0 ? chosenLmp : DateUtil.addDays(this.today, -42);
       }
       await this.repo.updateSettings(next);
       this.refreshViewState();
@@ -319,10 +323,10 @@ struct Index {
       const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
         next.colorSchemeMode !== this.settings.colorSchemeMode;
-      if (themeChanged) {
-        ThemeRuntimeService.applySettings(ctx, next, ctx.config.colorMode);
-      }
       await this.repo.updateSettings(next);
+      if (themeChanged) {
+        ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
+      }
       this.refreshViewState();
     } catch (_err) {
       this.showToast('设置保存失败，请稍后重试');
@@ -592,17 +596,25 @@ struct Index {
                 });
               },
               onStartPeriodOnSelected: () => {
+                const before: string = JSON.stringify(this.repo.getPeriods());
                 this.repo.startPeriod(this.selectedDate).then(() => {
+                  const changed: boolean = JSON.stringify(this.repo.getPeriods()) !== before;
                   this.refreshViewState();
-                  this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期开始`);
+                  this.showToast(changed
+                    ? `已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期开始`
+                    : '该日期已处于经期记录范围内');
                 }).catch(() => {
                   this.showToast('保存失败，请稍后重试');
                 });
               },
               onEndPeriodOnSelected: () => {
+                const before: string = JSON.stringify(this.repo.getPeriods());
                 this.repo.endPeriod(this.selectedDate).then(() => {
+                  const changed: boolean = JSON.stringify(this.repo.getPeriods()) !== before;
                   this.refreshViewState();
-                  this.showToast(`已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期结束`);
+                  this.showToast(changed
+                    ? `已标记 ${DateUtil.formatShortChinese(this.selectedDate)} 经期结束`
+                    : '未找到 14 天内可结束的经期开始记录');
                 }).catch(() => {
                   this.showToast('保存失败，请稍后重试');
                 });

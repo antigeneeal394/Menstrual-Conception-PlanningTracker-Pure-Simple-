@@ -75,7 +75,7 @@ struct ParamStepperRow {
           .maxLines(1)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.theme.inkPrimary)
-          .width(56)
+          .width(64)
           .textAlign(TextAlign.Center)
 
         Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -396,6 +396,9 @@ export struct SettingsTab {
             Toggle({ type: ToggleType.Switch, isOn: this.settings.showFertileInPeriodMode })
               .selectedColor(this.theme.sage)
               .onChange((isOn: boolean) => {
+                if (isOn === this.settings.showFertileInPeriodMode) {
+                  return;
+                }
                 const next: UserSettings = this.settings.clone();
                 next.showFertileInPeriodMode = isOn;
                 this.onUpdateSettings(next);
@@ -445,6 +448,9 @@ export struct SettingsTab {
             Toggle({ type: ToggleType.Switch, isOn: this.settings.ovulationReminderEnabled })
               .selectedColor(this.theme.sage)
               .onChange((isOn: boolean) => {
+                if (isOn === this.settings.ovulationReminderEnabled) {
+                  return;
+                }
                 const next: UserSettings = this.settings.clone();
                 next.ovulationReminderEnabled = isOn;
                 this.onUpdateSettings(next);
@@ -471,6 +477,9 @@ export struct SettingsTab {
             Toggle({ type: ToggleType.Switch, isOn: this.settings.folicReminderEnabled })
               .selectedColor(this.theme.sage)
               .onChange((isOn: boolean) => {
+                if (isOn === this.settings.folicReminderEnabled) {
+                  return;
+                }
                 const next: UserSettings = this.settings.clone();
                 next.folicReminderEnabled = isOn;
                 this.onUpdateSettings(next);
@@ -544,6 +553,9 @@ export struct SettingsTab {
                 .selectedColor(this.theme.sage)
                 .enabled(this.biometricAvailable)
                 .onChange((isOn: boolean) => {
+                  if (isOn === this.settings.biometricEnabled) {
+                    return;
+                  }
                   const next: UserSettings = this.settings.clone();
                   next.biometricEnabled = isOn;
                   this.onUpdateSettings(next);
@@ -571,6 +583,9 @@ export struct SettingsTab {
             Toggle({ type: ToggleType.Switch, isOn: this.settings.widgetPrivacyMask })
               .selectedColor(this.theme.coral)
               .onChange((isOn: boolean) => {
+                if (isOn === this.settings.widgetPrivacyMask) {
+                  return;
+                }
                 const next: UserSettings = this.settings.clone();
                 next.widgetPrivacyMask = isOn;
                 this.onUpdateSettings(next);

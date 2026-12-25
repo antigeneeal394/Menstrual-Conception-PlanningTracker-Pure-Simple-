@@ -118,7 +118,13 @@ export class CycleDatabase {
   }
 
   private async runVersionedMigrations(db: relationalStore.RdbStore): Promise<void> {
-    const currentVersion: number = db.version;
+    let currentVersion: number = 0;
+    try {
+      currentVersion = db.version;
+    } catch (err) {
+      hilog.error(LOG_DOMAIN, LOG_TAG, 'Failed to read RDB schema version: %{public}s', JSON.stringify(err));
+      throw new Error('Failed to read database schema version');
+    }
 
     // 降级保护：高版本库被旧版打开时绝不删表重建，保持非破坏性兼容读取
     if (SchemaMigrationPlan.isDowngrade(currentVersion, CURRENT_DB_SCHEMA_VERSION)) {
@@ -581,8 +587,18 @@ export class CycleDatabase {
 
   private parseStringArray(raw: string): string[] {
     try {
-      const parsed: string[] = JSON.parse(raw) as string[];
-      return Array.isArray(parsed) ? parsed : [];
+      const parsed: Object = JSON.parse(raw) as Object;
+      if (!Array.isArray(parsed)) {
+        return [];
+      }
+      const out: string[] = [];
+      for (let i = 0; i < parsed.length; i++) {
+        const item: Object = parsed[i] as Object;
+        if (typeof item === 'string' && item.length > 0) {
+          out.push(item);
+        }
+      }
+      return out;
     } catch (_err) {
       return [];
     }

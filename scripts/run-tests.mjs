@@ -1358,6 +1358,81 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
   }
 });
 
+test('全工程深度审计回归防线：边界值、异常隔离、ForEach键、生命周期与状态一致性', () => {
+  // 1. DateUtil.weekdayLabel 非法/空日期返回空串而非 undefined
+  assert.equal(DateUtil.weekdayLabel(''), '');
+  assert.equal(DateUtil.weekdayLabel('2026-02-29'), '');
+  assert.equal(DateUtil.weekdayLabel('2026-12-25'), '周五');
+
+  // 2. computeWeightedCycleLength 缺省回退范围与设置一致（20..60，不被截断为 21..45）
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 20), 20);
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 50), 50);
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 60), 60);
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 75), 60);
+  assert.equal(CycleEngine.computeWeightedCycleLength([], 10), 20);
+
+  // 3. 预计经期当日（daysUntilNextPeriod === 0）同样触发提醒横幅
+  const periodsDue = [
+    new PeriodRecord('1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('2', '2026-11-29', '2026-12-03')
+  ];
+  const sDue = CycleEngine.computeTodaySummary(periodsDue, [], new UserSettings(TrackingMode.PERIOD, 28, 5, 14), '2026-12-27');
+  assert.equal(sDue.daysUntilNextPeriod, 0);
+  assert.ok(sDue.reminderBannerText.includes('经期今日提醒'));
+
+  // 4. Schema SQL 标准单引号与数据层/扩展能力健壮性守卫
+  const migSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/SchemaMigrationPlan.ets'), 'utf8');
+  assert.equal(/DEFAULT\s+"/.test(migSrc), false, 'SQLite DEFAULT 字符串须使用标准单引号而非双引号');
+
+  const localUtilSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/LocalFileUtil.ets'), 'utf8');
+  assert.ok(localUtilSrc.includes('LocalFileUtil.unlinkIfExists(tmpFilePath)'), 'writeUtf8Atomically 异常时须清理 tmp 文件');
+
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoSrc.includes('Widget sync skipped after storage commit'), 'AppRepository.syncWidgets 须隔离异常避免误报保存失败');
+
+  const storeSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/SettingsStore.ets'), 'utf8');
+  assert.ok(storeSrc.includes("typeof parsed.phaseTitle !== 'string'"), 'loadCachedWidgetSnapshot 须校验 JSON 结构');
+
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  assert.ok(dbSrc.includes('Failed to read RDB schema version'), 'CycleDatabase.runVersionedMigrations 须捕获 db.version 读取异常');
+  assert.ok(dbSrc.includes("typeof item === 'string'"), 'parseStringArray 须过滤非字符串元素');
+
+  const abilitySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  assert.equal((abilitySrc.match(/repo\.syncWidgets\([^)]*\)\.catch\(/g) || []).length, 2, 'EntryAbility 两处 syncWidgets 须附带 catch');
+
+  const backupSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entrybackupability/PureMoonBackupAbility.ets'), 'utf8');
+  assert.ok(backupSrc.includes('ThemeRegistry.resolveEffectiveDark(restoredSettings.colorSchemeMode, sysDark)'), 'onRestoreEx 应跟随目标设备系统深浅模式');
+  assert.ok(backupSrc.includes('${BACKUP_TMP_DIR_NAME}/${SNAPSHOT_FILE_NAME}.tmp'), 'cleanupSnapshotFiles 应一并清理残留 tmp 快照');
+
+  const widgetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/widget/pages/CycleWidgetCard.ets'), 'utf8');
+  assert.ok(widgetSrc.includes('.layoutWeight(1)') && widgetSrc.includes('TextOverflow.Ellipsis'), 'CycleWidgetCard 底部文案须防大字号溢出');
+
+  const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  assert.ok(calViewSrc.includes('mcard_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_'), 'MONTH_CARDS ForEach key 须包含 inCurrentMonth 与 isToday');
+  assert.ok(calViewSrc.includes('classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_'), 'CLASSIC ForEach key 须包含 inCurrentMonth 与 isToday');
+  assert.ok(calViewSrc.includes('wkcard_${cell.date}_${cell.isToday}_') && calViewSrc.includes('${cell.isPeakFertile}_'), 'WEEK_CARDS ForEach key 须包含 isToday 与 isPeakFertile');
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes('aboutToDisappear()') && lockSrc.includes('if (ok && this.isActive)'), 'PrivacyLockOverlay 须防范销毁后异步生物识别回调');
+
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(idxSrc.includes('this.biometricAvailable = BiometricAuthService.isBiometricAvailable();') && idxSrc.includes('onPageShow()'), 'Index.onPageShow 须刷新生物识别可用态');
+  assert.ok(idxSrc.includes('该日期已处于经期记录范围内') && idxSrc.includes('未找到 14 天内可结束的经期开始记录'), 'Index 起止经期按钮须识别无变化场景并如实提示');
+
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  assert.ok(todaySrc.includes('LogLabelHelper.painLabel(this.todayLog.painLevel)') && todaySrc.includes('this.todayLog.painLevel > 0'), 'TodayTab 经血与体感汇总卡须包含痛经状态');
+  assert.ok(todaySrc.includes('this.settings.mode === TrackingMode.CONCEPTION && this.summary.dpo > 0'), 'TodayTab 仅在备孕模式展示 DPO 文案');
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('LogLabelHelper.symptomNames(this.selectedLog.symptoms).length > 0'), 'CalendarTab 须避免未知体感码渲染空行');
+
+  const insSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  assert.ok(insSrc.includes('近 90 天 ${this.stats.bloodDaysLogged} 天'), 'InsightsTab 经血观察计数文案须与 90 天口径一致');
+
+  const setSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  assert.equal((setSrc.match(/if \(isOn === this\.settings\./g) || []).length, 5, 'SettingsTab 全部 5 个 Toggle.onChange 须具备同值防重入守卫');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

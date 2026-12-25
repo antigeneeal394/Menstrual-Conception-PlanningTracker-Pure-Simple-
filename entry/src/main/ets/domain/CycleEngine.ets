@@ -207,7 +207,7 @@ export class CycleEngine {
       }
     }
     if (validLengths.length === 0) {
-      return CycleEngine.clamp(Math.round(fallback), 21, 45);
+      return CycleEngine.clamp(Math.round(fallback), 20, 60);
     }
     const recent: number[] = validLengths.length > 6
       ? validLengths.slice(validLengths.length - 6)
@@ -1182,8 +1182,10 @@ export class CycleEngine {
 
     // 2. 离线贴心提醒横幅（遵循用户偏好开关，零联网无弹窗骚扰）
     const reminderDays: number = CycleEngine.clamp(settings.periodReminderDays, 0, 5);
-    if (reminderDays > 0 && !summary.isInPeriod && summary.daysUntilNextPeriod > 0 && summary.daysUntilNextPeriod <= reminderDays) {
-      summary.reminderBannerText = `经期提前提醒：预计 ${summary.daysUntilNextPeriod} 天后迎来经期，记得备好卫生用品与暖贴`;
+    if (reminderDays > 0 && !summary.isInPeriod && summary.daysUntilNextPeriod >= 0 && summary.daysUntilNextPeriod <= reminderDays) {
+      summary.reminderBannerText = summary.daysUntilNextPeriod === 0
+        ? '经期今日提醒：预计今日迎来经期，记得备好卫生用品与暖贴'
+        : `经期提前提醒：预计 ${summary.daysUntilNextPeriod} 天后迎来经期，记得备好卫生用品与暖贴`;
     } else if (
       settings.mode === TrackingMode.CONCEPTION &&
       settings.ovulationReminderEnabled &&

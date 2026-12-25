@@ -36,10 +36,17 @@ export struct PrivacyLockOverlay {
   @State firstPin: string = '';
   @State errorTip: string = '';
 
+  private isActive: boolean = true;
+
   aboutToAppear(): void {
+    this.isActive = true;
     if (this.mode === PinOverlayMode.UNLOCK && this.biometricEnabled) {
       this.triggerBiometric();
     }
+  }
+
+  aboutToDisappear(): void {
+    this.isActive = false;
   }
 
   private getTitle(): string {
@@ -67,7 +74,7 @@ export struct PrivacyLockOverlay {
 
   private async triggerBiometric(): Promise<void> {
     const ok: boolean = await BiometricAuthService.authenticate('验证指纹或面容以解锁素月');
-    if (ok) {
+    if (ok && this.isActive) {
       this.onUnlocked();
     }
   }

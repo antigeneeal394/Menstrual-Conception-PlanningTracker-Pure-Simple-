@@ -48,10 +48,12 @@ export struct WidgetPreviewCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
 
           Text(this.snapshot.cycleDayText)
+            .width('100%')
             .fontSize(10)
             .fontColor(this.snapshot.inkSecondaryHex)
             .margin({ top: 3 })
             .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
 
           Progress({ value: this.snapshot.progressPercent, total: 100, type: ProgressType.Linear })
             .width('100%')

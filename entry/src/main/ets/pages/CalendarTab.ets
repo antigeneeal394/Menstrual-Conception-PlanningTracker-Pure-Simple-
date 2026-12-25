@@ -226,11 +226,15 @@ export struct CalendarTab {
           Row({ space: 10 }) {
             Column({ space: 4 }) {
               Row({ space: 8 }) {
-                Text(DateUtil.formatShortChinese(this.selectedDate) + ' ' + DateUtil.weekdayLabel(this.selectedDate))
+                Text(DateUtil.isValidDateString(this.selectedDate)
+                  ? DateUtil.formatShortChinese(this.selectedDate) + ' ' + DateUtil.weekdayLabel(this.selectedDate)
+                  : '--')
                   .fontSize(16)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .flexShrink(1)
 
                 Text(this.phaseTagText(this.findSelectedCell()))
                   .fontSize(11)
@@ -241,6 +245,7 @@ export struct CalendarTab {
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .maxLines(1)
               }
+              .width('100%')
               Row({ space: 8 }) {
                 Text(this.selectedDate)
                   .fontSize(11)
@@ -391,7 +396,7 @@ export struct CalendarTab {
                   accent: this.theme.inkPrimary
                 })
               }
-              if (this.selectedLog.symptoms.length > 0) {
+              if (LogLabelHelper.symptomNames(this.selectedLog.symptoms).length > 0) {
                 DayDetailRow({
                   label: '身体体感',
                   value: LogLabelHelper.symptomNames(this.selectedLog.symptoms),
@@ -409,6 +414,7 @@ export struct CalendarTab {
                 Text(`备注：${this.selectedLog.note}`)
                   .fontSize(12)
                   .fontColor(this.theme.inkSecondary)
+                  .lineHeight(18)
                   .width('100%')
                   .padding({ top: 6 })
               }

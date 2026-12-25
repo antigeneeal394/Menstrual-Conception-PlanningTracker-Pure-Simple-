@@ -365,10 +365,14 @@ export class AppRepository {
   }
 
   async syncWidgets(palette?: ThemePalette): Promise<void> {
-    const snapshot: WidgetSnapshot = this.getWidgetSnapshot(DateUtil.todayString(), palette);
-    await this.settingsStore.saveWidgetSnapshot(snapshot);
-    const formIds: string[] = await this.db.loadAllFormIds();
-    await WidgetSyncService.pushToForms(formIds, snapshot);
+    try {
+      const snapshot: WidgetSnapshot = this.getWidgetSnapshot(DateUtil.todayString(), palette);
+      await this.settingsStore.saveWidgetSnapshot(snapshot);
+      const formIds: string[] = await this.db.loadAllFormIds();
+      await WidgetSyncService.pushToForms(formIds, snapshot);
+    } catch (err) {
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'Widget sync skipped after storage commit: %{public}s', JSON.stringify(err));
+    }
   }
 
   private persistSafetySnapshot(): void {

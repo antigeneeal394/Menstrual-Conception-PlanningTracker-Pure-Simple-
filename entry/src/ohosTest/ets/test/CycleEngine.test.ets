@@ -187,5 +187,19 @@ export default function cycleEngineTest(): void {
         expect(decoded.payload.dailyLogs[0].bloodTexture).assertEqual(BloodTexture.SMALL_CLOTS);
       }
     });
+
+    it('handles_empty_weekday_cycle_fallback_bounds_and_same_day_reminder', 0, () => {
+      expect(DateUtil.weekdayLabel('')).assertEqual('');
+      expect(CycleEngine.computeWeightedCycleLength([], 20)).assertEqual(20);
+      expect(CycleEngine.computeWeightedCycleLength([], 50)).assertEqual(50);
+
+      const periods: PeriodRecord[] = [
+        new PeriodRecord('p1', '2026-11-01', '2026-11-05'),
+        new PeriodRecord('p2', '2026-11-29', '2026-12-03')
+      ];
+      const summary = CycleEngine.computeTodaySummary(periods, [], new UserSettings(TrackingMode.PERIOD, 28, 5, 14), '2026-12-27');
+      expect(summary.daysUntilNextPeriod).assertEqual(0);
+      expect(summary.reminderBannerText.indexOf('今日')).assertLarger(-1);
+    });
   });
 }

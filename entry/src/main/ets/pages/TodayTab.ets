@@ -94,6 +94,10 @@ export struct TodayTab {
     if (flowText.length > 0) {
       parts.push(`经量${flowText}`);
     }
+    const painText: string = LogLabelHelper.painLabel(this.todayLog.painLevel);
+    if (painText.length > 0) {
+      parts.push(painText);
+    }
     const bloodDesc: string = BloodMetaHelper.describe(this.todayLog.bloodColor, this.todayLog.bloodTexture);
     if (bloodDesc.length > 0) {
       parts.push(bloodDesc);
@@ -136,7 +140,9 @@ export struct TodayTab {
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
-            Text(DateUtil.formatShortChinese(this.summary.today) + ' · ' + DateUtil.weekdayLabel(this.summary.today))
+            Text(DateUtil.isValidDateString(this.summary.today)
+              ? DateUtil.formatShortChinese(this.summary.today) + ' · ' + DateUtil.weekdayLabel(this.summary.today)
+              : '--')
               .fontSize(12)
               .fontColor(this.theme.inkSecondary)
               .maxLines(1)
@@ -449,7 +455,7 @@ export struct TodayTab {
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.sageDeep)
-              Text(this.summary.dpo > 0
+              Text(this.settings.mode === TrackingMode.CONCEPTION && this.summary.dpo > 0
                 ? `当前排卵后 DPO ${this.summary.dpo}`
                 : (this.summary.daysUntilOvulation >= 0 ? `距离还有 ${this.summary.daysUntilOvulation} 天` : '本周期已过排卵'))
                 .fontSize(11)
@@ -653,6 +659,7 @@ export struct TodayTab {
               ? BloodMetaHelper.colorSwatch(this.todayLog.bloodColor)
               : this.theme.stone,
             hasValue: this.todayLog.flowLevel > 0 ||
+              this.todayLog.painLevel > 0 ||
               this.todayLog.bloodColor !== BloodColor.NONE ||
               this.todayLog.bloodTexture !== BloodTexture.NONE ||
               this.todayLog.symptoms.length > 0 ||

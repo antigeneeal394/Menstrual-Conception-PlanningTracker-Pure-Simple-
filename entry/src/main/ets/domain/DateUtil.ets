@@ -145,6 +145,9 @@ export class DateUtil {
   }
 
   static weekdayLabel(dateStr: string): string {
+    if (!DateUtil.isValidDateString(dateStr)) {
+      return '';
+    }
     const labels: string[] = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     return labels[DateUtil.weekdayMondayFirst(dateStr)];
   }

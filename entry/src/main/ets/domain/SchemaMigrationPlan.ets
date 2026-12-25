@@ -27,31 +27,31 @@ const SQL_CREATE_PERIODS: string =
   'start_date TEXT NOT NULL, ' +
   'end_date TEXT NOT NULL, ' +
   'is_confirmed_end INTEGER NOT NULL DEFAULT 1, ' +
-  'note TEXT DEFAULT "")';
+  "note TEXT DEFAULT '')";
 
 const SQL_CREATE_LOGS: string =
   'CREATE TABLE IF NOT EXISTS daily_logs (' +
   'date TEXT PRIMARY KEY, ' +
   'flow_level INTEGER NOT NULL DEFAULT 0, ' +
   'pain_level INTEGER NOT NULL DEFAULT 0, ' +
-  'symptoms TEXT DEFAULT "[]", ' +
-  'mood TEXT DEFAULT "", ' +
-  'intimacy TEXT DEFAULT "none", ' +
+  "symptoms TEXT DEFAULT '[]', " +
+  "mood TEXT DEFAULT '', " +
+  "intimacy TEXT DEFAULT 'none', " +
   'bbt_temp REAL NOT NULL DEFAULT 0, ' +
-  'lh_result TEXT DEFAULT "none", ' +
-  'mucus TEXT DEFAULT "none", ' +
-  'note TEXT DEFAULT "", ' +
+  "lh_result TEXT DEFAULT 'none', " +
+  "mucus TEXT DEFAULT 'none', " +
+  "note TEXT DEFAULT '', " +
   'updated_at INTEGER NOT NULL DEFAULT 0, ' +
   'water_cups INTEGER NOT NULL DEFAULT 0, ' +
   'folic_acid INTEGER NOT NULL DEFAULT 0, ' +
   'weight_kg REAL NOT NULL DEFAULT 0, ' +
-  'blood_color TEXT DEFAULT "none", ' +
-  'blood_texture TEXT DEFAULT "none")';
+  "blood_color TEXT DEFAULT 'none', " +
+  "blood_texture TEXT DEFAULT 'none')";
 
 const SQL_CREATE_FORMS: string =
   'CREATE TABLE IF NOT EXISTS widget_forms (' +
   'form_id TEXT PRIMARY KEY, ' +
-  'dimension TEXT DEFAULT "2*2", ' +
+  "dimension TEXT DEFAULT '2*2', " +
   'created_at INTEGER NOT NULL DEFAULT 0)';
 
 export const SQL_CREATE_MIGRATIONS: string =
@@ -144,12 +144,12 @@ const ALL_MIGRATION_STEPS: SchemaMigrationStep[] = [
       new ColumnMigrationSpec(
         TABLE_LOGS,
         'blood_color',
-        'ALTER TABLE daily_logs ADD COLUMN blood_color TEXT DEFAULT "none"'
+        "ALTER TABLE daily_logs ADD COLUMN blood_color TEXT DEFAULT 'none'"
       ),
       new ColumnMigrationSpec(
         TABLE_LOGS,
         'blood_texture',
-        'ALTER TABLE daily_logs ADD COLUMN blood_texture TEXT DEFAULT "none"'
+        "ALTER TABLE daily_logs ADD COLUMN blood_texture TEXT DEFAULT 'none'"
       )
     ],
     [
