@@ -127,7 +127,7 @@ export struct SettingsTab {
   private updateCycleParam(field: string, delta: number): void {
     const next: UserSettings = this.settings.clone();
     if (field === 'cycle') {
-      next.defaultCycleLength = Math.max(20, Math.min(45, next.defaultCycleLength + delta));
+      next.defaultCycleLength = Math.max(20, Math.min(60, next.defaultCycleLength + delta));
     } else if (field === 'period') {
       next.defaultPeriodLength = Math.max(2, Math.min(10, next.defaultPeriodLength + delta));
     } else if (field === 'luteal') {

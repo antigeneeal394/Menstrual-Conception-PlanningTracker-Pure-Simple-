@@ -909,6 +909,15 @@ export class LogLabelHelper {
     }
     return names.join('、');
   }
+
+  static moodLabel(mood: string, emptyText: string = ''): string {
+    for (let i = 0; i < MOOD_OPTIONS.length; i++) {
+      if (MOOD_OPTIONS[i].code === mood) {
+        return MOOD_OPTIONS[i].label;
+      }
+    }
+    return emptyText;
+  }
 }
 
 /**

@@ -412,55 +412,63 @@ struct Index {
   }
 
   private confirmClearAllData(): void {
-    this.getUIContext().showAlertDialog({
-      title: '清空全部本地记录？',
-      message: '此操作将永久删除本机所有经期与备孕日志，建议先导出 JSON 备份。',
-      autoCancel: true,
-      alignment: DialogAlignment.Center,
-      primaryButton: {
-        value: '取消',
-        fontColor: this.theme.inkSecondary,
-        action: () => {}
-      },
-      secondaryButton: {
-        value: '确认清空',
-        fontColor: this.theme.danger,
-        action: () => {
-          this.repo.clearAllData().then(() => {
-            this.refreshViewState();
-            this.showToast('全部本地记录已清空');
-          }).catch(() => {
-            this.showToast('清空失败，请稍后重试');
-          });
+    try {
+      this.getUIContext().showAlertDialog({
+        title: '清空全部本地记录？',
+        message: '此操作将永久删除本机所有经期与备孕日志，建议先导出 JSON 备份。',
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        primaryButton: {
+          value: '取消',
+          fontColor: this.theme.inkSecondary,
+          action: () => {}
+        },
+        secondaryButton: {
+          value: '确认清空',
+          fontColor: this.theme.danger,
+          action: () => {
+            this.repo.clearAllData().then(() => {
+              this.refreshViewState();
+              this.showToast('全部本地记录已清空');
+            }).catch(() => {
+              this.showToast('清空失败，请稍后重试');
+            });
+          }
         }
-      }
-    });
+      });
+    } catch (_err) {
+      this.showToast('弹窗打开失败，请稍后重试');
+    }
   }
 
   private confirmDeletePeriod(periodId: string): void {
-    this.getUIContext().showAlertDialog({
-      title: '删除该段经期记录？',
-      message: '删除后将自动重新计算周期与排卵预测。',
-      autoCancel: true,
-      alignment: DialogAlignment.Center,
-      primaryButton: {
-        value: '取消',
-        fontColor: this.theme.inkSecondary,
-        action: () => {}
-      },
-      secondaryButton: {
-        value: '删除',
-        fontColor: this.theme.danger,
-        action: () => {
-          this.repo.deletePeriodById(periodId).then(() => {
-            this.refreshViewState();
-            this.showToast('已删除该段记录');
-          }).catch(() => {
-            this.showToast('删除失败，请稍后重试');
-          });
+    try {
+      this.getUIContext().showAlertDialog({
+        title: '删除该段经期记录？',
+        message: '删除后将自动重新计算周期与排卵预测。',
+        autoCancel: true,
+        alignment: DialogAlignment.Center,
+        primaryButton: {
+          value: '取消',
+          fontColor: this.theme.inkSecondary,
+          action: () => {}
+        },
+        secondaryButton: {
+          value: '删除',
+          fontColor: this.theme.danger,
+          action: () => {
+            this.repo.deletePeriodById(periodId).then(() => {
+              this.refreshViewState();
+              this.showToast('已删除该段记录');
+            }).catch(() => {
+              this.showToast('删除失败，请稍后重试');
+            });
+          }
         }
-      }
-    });
+      });
+    } catch (_err) {
+      this.showToast('弹窗打开失败，请稍后重试');
+    }
   }
 
   @Builder

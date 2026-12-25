@@ -682,6 +682,9 @@ test('公共 EnumParsers 与 LogLabelHelper 统一解析与文案映射（防多
   assert.equal(LogLabelHelper.mucusLabel(MucusType.EGGWHITE), '蛋清拉丝');
   assert.equal(LogLabelHelper.intimacyLabel(IntimacyType.UNPROTECTED), '无措施 · 备孕');
   assert.equal(LogLabelHelper.symptomNames(['cramps', 'fatigue']), '小腹隐痛、容易疲倦');
+  assert.equal(LogLabelHelper.moodLabel('calm'), '平静');
+  assert.equal(LogLabelHelper.moodLabel('unknown'), '');
+  assert.equal(LogLabelHelper.moodLabel('unknown', '未记录'), '未记录');
 });
 
 test('全部 JSON / JSON5 配置文件语法正确（含深色资源与 backup_config）', () => {
@@ -1304,9 +1307,20 @@ test('上线打包门禁：零演示/调试代码、1024×1024 分层图标规�
   assert.ok(indexCode.includes('onBackPress(): boolean'), 'Index.ets 须实现 onBackPress 优雅关闭抽屉/设置锁遮罩');
   assert.ok(indexCode.includes('PrivacyStatementSheet') && indexCode.includes('showPrivacySheet'), 'Index.ets 须挂载应用内离线隐私声明抽屉');
   assert.ok(indexCode.includes('.zIndex(120)') && indexCode.includes('.zIndex(100)'), 'Index.ets Stack 内 PrivacyLockOverlay 须显式声明 sibling zIndex（解锁层高于设置层）');
+  assert.ok(indexCode.includes('try {\n      this.getUIContext().showAlertDialog({'), 'Index.ets showAlertDialog 须包裹在 try/catch 中避免异常崩溃');
+
+  const calTabMoodCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabMoodCode.includes('LogLabelHelper.moodLabel(this.selectedLog.mood)'), 'CalendarTab 须展示已保存的今日情绪记录');
+
+  const todayMoodCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  assert.ok(todayMoodCode.includes('LogLabelHelper.moodLabel(this.todayLog.mood)') && todayMoodCode.includes('LogLabelHelper.mucusLabel(this.todayLog.mucus)'), 'TodayTab 经血与体感汇总卡须包含情绪与宫颈黏液');
 
   const ringHitCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
   assert.ok(ringHitCode.includes('.hitTestBehavior(HitTestMode.None)'), 'CycleRingCard 装饰性 Canvas 须标记 HitTestMode.None 避免吞噬点击事件');
+
+  assert.ok(settingsCode.includes('Math.min(60, next.defaultCycleLength + delta)'), 'SettingsTab 默认周期长度上限须与 SettingsStore/BackupCodec 保持一致（60 天）');
+  const lockOverlayCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockOverlayCode.includes('关闭后将不再需要密码保护'), 'PrivacyLockOverlay DISABLE 模式须展示专属副标题而非解锁文案');
 
   const privacySheetCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
   assert.ok(privacySheetCode.includes('ohos.permission.ACCESS_BIOMETRIC') && privacySheetCode.includes('不构成任何医疗诊断'), 'PrivacyStatementSheet 须清晰披露权限用途与非医疗免责声明');

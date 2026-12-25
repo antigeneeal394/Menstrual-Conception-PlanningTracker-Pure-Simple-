@@ -398,6 +398,13 @@ export struct CalendarTab {
                   accent: this.theme.inkPrimary
                 })
               }
+              if (LogLabelHelper.moodLabel(this.selectedLog.mood).length > 0) {
+                DayDetailRow({
+                  label: '今日情绪',
+                  value: LogLabelHelper.moodLabel(this.selectedLog.mood),
+                  accent: this.theme.sageDeep
+                })
+              }
               if (this.selectedLog.note.length > 0) {
                 Text(`备注：${this.selectedLog.note}`)
                   .fontSize(12)

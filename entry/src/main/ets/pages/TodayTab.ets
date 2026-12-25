@@ -14,6 +14,7 @@ import {
   LevelChoiceOption,
   LhTestResult,
   LogLabelHelper,
+  MucusType,
   PAIN_LEVEL_OPTIONS,
   TrackingMode,
   UserSettings
@@ -99,6 +100,14 @@ export struct TodayTab {
     }
     if (this.todayLog.symptoms.length > 0) {
       parts.push(`${this.todayLog.symptoms.length}项体感`);
+    }
+    const mucusText: string = LogLabelHelper.mucusLabel(this.todayLog.mucus);
+    if (mucusText.length > 0) {
+      parts.push(mucusText);
+    }
+    const moodText: string = LogLabelHelper.moodLabel(this.todayLog.mood);
+    if (moodText.length > 0) {
+      parts.push(moodText);
     }
     if (this.todayLog.note.length > 0) {
       parts.push('有备注');
@@ -647,6 +656,8 @@ export struct TodayTab {
               this.todayLog.bloodColor !== BloodColor.NONE ||
               this.todayLog.bloodTexture !== BloodTexture.NONE ||
               this.todayLog.symptoms.length > 0 ||
+              this.todayLog.mucus !== MucusType.NONE ||
+              this.todayLog.mood.length > 0 ||
               this.todayLog.note.length > 0,
             onCardTap: this.onOpenTodaySheet
           })

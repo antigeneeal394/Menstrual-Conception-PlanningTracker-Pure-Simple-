@@ -59,6 +59,9 @@ export struct PrivacyLockOverlay {
     if (this.mode === PinOverlayMode.SETUP) {
       return '密码仅加盐哈希保存在本机，不会上传云端';
     }
+    if (this.mode === PinOverlayMode.DISABLE) {
+      return '关闭后将不再需要密码保护';
+    }
     return '请输入 4 位数字密码解锁';
   }
 
@@ -108,6 +111,7 @@ export struct PrivacyLockOverlay {
   }
 
   private onBackspace(): void {
+    this.errorTip = '';
     if (this.inputPin.length > 0) {
       this.inputPin = this.inputPin.substring(0, this.inputPin.length - 1);
     }
