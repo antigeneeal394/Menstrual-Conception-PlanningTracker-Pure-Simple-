@@ -49,7 +49,7 @@ export struct BbtCurveChart {
   private getTempPoints(): BbtPoint[] {
     const out: BbtPoint[] = [];
     for (let i = 0; i < this.points.length; i++) {
-      if (this.points[i].temp >= 35.0) {
+      if (this.points[i].temp >= 35.0 && this.points[i].temp <= 40.0) {
         out.push(this.points[i]);
       }
     }

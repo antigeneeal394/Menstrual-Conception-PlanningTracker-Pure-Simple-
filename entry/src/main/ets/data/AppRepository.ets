@@ -1,4 +1,5 @@
 import { common } from '@kit.AbilityKit';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import {
   BackupPayload,
@@ -324,9 +325,27 @@ export class AppRepository {
     });
   }
 
+  private generateSecurePinSalt(): string {
+    try {
+      const rand: cryptoFramework.Random = cryptoFramework.createRandom();
+      const blob: cryptoFramework.DataBlob = rand.generateRandomSync(16);
+      if (blob.data.length === 16) {
+        let hex: string = '';
+        for (let i = 0; i < blob.data.length; i++) {
+          const byteHex: string = (blob.data[i] & 0xff).toString(16);
+          hex += byteHex.length === 1 ? `0${byteHex}` : byteHex;
+        }
+        return hex;
+      }
+    } catch (_err) {
+      // 预览器等异常环境回退至纯 ArkTS 盐值生成
+    }
+    return PrivacyHash.generateSalt();
+  }
+
   async enablePinLock(pin: string): Promise<void> {
     return this.enqueueMutation<void>(async (): Promise<void> => {
-      const salt: string = PrivacyHash.generateSalt();
+      const salt: string = this.generateSecurePinSalt();
       const hash: string = PrivacyHash.hashPin(pin, salt);
       const next: UserSettings = this.settings.clone();
       next.privacyLockEnabled = true;
@@ -371,13 +390,20 @@ export class AppRepository {
       if (decoded.payload === null) {
         return new ImportOutcome(false, false, '备份数据结构异常');
       }
+      // 在串行队列内重新锁定本机最新隐私锁凭据，防止文件选择器挂起期间并发变更被旧快照覆盖
+      const restoredSettings: UserSettings = decoded.payload.settings.clone();
+      restoredSettings.privacyLockEnabled = this.settings.privacyLockEnabled;
+      restoredSettings.pinHash = this.settings.pinHash;
+      restoredSettings.pinSalt = this.settings.pinSalt;
+      restoredSettings.biometricEnabled = this.settings.biometricEnabled;
+
       // 覆盖前自动保留旧数据保护快照，且使用单事务原子写入两张表，落盘成功后再更新内存态
       if (this.appContext !== null) {
         UpgradeSafetyService.savePreOverwriteSnapshot(this.appContext, this.settings, this.periods, this.logs);
       }
       await this.db.replaceAllDataAtomically(decoded.payload.periods, decoded.payload.dailyLogs);
       try {
-        await this.settingsStore.saveSettings(decoded.payload.settings);
+        await this.settingsStore.saveSettings(restoredSettings);
       } catch (err) {
         // 若设置落盘失败，从存储重载确保内存态与数据库严格一致
         hilog.error(LOG_DOMAIN, LOG_TAG, 'importBackup failed saving settings: %{public}s', JSON.stringify(err));
@@ -388,7 +414,7 @@ export class AppRepository {
       this.periods = decoded.payload.periods;
       this.logs = decoded.payload.dailyLogs;
       this.rebuildLogMap();
-      this.settings = decoded.payload.settings;
+      this.settings = restoredSettings;
       this.persistSafetySnapshot();
       await this.syncWidgets();
 

@@ -216,6 +216,7 @@ struct Index {
   private openSheetForDate(date: string): void {
     this.showPrivacySheet = false;
     this.showReportSheet = false;
+    this.pinOverlayVisible = false;
     this.sheetDate = date;
     this.sheetInitialPeriod = this.repo.isRecordedPeriodDate(date);
     this.sheetInitialLog = this.repo.getLogForDate(date);
@@ -225,6 +226,7 @@ struct Index {
   private openPrivacyStatement(): void {
     this.showRecordSheet = false;
     this.showReportSheet = false;
+    this.pinOverlayVisible = false;
     this.showPrivacySheet = true;
   }
 

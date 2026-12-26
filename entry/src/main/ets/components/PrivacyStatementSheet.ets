@@ -16,7 +16,7 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
   },
   {
     title: '三、系统权限与调用说明',
-    body: '本应用仅声明 1 项系统权限：ohos.permission.ACCESS_BIOMETRIC（生物特征识别），且仅在您主动开启应用隐私锁并点击指纹/面容解锁时，交由鸿蒙系统原生认证框架完成本机核验。本应用不读取、不留存任何指纹或人脸原始生物信息。导入与导出 JSON 备份直接调用系统文件选择器，无需额外存储权限。'
+    body: '本应用仅声明 1 项系统权限：ohos.permission.ACCESS_BIOMETRIC（生物特征识别），且仅在您主动开启应用隐私锁并点击指纹/面容解锁时，交由鸿蒙系统原生认证框架完成本机核验。本应用不读取、不留存任何指纹或人脸原始生物信息。导入导出 JSON/TXT/CSV 文件直接调用系统文件选择器，复制就诊摘要仅写入系统剪贴板（不读取剪贴板），均无需额外权限；应用内升级保护快照亦自动剥离 PIN 哈希与盐值。'
   },
   {
     title: '四、换机迁移与离线备份',
@@ -59,13 +59,17 @@ export struct PrivacyStatementSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('知道了')
-          .height(34)
+          .height(38)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
+          .minFontSize(11)
+          .maxFontSize(13)
+          .maxLines(1)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme.inkOnAccent)
           .backgroundColor(this.theme.sage)
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .accessibilityText('关闭隐私声明')
           .onClick(() => {
             this.onClose();
           })

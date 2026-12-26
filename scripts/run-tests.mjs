@@ -1502,6 +1502,12 @@ test('二轮深查回归：浮点 BBT 边界、超期预测、1% 预测经期率
     ['inkPrimary', 'bgSoft', 4.5],
     ['inkSecondary', 'bgCanvas', 4.5],
     ['inkSecondary', 'bgCard', 4.5],
+    ['inkSecondary', 'bgSoft', 4.5],
+    ['inkSecondary', 'coralSoft', 4.5],
+    ['inkSecondary', 'sageSoft', 4.5],
+    ['inkPrimary', 'coralSoft', 4.5],
+    ['inkPrimary', 'sageSoft', 4.5],
+    ['inkPrimary', 'amberSoft', 4.5],
     ['inkMuted', 'bgCanvas', 3.5],
     ['inkMuted', 'bgCard', 3.5],
     ['inkOnAccent', 'coral', 3.0],
@@ -1794,6 +1800,78 @@ test('行业对标功能与页面升级：Clue 节律条、Apple 偏移筛查、
 
   const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
   assert.ok(privSrc.includes('TXT 就诊摘要报告') && privSrc.includes('CSV 明细表格'), 'PrivacyStatementSheet 须同步披露 TXT/CSV 导出说明');
+});
+
+test('五轮全量逐文件深查回归：非经期出血保真、CSPRNG 盐值、导入锁隔离、窗口销毁防泄漏、症状去重、BBT 上限与全 10 套主题周卡对比度', () => {
+  // 1. BackupCodec 症状去重、限长与负时间戳清洗
+  const dupJson = '{"schemaVersion":1,"appName":"PureMoon","exportedAt":"2026-12-15","periods":[],"dailyLogs":[{"date":"2026-12-10","symptoms":["cramps","cramps"," cramps ",""],"updatedAt":-5}]}';
+  const dupDecoded = BackupCodec.decode(dupJson, new UserSettings());
+  assert.equal(dupDecoded.ok, true);
+  assert.deepEqual(dupDecoded.payload.dailyLogs[0].symptoms, ['cramps']);
+  assert.ok(dupDecoded.payload.dailyLogs[0].updatedAt > 0, '负时间戳须修正为有效正值');
+
+  // 2. CycleEngine.buildSymptomTop 单日重复症状去重 + buildMonthCalendar/collectCycleBbtPoints 拒绝 > 40.0℃ 异常体温
+  const periods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const weirdLogs = [
+    new DailyLog('2026-12-02', 2, 1, ['cramps', 'cramps'], '', IntimacyType.NONE, 45.0)
+  ];
+  const stats = CycleEngine.computeStats(periods, weirdLogs, new UserSettings(), '2026-12-15');
+  assert.equal(stats.symptomTop[0].count, 1, '单日重复体感码只计 1 次');
+  assert.equal(stats.bbtPoints.length, 0, '>40℃ 异常体温不得进入 BBT 曲线');
+  const decCells = CycleEngine.buildMonthCalendar(2026, 12, periods, weirdLogs, new UserSettings(), '2026-12-15');
+  assert.equal(decCells.find(c => c.date === '2026-12-02').hasBbt, false, '>40℃ 异常体温不得点亮日历体温微点');
+
+  // 3. 未来经期记录不应污染 buildMonthCalendar 周期长度估算
+  const basePeriods = [
+    new PeriodRecord('p1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('p2', '2026-12-01', '2026-12-05')
+  ];
+  const withFuture = [...basePeriods, new PeriodRecord('pf', '2027-02-01', '2027-02-05')];
+  const calBase = CycleEngine.buildMonthCalendar(2027, 1, basePeriods, [], new UserSettings(), '2026-12-15');
+  const calFuture = CycleEngine.buildMonthCalendar(2027, 1, withFuture, [], new UserSettings(), '2026-12-15');
+  assert.deepEqual(
+    calFuture.filter(c => c.inCurrentMonth && c.isPredictedPeriod).map(c => c.date),
+    calBase.filter(c => c.inCurrentMonth && c.isPredictedPeriod).map(c => c.date),
+    '未来误标经期不得改变 buildMonthCalendar 的周期长度预测'
+  );
+  const calSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/domain/CycleEngine.ets'), 'utf8');
+  assert.ok(calSrc.includes('const occurred: PeriodRecord[] = CycleEngine.filterOccurredPeriods(normalized, today);\n    const cycleLen: number = CycleEngine.computeWeightedCycleLength(occurred, settings.defaultCycleLength);'), 'buildMonthCalendar 须基于已发生经期计算 cycleLen');
+
+  // 4. 关键代码守卫（非经期出血保真、CSPRNG 盐值、导入锁隔离、窗口销毁保护、readDouble 有限值、隐私披露、热区与互斥）
+  const sheetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
+  assert.ok(sheetSrc.includes('const clearedByToggleOff: boolean = this.initialIsPeriod && !this.isPeriodDay;'), 'DailyRecordSheet 保存其他字段时不得误清非经期出血观察数据');
+  assert.ok(sheetSrc.includes('已保留当日非经期出血/血色观察记录'), 'DailyRecordSheet 须明确展示并允许清除非经期出血数据');
+
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoSrc.includes('generateSecurePinSalt()') && repoSrc.includes("import { cryptoFramework } from '@kit.CryptoArchitectureKit';"), 'AppRepository 须使用 cryptoFramework CSPRNG 生成 PIN 盐值');
+  assert.ok(repoSrc.includes('restoredSettings.pinHash = this.settings.pinHash;'), 'importBackup 须在串行队列内重新锁定最新本机隐私锁凭据');
+
+  const abilitySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  assert.ok(abilitySrc.includes('private isWindowDestroyed: boolean = false;') && abilitySrc.includes('if (this.isWindowDestroyed || this.mainWindow !== win)'), 'EntryAbility 须防范窗口销毁后异步回调继续注册监听');
+  assert.ok(abilitySrc.includes('!Array.isArray(parsed)'), 'EntryAbility.handleIncomingWant 须拒绝数组/null JSON 路由参数');
+
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  assert.ok(dbSrc.includes('return Number.isFinite(val) ? val : fallback;'), 'CycleDatabase.readDouble 须拒绝 NaN/Infinity');
+
+  const formSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryformability/CycleFormAbility.ets'), 'utf8');
+  assert.equal((formSrc.match(/this\.refreshSingleForm\(formId, '', (true|false)\);/g) || []).length, 3, 'CycleFormAbility 转正与刷新回调应统一传空尺寸串');
+
+  const bbtSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
+  assert.ok(bbtSrc.includes('this.points[i].temp >= 35.0 && this.points[i].temp <= 40.0'), 'BbtCurveChart 须过滤 >40℃ 异常体温');
+
+  const ringSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringSrc.includes('Math.min(cycleLen - 1, this.summary.ovulationCycleDay)') && ringSrc.includes('.minFontSize(12)'), 'CycleRingCard 须对齐周期上限并配置按钮字号缩放');
+
+  const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.equal((idxSrc.match(/this\.pinOverlayVisible = false;/g) || []).length >= 7, true, 'Index 三个抽屉入口与锁屏/返回/取消路径均须收起 pinOverlayVisible');
+
+  const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  assert.equal(calViewSrc.includes('#33FFFFFF'), false, 'WEEK_CARD 经期胶囊不得使用低对比半透明白底 #33FFFFFF');
+  assert.ok(calViewSrc.includes('cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkPrimary'), 'WEEK_CARD 副文案在非经期浅色底须使用 inkPrimary 确保全 10 套主题 >=4.5:1');
+  assert.ok(calViewSrc.includes('minHeight: 34'), 'MonthCalendarView 回今天按钮须至少 34vp 高');
+
+  const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
+  assert.ok(privSrc.includes('仅写入系统剪贴板') && privSrc.includes('.height(38)'), 'PrivacyStatementSheet 须完整披露剪贴板/快照脱敏并提升关闭按钮热区');
 });
 
 fs.rmSync(tempDir, { recursive: true, force: true });

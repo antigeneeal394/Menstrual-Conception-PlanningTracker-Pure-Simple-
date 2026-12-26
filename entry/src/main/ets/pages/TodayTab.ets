@@ -155,9 +155,14 @@ export struct TodayTab {
           Row({ space: 2 }) {
             Text('经期')
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
+              .maxLines(1)
               .fontWeight(this.settings.mode === TrackingMode.PERIOD ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.coral : '#00000000')
+              .constraintSize({ minHeight: 36 })
+              .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -166,9 +171,14 @@ export struct TodayTab {
 
             Text('备孕')
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
+              .maxLines(1)
               .fontWeight(this.settings.mode === TrackingMode.CONCEPTION ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.sage : '#00000000')
+              .constraintSize({ minHeight: 36 })
+              .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -177,9 +187,14 @@ export struct TodayTab {
 
             Text('好孕')
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
+              .maxLines(1)
               .fontWeight(this.settings.mode === TrackingMode.PREGNANCY ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.amber : '#00000000')
+              .constraintSize({ minHeight: 36 })
+              .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .onClick(() => {
@@ -236,7 +251,7 @@ export struct TodayTab {
               Blank()
               Text('轻点即存')
                 .fontSize(11)
-                .fontColor(this.theme.inkMuted)
+                .fontColor(this.theme.inkSecondary)
             }
             .width('100%')
 
@@ -248,7 +263,7 @@ export struct TodayTab {
               ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
-                  .height(32)
+                  .height(36)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
@@ -271,7 +286,7 @@ export struct TodayTab {
               ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
-                  .height(32)
+                  .height(36)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.painLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
@@ -311,7 +326,7 @@ export struct TodayTab {
                       .fontWeight(this.todayLog.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
                       .fontColor(this.todayLog.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   }
-                  .height(30)
+                  .height(34)
                   .padding({ left: 9, right: 10 })
                   .margin({ right: 6, bottom: 6 })
                   .justifyContent(FlexAlign.Center)
@@ -343,7 +358,7 @@ export struct TodayTab {
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
                   Text(opt.shortLabel)
-                    .height(30)
+                    .height(34)
                     .padding({ left: 10, right: 10 })
                     .margin({ right: 6, bottom: 6 })
                     .textAlign(TextAlign.Center)
@@ -399,7 +414,7 @@ export struct TodayTab {
                 ? `距离还有 ${this.summary.daysUntilDue} 天`
                 : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
                 .fontSize(11)
-                .fontColor(this.theme.inkMuted)
+                .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
             }
             .layoutWeight(1)
@@ -438,7 +453,7 @@ export struct TodayTab {
                 .fontColor(this.theme.coralDeep)
               Text(`参考周期 ${this.summary.cycleLength} 天`)
                 .fontSize(11)
-                .fontColor(this.theme.inkMuted)
+                .fontColor(this.theme.inkSecondary)
             }
             .layoutWeight(1)
             .padding(14)
@@ -462,7 +477,7 @@ export struct TodayTab {
                 ? `当前排卵后 DPO ${this.summary.dpo}`
                 : (this.summary.daysUntilOvulation >= 0 ? `距离还有 ${this.summary.daysUntilOvulation} 天` : '本周期已过排卵'))
                 .fontSize(11)
-                .fontColor(this.theme.inkMuted)
+                .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }

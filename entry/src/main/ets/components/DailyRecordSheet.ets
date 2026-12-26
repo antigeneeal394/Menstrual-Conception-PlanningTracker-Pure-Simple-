@@ -200,9 +200,10 @@ export struct DailyRecordSheet {
     if (!DateUtil.isValidDateString(this.targetDate)) {
       return;
     }
+    const clearedByToggleOff: boolean = this.initialIsPeriod && !this.isPeriodDay;
     const nextLog: DailyLog = new DailyLog(
       this.targetDate,
-      this.isPeriodDay ? this.flowLevel : 0,
+      clearedByToggleOff ? 0 : this.flowLevel,
       this.painLevel,
       this.selectedSymptoms.slice(),
       this.mood,
@@ -215,8 +216,8 @@ export struct DailyRecordSheet {
       this.waterCups,
       this.folicAcidTaken,
       this.weightKg,
-      this.isPeriodDay ? this.bloodColor : BloodColor.NONE,
-      this.isPeriodDay ? this.bloodTexture : BloodTexture.NONE
+      clearedByToggleOff ? BloodColor.NONE : this.bloodColor,
+      clearedByToggleOff ? BloodTexture.NONE : this.bloodTexture
     );
     this.onSave(this.isPeriodDay, nextLog);
   }
@@ -242,25 +243,33 @@ export struct DailyRecordSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('取消')
-          .height(34)
+          .height(38)
           .padding({ left: 14, right: 14 })
           .fontSize(13)
+          .minFontSize(11)
+          .maxFontSize(13)
+          .maxLines(1)
           .fontColor(this.theme.inkSecondary)
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1, color: this.theme.borderLight })
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .accessibilityText('取消并关闭记录抽屉')
           .onClick(() => {
             this.onClose();
           })
 
         Button('保存')
-          .height(34)
+          .height(38)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
+          .minFontSize(11)
+          .maxFontSize(13)
+          .maxLines(1)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme.inkOnAccent)
           .backgroundColor(this.theme.coral)
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .accessibilityText('保存当日记录')
           .onClick(() => {
             this.handleSave();
           })
@@ -416,6 +425,34 @@ export struct DailyRecordSheet {
                 .borderRadius(AppMetrics.RADIUS_SM)
                 .lineHeight(16)
             }
+          } else if (this.flowLevel > 0 || this.bloodColor !== BloodColor.NONE || this.bloodTexture !== BloodTexture.NONE) {
+            Row({ space: 8 }) {
+              Text('已保留当日非经期出血/血色观察记录（保存其他字段不会清空）')
+                .fontSize(11)
+                .fontColor(this.theme.coralDeep)
+                .lineHeight(16)
+                .layoutWeight(1)
+              Text('清除')
+                .fontSize(11)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.theme.inkPrimary)
+                .backgroundColor(this.theme.bgCard)
+                .border({ width: 1, color: this.theme.borderStrong })
+                .borderRadius(AppMetrics.RADIUS_PILL)
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .accessibilityText('清除当日非经期出血记录')
+                .onClick(() => {
+                  this.flowLevel = 0;
+                  this.bloodColor = BloodColor.NONE;
+                  this.bloodTexture = BloodTexture.NONE;
+                })
+            }
+            .width('100%')
+            .padding({ left: 12, right: 10, top: 8, bottom: 8 })
+            .margin({ top: 8 })
+            .backgroundColor(this.theme.coralSoft)
+            .borderRadius(AppMetrics.RADIUS_MD)
+            .alignItems(VerticalAlign.Center)
           }
 
           // 2. 备孕与亲密核心模块
@@ -464,6 +501,7 @@ export struct DailyRecordSheet {
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
             .borderRadius(AppMetrics.RADIUS_MD)
+            .accessibilityText('降低0.05摄氏度基础体温')
             .onClick(() => {
               this.adjustBbt(-0.05);
             })
@@ -494,6 +532,7 @@ export struct DailyRecordSheet {
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
             .borderRadius(AppMetrics.RADIUS_MD)
+            .accessibilityText('升高0.05摄氏度基础体温')
             .onClick(() => {
               this.adjustBbt(0.05);
             })
@@ -512,6 +551,7 @@ export struct DailyRecordSheet {
               .backgroundColor(this.theme.bgCard)
               .border({ width: 1, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
+              .accessibilityText('清除基础体温记录')
               .onClick(() => {
                 this.bbtTemp = 0;
               })
@@ -528,9 +568,12 @@ export struct DailyRecordSheet {
             ForEach(LH_ITEMS, (item: LhItem) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(34)
+                .height(36)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontWeight(this.lhResult === item.value ? FontWeight.Bold : FontWeight.Normal)
                 .fontColor(this.lhResult === item.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                 .backgroundColor(this.lhResult === item.value
@@ -550,9 +593,12 @@ export struct DailyRecordSheet {
             ForEach(MUCUS_ITEMS, (item: MucusItem) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(34)
+                .height(36)
                 .textAlign(TextAlign.Center)
                 .fontSize(11)
+                .minFontSize(9)
+                .maxFontSize(11)
+                .maxLines(1)
                 .fontWeight(this.mucus === item.value ? FontWeight.Bold : FontWeight.Normal)
                 .fontColor(this.mucus === item.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                 .backgroundColor(this.mucus === item.value ? this.theme.sage : this.theme.bgCard)
@@ -571,9 +617,12 @@ export struct DailyRecordSheet {
             ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(34)
+                .height(36)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.painLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
                 .backgroundColor(this.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
@@ -611,9 +660,12 @@ export struct DailyRecordSheet {
             ForEach(MOOD_OPTIONS, (opt: SymptomOption) => {
               Text(opt.label)
                 .layoutWeight(1)
-                .height(34)
+                .height(36)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.mood === opt.code ? this.theme.sageDeep : this.theme.inkSecondary)
                 .backgroundColor(this.mood === opt.code ? this.theme.sageSoft : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_PILL)
@@ -644,11 +696,12 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(32)
-              .padding({ left: 11, right: 11 })
+              .height(36)
+              .padding({ left: 12, right: 12 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
+              .accessibilityText('减少一杯饮水')
               .onClick(() => {
                 this.waterCups = Math.max(0, this.waterCups - 1);
               })
@@ -666,10 +719,11 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkOnAccent)
               }
-              .height(32)
-              .padding({ left: 11, right: 11 })
+              .height(36)
+              .padding({ left: 12, right: 12 })
               .backgroundColor(this.theme.sage)
               .borderRadius(AppMetrics.RADIUS_MD)
+              .accessibilityText('增加一杯饮水')
               .onClick(() => {
                 this.waterCups = Math.min(12, this.waterCups + 1);
               })
@@ -716,11 +770,12 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(34)
+              .height(36)
               .padding({ left: 10, right: 10 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
+              .accessibilityText('减少0.1公斤体重')
               .onClick(() => {
                 this.adjustWeight(-0.1);
               })
@@ -746,11 +801,12 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(34)
+              .height(36)
               .padding({ left: 10, right: 10 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
               .borderRadius(AppMetrics.RADIUS_MD)
+              .accessibilityText('增加0.1公斤体重')
               .onClick(() => {
                 this.adjustWeight(0.1);
               })
@@ -764,11 +820,12 @@ export struct DailyRecordSheet {
                     .maxLines(1)
                     .fontColor(this.theme.inkSecondary)
                 }
-                .height(34)
+                .height(36)
                 .padding({ left: 9, right: 9 })
                 .backgroundColor(this.theme.bgCard)
                 .border({ width: 1, color: this.theme.borderStrong })
                 .borderRadius(AppMetrics.RADIUS_MD)
+                .accessibilityText('清除体重记录')
                 .onClick(() => {
                   this.weightKg = 0;
                 })

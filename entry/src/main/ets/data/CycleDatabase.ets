@@ -314,7 +314,8 @@ export class CycleDatabase {
       if (idx < 0 || rs.isColumnNull(idx)) {
         return fallback;
       }
-      return rs.getDouble(idx);
+      const val: number = rs.getDouble(idx);
+      return Number.isFinite(val) ? val : fallback;
     } catch (_err) {
       return fallback;
     }

@@ -342,7 +342,7 @@ export struct MonthCalendarView {
 
   private weekCardPhaseBg(cell: DayCalendarInfo): string {
     if (cell.isRecordedPeriod) {
-      return '#33FFFFFF';
+      return this.theme.bgCard;
     }
     if (cell.isPredictedPeriod) {
       return this.theme.bgCard;
@@ -358,7 +358,7 @@ export struct MonthCalendarView {
 
   private weekCardPhaseColor(cell: DayCalendarInfo): string {
     if (cell.isRecordedPeriod) {
-      return this.theme.inkOnAccent;
+      return this.theme.coralDeep;
     }
     if (cell.isPredictedPeriod) {
       return this.theme.coralDeep;
@@ -480,10 +480,14 @@ export struct MonthCalendarView {
 
         Text('回今天')
           .fontSize(12)
+          .minFontSize(10)
+          .maxFontSize(12)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme.coralDeep)
           .backgroundColor(this.theme.coralSoft)
-          .padding({ left: 11, right: 11, top: 6, bottom: 6 })
+          .constraintSize({ minHeight: 34 })
+          .textAlign(TextAlign.Center)
+          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .borderRadius(AppMetrics.RADIUS_PILL)
           .maxLines(1)
           .onClick(() => {
@@ -542,7 +546,7 @@ export struct MonthCalendarView {
 
                 Text(this.weekCardSubHint(cell))
                   .fontSize(10)
-                  .fontColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkMuted)
+                  .fontColor(cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .maxLines(1)
                   .minFontSize(9)
                   .maxFontSize(10)

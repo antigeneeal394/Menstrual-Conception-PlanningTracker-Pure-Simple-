@@ -88,10 +88,10 @@ export struct CycleRingCard {
       // 3. 易孕窗口弧段（优先使用 LH/BBT 校准后的真实排卵周期日）
       const fallbackOvul: number = Math.max(periodLen + 2, cycleLen - this.lutealLength + 1);
       const ovulDay: number = this.summary.ovulationCycleDay > periodLen
-        ? Math.min(cycleLen, this.summary.ovulationCycleDay)
+        ? Math.min(cycleLen - 1, this.summary.ovulationCycleDay)
         : fallbackOvul;
       const fertileStartDay: number = Math.max(periodLen + 1, ovulDay - 5);
-      const fertileEndDay: number = Math.min(cycleLen, ovulDay + 1);
+      const fertileEndDay: number = Math.min(cycleLen - 1, ovulDay + 1);
       const fertileStartAngle: number = startBase + Math.PI * 2 * ((fertileStartDay - 1) / cycleLen);
       const fertileEndAngle: number = startBase + Math.PI * 2 * (fertileEndDay / cycleLen);
 
@@ -212,6 +212,9 @@ export struct CycleRingCard {
           .width('100%')
           .height(44)
           .fontSize(15)
+          .minFontSize(12)
+          .maxFontSize(15)
+          .maxLines(1)
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme.inkOnAccent)
           .backgroundColor(this.theme.sage)
@@ -226,6 +229,9 @@ export struct CycleRingCard {
             .layoutWeight(1)
             .height(44)
             .fontSize(15)
+            .minFontSize(12)
+            .maxFontSize(15)
+            .maxLines(1)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.theme.inkOnAccent)
             .backgroundColor(this.summary.isInPeriod ? this.theme.sage : this.theme.coral)
@@ -238,6 +244,9 @@ export struct CycleRingCard {
             .layoutWeight(1)
             .height(44)
             .fontSize(15)
+            .minFontSize(12)
+            .maxFontSize(15)
+            .maxLines(1)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.theme.inkPrimary)
             .backgroundColor(this.theme.bgSoft)

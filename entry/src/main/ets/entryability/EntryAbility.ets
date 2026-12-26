@@ -19,6 +19,7 @@ interface CardRouteParams {
  */
 export default class EntryAbility extends UIAbility {
   private hasEnteredBackground: boolean = false;
+  private isWindowDestroyed: boolean = false;
   private mainWindow: window.Window | null = null;
   private avoidAreaListener: ((data: window.AvoidAreaOptions) => void) | null = null;
 
@@ -81,9 +82,16 @@ export default class EntryAbility extends UIAbility {
     const rawParams: Object | undefined = want.parameters['params'];
     if (typeof rawParams === 'string' && rawParams.length > 0) {
       try {
-        const parsed: CardRouteParams = JSON.parse(rawParams) as CardRouteParams;
-        if (typeof parsed.targetTab === 'number' && parsed.targetTab >= 0 && parsed.targetTab <= 3) {
-          AppStorage.setOrCreate('pendingTab', parsed.targetTab);
+        const parsed: CardRouteParams | null = JSON.parse(rawParams) as CardRouteParams | null;
+        if (
+          parsed !== null &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed) &&
+          typeof parsed.targetTab === 'number' &&
+          parsed.targetTab >= 0 &&
+          parsed.targetTab <= 3
+        ) {
+          AppStorage.setOrCreate('pendingTab', Math.round(parsed.targetTab));
         }
       } catch (_err) {
         // ignore malformed card route params
@@ -93,15 +101,22 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onWindowStageCreate');
+    this.isWindowDestroyed = false;
     try {
       windowStage.loadContent('pages/Index', (err) => {
         if (err && err.code) {
           hilog.error(LOG_DOMAIN, LOG_TAG, 'Failed to load Index: %{public}s', JSON.stringify(err));
           return;
         }
+        if (this.isWindowDestroyed) {
+          return;
+        }
         hilog.info(LOG_DOMAIN, LOG_TAG, 'Succeeded in loading Index page.');
         try {
           windowStage.getMainWindow().then((win: window.Window) => {
+            if (this.isWindowDestroyed) {
+              return;
+            }
             this.setupImmersiveWindow(win);
           }).catch((winErr: Error) => {
             const msg: string = winErr.message !== undefined ? winErr.message : 'unknown';
@@ -136,6 +151,9 @@ export default class EntryAbility extends UIAbility {
 
     try {
       win.setWindowLayoutFullScreen(true).then(() => {
+        if (this.isWindowDestroyed || this.mainWindow !== win) {
+          return;
+        }
         this.syncAvoidAreas(win);
         try {
           const listener = (data: window.AvoidAreaOptions): void => {
@@ -197,12 +215,14 @@ export default class EntryAbility extends UIAbility {
 
   onWindowStageDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onWindowStageDestroy');
+    this.isWindowDestroyed = true;
     this.releaseWindowListeners();
     ThemeRuntimeService.detachWindow();
   }
 
   onDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onDestroy');
+    this.isWindowDestroyed = true;
     this.releaseWindowListeners();
     ThemeRuntimeService.detachWindow();
   }

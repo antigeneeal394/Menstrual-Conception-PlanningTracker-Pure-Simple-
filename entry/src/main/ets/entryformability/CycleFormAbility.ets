@@ -68,12 +68,12 @@ export default class CycleFormAbility extends FormExtensionAbility {
 
   onUpdateForm(formId: string): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'onUpdateForm formId=%{public}s', formId);
-    this.refreshSingleForm(formId, '2*2', false);
+    this.refreshSingleForm(formId, '', false);
   }
 
   onFormEvent(formId: string, message: string): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'onFormEvent formId=%{public}s msg=%{public}s', formId, message);
-    this.refreshSingleForm(formId, '2*2', false);
+    this.refreshSingleForm(formId, '', false);
   }
 
   onConfigurationUpdate(newConfig: Configuration): void {

@@ -341,5 +341,29 @@ export default function cycleEngineTest(): void {
       expect(csv.charCodeAt(0)).assertEqual(0xFEFF);
       expect(csv.indexOf("'=SUM(A1)")).assertLarger(-1);
     });
+
+    it('deduplicates_symptoms_and_rejects_out_of_range_bbt_and_negative_timestamp', 0, () => {
+      const json: string = '{"schemaVersion":1,"appName":"PureMoon","exportedAt":"2026-12-15","periods":[],"dailyLogs":[{"date":"2026-12-10","symptoms":["cramps","cramps"," cramps ",""],"updatedAt":-1}]}';
+      const decoded = BackupCodec.decode(json, new UserSettings());
+      expect(decoded.ok).assertTrue();
+      if (decoded.payload !== null) {
+        expect(decoded.payload.dailyLogs[0].symptoms.length).assertEqual(1);
+        expect(decoded.payload.dailyLogs[0].updatedAt > 0).assertTrue();
+      }
+
+      const periods: PeriodRecord[] = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+      const logs: DailyLog[] = [new DailyLog('2026-12-02', 2, 1, ['cramps', 'cramps'], '', IntimacyType.NONE, 45.0)];
+      const stats = CycleEngine.computeStats(periods, logs, new UserSettings(), '2026-12-15');
+      expect(stats.symptomTop[0].count).assertEqual(1);
+      expect(stats.bbtPoints.length).assertEqual(0);
+      const decCells = CycleEngine.buildMonthCalendar(2026, 12, periods, logs, new UserSettings(), '2026-12-15');
+      let feverHasBbt: boolean = false;
+      for (let i = 0; i < decCells.length; i++) {
+        if (decCells[i].date === '2026-12-02' && decCells[i].hasBbt) {
+          feverHasBbt = true;
+        }
+      }
+      expect(feverHasBbt).assertFalse();
+    });
   });
 }

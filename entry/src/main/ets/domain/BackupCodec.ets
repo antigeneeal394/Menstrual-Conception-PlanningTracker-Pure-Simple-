@@ -241,10 +241,15 @@ export class BackupCodec {
           ? Math.round(rl.painLevel)
           : 0;
         const symptoms: string[] = [];
+        const seenSyms: Set<string> = new Set<string>();
         if (Array.isArray(rl.symptoms)) {
-          for (let j = 0; j < rl.symptoms.length; j++) {
-            if (typeof rl.symptoms[j] === 'string' && rl.symptoms[j].length > 0) {
-              symptoms.push(rl.symptoms[j].substring(0, 32));
+          for (let j = 0; j < rl.symptoms.length && symptoms.length < 32; j++) {
+            if (typeof rl.symptoms[j] === 'string') {
+              const code: string = rl.symptoms[j].trim().substring(0, 32);
+              if (code.length > 0 && !seenSyms.has(code)) {
+                seenSyms.add(code);
+                symptoms.push(code);
+              }
             }
           }
         }
@@ -257,7 +262,7 @@ export class BackupCodec {
         const lh: LhTestResult = EnumParsers.parseLh(rl.lhResult);
         const mucus: MucusType = EnumParsers.parseMucus(rl.mucus);
         const note: string = typeof rl.note === 'string' ? rl.note.substring(0, 500) : '';
-        const updatedAt: number = (typeof rl.updatedAt === 'number' && Number.isFinite(rl.updatedAt))
+        const updatedAt: number = (typeof rl.updatedAt === 'number' && Number.isFinite(rl.updatedAt) && rl.updatedAt >= 0)
           ? rl.updatedAt
           : Date.now();
         const waterCups: number = (typeof rl.waterCups === 'number' && Number.isFinite(rl.waterCups) && rl.waterCups >= 0 && rl.waterCups <= 12)

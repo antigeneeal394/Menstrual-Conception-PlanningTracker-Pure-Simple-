@@ -773,7 +773,8 @@ export class CycleEngine {
     today: string
   ): DayCalendarInfo[] {
     const normalized: PeriodRecord[] = CycleEngine.normalizePeriods(periods);
-    const cycleLen: number = CycleEngine.computeWeightedCycleLength(normalized, settings.defaultCycleLength);
+    const occurred: PeriodRecord[] = CycleEngine.filterOccurredPeriods(normalized, today);
+    const cycleLen: number = CycleEngine.computeWeightedCycleLength(occurred, settings.defaultCycleLength);
     const firstOfMonth: string = DateUtil.formatDateParts(year, month, 1);
     const leadOffset: number = DateUtil.weekdayMondayFirst(firstOfMonth);
     const gridStart: string = DateUtil.addDays(firstOfMonth, -leadOffset);
@@ -887,7 +888,7 @@ export class CycleEngine {
       const dayLog: DailyLog | undefined = logMap.get(dateStr);
       if (dayLog !== undefined && dayLog.hasAnyContent()) {
         cell.intimacy = dayLog.intimacy;
-        cell.hasBbt = dayLog.bbtTemp >= 35.0;
+        cell.hasBbt = dayLog.bbtTemp >= 35.0 && dayLog.bbtTemp <= 40.0;
         cell.lhResult = dayLog.lhResult;
         cell.flowLevel = dayLog.flowLevel;
         cell.folicAcidTaken = dayLog.folicAcidTaken;
@@ -1336,8 +1337,13 @@ export class CycleEngine {
         continue;
       }
       const phaseName: string = CycleEngine.classifyDatePhase(log.date, normalized, avgCycle, lutealLen);
+      const seenDaySyms: Set<string> = new Set<string>();
       for (let j = 0; j < syms.length; j++) {
         const code: string = syms[j];
+        if (seenDaySyms.has(code)) {
+          continue;
+        }
+        seenDaySyms.add(code);
         const prev: number | undefined = countMap.get(code);
         countMap.set(code, prev !== undefined ? prev + 1 : 1);
 
@@ -1523,7 +1529,7 @@ export class CycleEngine {
     for (let i = 0; i < sorted.length; i++) {
       const log: DailyLog = sorted[i];
       const offset: number = DateUtil.diffDays(cycleStart, log.date);
-      if (offset >= 0 && offset < maxDays && (log.bbtTemp >= 35.0 || log.lhResult !== LhTestResult.NONE || log.intimacy !== IntimacyType.NONE)) {
+      if (offset >= 0 && offset < maxDays && ((log.bbtTemp >= 35.0 && log.bbtTemp <= 40.0) || log.lhResult !== LhTestResult.NONE || log.intimacy !== IntimacyType.NONE)) {
         pts.push(new BbtPoint(
           log.date,
           log.bbtTemp,
