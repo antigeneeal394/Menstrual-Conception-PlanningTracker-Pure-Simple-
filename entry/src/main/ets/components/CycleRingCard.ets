@@ -18,11 +18,16 @@ export struct CycleRingCard {
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private canvasReady: boolean = false;
+  private lastDrawKey: string = '';
 
   onSummaryChanged(): void {
     if (this.canvasReady) {
-      this.drawRing();
+      this.drawRing(false);
     }
+  }
+
+  private buildDrawKey(): string {
+    return `${this.theme.id}|${this.theme.isDark}|${this.summary.phase}|${this.summary.cycleDay}|${this.summary.cycleLength}|${this.summary.periodLength}|${this.summary.ovulationCycleDay}|${this.lutealLength}|${this.summary.ringProgress.toFixed(3)}`;
   }
 
   private phaseAccent(): string {
@@ -33,7 +38,12 @@ export struct CycleRingCard {
     return ThemeRegistry.softBgForPhase(this.summary.phase, this.theme);
   }
 
-  private drawRing(): void {
+  private drawRing(force: boolean = false): void {
+    const key: string = this.buildDrawKey();
+    if (!force && key === this.lastDrawKey) {
+      return;
+    }
+    this.lastDrawKey = key;
     const size: number = 224;
     const cx: number = size / 2;
     const cy: number = size / 2;
@@ -139,10 +149,12 @@ export struct CycleRingCard {
           .hitTestBehavior(HitTestMode.None)
           .onReady(() => {
             this.canvasReady = true;
-            this.drawRing();
+            this.lastDrawKey = '';
+            this.drawRing(true);
           })
           .onDisAppear(() => {
             this.canvasReady = false;
+            this.lastDrawKey = '';
           })
 
         Column({ space: 6 }) {
@@ -155,6 +167,7 @@ export struct CycleRingCard {
             .borderRadius(AppMetrics.RADIUS_PILL)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .animation({ duration: 180, curve: Curve.EaseOut })
 
           Text(this.summary.headline)
             .fontSize(25)

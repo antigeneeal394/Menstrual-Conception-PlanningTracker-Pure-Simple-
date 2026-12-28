@@ -132,6 +132,15 @@ export struct TodayTab {
     return hints.join('；');
   }
 
+  private todayDateSubtitle(): string {
+    if (!DateUtil.isValidDateString(this.summary.today)) {
+      return '--';
+    }
+    const base: string = `${DateUtil.formatShortChinese(this.summary.today)} · ${DateUtil.weekdayLabel(this.summary.today)}`;
+    const lunar: string = LunarUtil.formatShort(this.summary.today);
+    return lunar.length > 0 ? `${base} · ${lunar}` : base;
+  }
+
   build() {
     Scroll() {
       Column({ space: AppMetrics.SECTION_GAP }) {
@@ -142,11 +151,7 @@ export struct TodayTab {
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
-            Text(DateUtil.isValidDateString(this.summary.today)
-              ? (LunarUtil.formatShort(this.summary.today).length > 0
-                ? `${DateUtil.formatShortChinese(this.summary.today)} · ${DateUtil.weekdayLabel(this.summary.today)} · ${LunarUtil.formatShort(this.summary.today)}`
-                : `${DateUtil.formatShortChinese(this.summary.today)} · ${DateUtil.weekdayLabel(this.summary.today)}`)
-              : '--')
+            Text(this.todayDateSubtitle())
               .fontSize(12)
               .fontColor(this.theme.inkSecondary)
               .maxLines(1)
@@ -168,6 +173,7 @@ export struct TodayTab {
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.PERIOD);
               })
@@ -184,6 +190,7 @@ export struct TodayTab {
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.CONCEPTION);
               })
@@ -200,6 +207,7 @@ export struct TodayTab {
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.PREGNANCY);
               })
@@ -590,6 +598,7 @@ export struct TodayTab {
                 .height(6)
                 .borderRadius(3)
                 .backgroundColor(this.todayLog.waterCups >= slot ? this.theme.sage : this.theme.bgSoft)
+                .animation({ duration: 180, curve: Curve.EaseOut })
             }, (slot: number) => `water_slot_${slot}_${this.todayLog.waterCups >= slot}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
@@ -609,6 +618,7 @@ export struct TodayTab {
             .justifyContent(FlexAlign.Center)
             .backgroundColor(this.todayLog.folicAcidTaken ? this.theme.sage : this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
+            .animation({ duration: 180, curve: Curve.EaseOut })
             .onClick(() => {
               this.onToggleFolic();
             })

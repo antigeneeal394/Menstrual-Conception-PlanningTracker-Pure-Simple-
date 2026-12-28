@@ -105,6 +105,11 @@ export struct CalendarTab {
     return null;
   }
 
+  private selectedDateSubtitle(): string {
+    const lunar: string = LunarUtil.formatShort(this.selectedDate);
+    return lunar.length > 0 ? `${this.selectedDate} · ${lunar}` : this.selectedDate;
+  }
+
   private modeBadgeLabel(): string {
     if (this.mode === TrackingMode.PREGNANCY) {
       return '好孕视图';
@@ -248,6 +253,7 @@ export struct CalendarTab {
               .fontColor(this.calendarViewStyle === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.calendarViewStyle === opt.value ? this.theme.coral : '#00000000')
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onChangeCalendarStyle(opt.value);
               })
@@ -381,9 +387,7 @@ export struct CalendarTab {
               }
               .width('100%')
               Row({ space: 8 }) {
-                Text(LunarUtil.formatShort(this.selectedDate).length > 0
-                  ? `${this.selectedDate} · ${LunarUtil.formatShort(this.selectedDate)}`
-                  : this.selectedDate)
+                Text(this.selectedDateSubtitle())
                   .fontSize(11)
                   .fontColor(this.theme.inkMuted)
                   .maxLines(1)

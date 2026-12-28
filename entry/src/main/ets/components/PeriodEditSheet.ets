@@ -359,6 +359,7 @@ export struct PeriodEditSheet {
                   .fontColor(this.durationDays() === days ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .backgroundColor(this.durationDays() === days ? this.theme.sage : this.theme.bgSoft)
                   .borderRadius(AppMetrics.RADIUS_PILL)
+                  .animation({ duration: 180, curve: Curve.EaseOut })
                   .accessibilityText(`设为持续${days}天`)
                   .onClick(() => {
                     this.applyDuration(days);

@@ -108,6 +108,8 @@ struct Index {
 
   private repo: AppRepository = AppRepository.getInstance();
   private tabsController: TabsController = new TabsController();
+  private dirtyCalendar: boolean = false;
+  private dirtyStats: boolean = false;
 
   onActiveThemeChanged(): void {
     if (this.repo.isInitialized()) {
@@ -219,8 +221,41 @@ struct Index {
     this.upcomingPredictions = this.repo.getUpcomingPredictions(this.today, 3);
     this.predictionSpreadDays = this.repo.getPredictionSpreadDays(this.today);
     this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today, this.theme);
-    this.periodCount = this.repo.getPeriods().length;
-    this.logCount = this.repo.getDailyLogs().length;
+    this.periodCount = this.repo.getPeriodCount();
+    this.logCount = this.repo.getDailyLogCount();
+    this.dirtyCalendar = false;
+    this.dirtyStats = false;
+  }
+
+  private refreshCounts(): void {
+    this.periodCount = this.repo.getPeriodCount();
+    this.logCount = this.repo.getDailyLogCount();
+  }
+
+  private flushDirtyForTab(tabIdx: number): void {
+    if (tabIdx === 1 && this.dirtyCalendar) {
+      this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
+      this.selectedLog = this.repo.getLogForDate(this.selectedDate);
+      this.upcomingPredictions = this.repo.getUpcomingPredictions(this.today, 3);
+      this.predictionSpreadDays = this.repo.getPredictionSpreadDays(this.today);
+      this.dirtyCalendar = false;
+    } else if (tabIdx === 2 && this.dirtyStats) {
+      this.stats = this.repo.getStats(this.today);
+      this.dirtyStats = false;
+    }
+  }
+
+  private refreshAfterTodayLogChange(updated: DailyLog, affectsSummary: boolean): void {
+    this.todayLog = updated;
+    if (this.selectedDate === this.today) {
+      this.selectedLog = updated;
+    }
+    if (affectsSummary) {
+      this.summary = this.repo.getTodaySummary(this.today);
+    }
+    this.dirtyCalendar = true;
+    this.dirtyStats = true;
+    this.refreshCounts();
   }
 
   private showToast(message: string): void {
@@ -318,7 +353,7 @@ struct Index {
   private async handleAdjustTodayWater(delta: number): Promise<void> {
     try {
       const updated: DailyLog = await this.repo.adjustWaterCups(this.today, delta);
-      this.refreshViewState();
+      this.refreshAfterTodayLogChange(updated, false);
       if (delta > 0 && updated.waterCups === 8) {
         this.showToast('太棒了！今日 8 杯温水目标已达成');
       }
@@ -330,7 +365,7 @@ struct Index {
   private async handleToggleTodayFolic(): Promise<void> {
     try {
       const updated: DailyLog = await this.repo.toggleFolicAcid(this.today);
-      this.refreshViewState();
+      this.refreshAfterTodayLogChange(updated, true);
       this.showToast(updated.folicAcidTaken ? '今日叶酸已打卡' : '已取消今日叶酸打卡');
     } catch (_err) {
       this.showToast('保存叶酸记录失败，请重试');
@@ -339,8 +374,8 @@ struct Index {
 
   private async handleQuickFlowPain(flowLevel: number, painLevel: number): Promise<void> {
     try {
-      await this.repo.quickUpdateFlowPain(this.today, flowLevel, painLevel);
-      this.refreshViewState();
+      const updated: DailyLog = await this.repo.quickUpdateFlowPain(this.today, flowLevel, painLevel);
+      this.refreshAfterTodayLogChange(updated, false);
       this.showToast('已更新今日经期状态');
     } catch (_err) {
       this.showToast('保存失败，请稍后重试');
@@ -349,8 +384,8 @@ struct Index {
 
   private async handleQuickBlood(bloodColor: BloodColor, bloodTexture: BloodTexture): Promise<void> {
     try {
-      await this.repo.quickUpdateBlood(this.today, bloodColor, bloodTexture);
-      this.refreshViewState();
+      const updated: DailyLog = await this.repo.quickUpdateBlood(this.today, bloodColor, bloodTexture);
+      this.refreshAfterTodayLogChange(updated, true);
       this.showToast('已更新今日经血记录');
     } catch (_err) {
       this.showToast('保存失败，请稍后重试');
@@ -360,13 +395,34 @@ struct Index {
   private async handleUpdateSettings(next: UserSettings): Promise<void> {
     try {
       const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      const themeChanged: boolean = next.themePalette !== this.settings.themePalette ||
-        next.colorSchemeMode !== this.settings.colorSchemeMode;
+      const prev: UserSettings = this.settings;
+      const themeChanged: boolean = next.themePalette !== prev.themePalette ||
+        next.colorSchemeMode !== prev.colorSchemeMode;
+      const cycleAffectingChanged: boolean =
+        next.mode !== prev.mode ||
+        next.defaultCycleLength !== prev.defaultCycleLength ||
+        next.defaultPeriodLength !== prev.defaultPeriodLength ||
+        next.lutealPhaseLength !== prev.lutealPhaseLength ||
+        next.showFertileInPeriodMode !== prev.showFertileInPeriodMode ||
+        next.pregnancyLmpDate !== prev.pregnancyLmpDate;
+      const reminderChanged: boolean =
+        next.periodReminderDays !== prev.periodReminderDays ||
+        next.ovulationReminderEnabled !== prev.ovulationReminderEnabled ||
+        next.folicReminderEnabled !== prev.folicReminderEnabled;
+
       await this.repo.updateSettings(next);
       if (themeChanged) {
         ThemeRuntimeService.applySettings(ctx, this.repo.getSettings(), ctx.config.colorMode);
       }
-      this.refreshViewState();
+      if (cycleAffectingChanged) {
+        this.refreshViewState();
+      } else {
+        this.settings = this.repo.getSettings();
+        if (reminderChanged) {
+          this.summary = this.repo.getTodaySummary(this.today);
+        }
+        this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today, this.theme);
+      }
     } catch (_err) {
       this.showToast('设置保存失败，请稍后重试');
     }
@@ -406,12 +462,13 @@ struct Index {
           } else {
             this.selectedDate = DateUtil.formatDateParts(this.calYear, this.calMonth, 1);
           }
+          this.selectedLog = this.repo.getLogForDate(this.selectedDate);
         }
       }
       const next: UserSettings = this.settings.clone();
       next.calendarViewStyle = style;
       await this.repo.updateSettings(next);
-      this.refreshViewState();
+      this.settings = this.repo.getSettings();
     } catch (_err) {
       this.showToast('日历视图切换失败，请重试');
     }
@@ -676,10 +733,16 @@ struct Index {
       Text(item.icon)
         .fontSize(18)
         .fontColor(this.currentTab === item.index ? this.theme.coral : this.theme.inkMuted)
+        .scale({
+          x: this.currentTab === item.index ? 1.08 : 1.0,
+          y: this.currentTab === item.index ? 1.08 : 1.0
+        })
+        .animation({ duration: 180, curve: Curve.EaseOut })
       Text(item.label)
         .fontSize(11)
         .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Normal)
         .fontColor(this.currentTab === item.index ? this.theme.coralDeep : this.theme.inkMuted)
+        .animation({ duration: 180, curve: Curve.EaseOut })
     }
     .width('100%')
     .height(54)
@@ -879,10 +942,13 @@ struct Index {
         }
         .barBackgroundColor(this.theme.bgCard)
         .barHeight(56)
+        .barMode(BarMode.Fixed)
+        .animationDuration(240)
+        .animationMode(AnimationMode.CONTENT_FIRST)
         .scrollable(false)
         .onChange((index: number) => {
           this.currentTab = index;
-          this.refreshViewState();
+          this.flushDirtyForTab(index);
         })
         .layoutWeight(1)
         .bindSheet($$this.showReportSheet, this.DoctorReportSheetBuilder(), {

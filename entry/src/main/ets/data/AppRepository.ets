@@ -64,6 +64,10 @@ export class AppRepository {
   private logs: DailyLog[] = [];
   private logMap: Map<string, DailyLog> = new Map<string, DailyLog>();
   private settings: UserSettings = new UserSettings();
+  private safetySnapshotTimer: number = -1;
+  private safetySnapshotDirty: boolean = false;
+  private widgetSyncTimer: number = -1;
+  private pendingWidgetPalette: ThemePalette | undefined = undefined;
 
   static getInstance(): AppRepository {
     if (AppRepository.instance === null) {
@@ -140,6 +144,14 @@ export class AppRepository {
 
   getDailyLogs(): DailyLog[] {
     return this.logs.slice();
+  }
+
+  getPeriodCount(): number {
+    return this.periods.length;
+  }
+
+  getDailyLogCount(): number {
+    return this.logs.length;
   }
 
   getLogForDate(date: string): DailyLog {
@@ -227,8 +239,8 @@ export class AppRepository {
       this.logMap.delete(copy.date);
     }
     this.rebuildLogsArrayFromMap();
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
+    this.scheduleSafetySnapshot();
+    this.scheduleWidgetSync();
   }
 
   async startPeriod(date: string): Promise<void> {
@@ -240,8 +252,8 @@ export class AppRepository {
       );
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
-      this.persistSafetySnapshot();
-      await this.syncWidgets();
+      this.scheduleSafetySnapshot();
+      this.scheduleWidgetSync();
     });
   }
 
@@ -250,8 +262,8 @@ export class AppRepository {
       const nextPeriods: PeriodRecord[] = CycleEngine.endPeriodOnDate(this.periods, date);
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
-      this.persistSafetySnapshot();
-      await this.syncWidgets();
+      this.scheduleSafetySnapshot();
+      this.scheduleWidgetSync();
     });
   }
 
@@ -264,8 +276,8 @@ export class AppRepository {
       );
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
-      this.persistSafetySnapshot();
-      await this.syncWidgets();
+      this.scheduleSafetySnapshot();
+      this.scheduleWidgetSync();
     });
   }
 
@@ -280,8 +292,8 @@ export class AppRepository {
       const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(remaining);
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
-      this.persistSafetySnapshot();
-      await this.syncWidgets();
+      this.scheduleSafetySnapshot();
+      this.scheduleWidgetSync();
     });
   }
 
@@ -309,8 +321,8 @@ export class AppRepository {
       const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(nextInput);
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
-      this.persistSafetySnapshot();
-      await this.syncWidgets();
+      this.scheduleSafetySnapshot();
+      this.scheduleWidgetSync();
     });
   }
 
@@ -367,8 +379,8 @@ export class AppRepository {
     const copy: UserSettings = next.clone();
     await this.settingsStore.saveSettings(copy);
     this.settings = copy;
-    this.persistSafetySnapshot();
-    await this.syncWidgets();
+    this.scheduleSafetySnapshot();
+    this.scheduleWidgetSync();
   }
 
   async updateSettings(next: UserSettings): Promise<void> {
@@ -467,6 +479,7 @@ export class AppRepository {
       this.logs = decoded.payload.dailyLogs;
       this.rebuildLogMap();
       this.settings = restoredSettings;
+      this.cancelPendingTimers();
       this.persistSafetySnapshot();
       await this.syncWidgets();
 
@@ -480,6 +493,7 @@ export class AppRepository {
 
   async clearAllData(): Promise<void> {
     return this.enqueueMutation<void>(async (): Promise<void> => {
+      this.cancelPendingTimers();
       await this.db.clearAllRecords();
       if (this.appContext !== null) {
         // 用户显式清空数据时同步清除本地兜底快照，确保私密记录彻底抹除
@@ -518,6 +532,66 @@ export class AppRepository {
     } catch (err) {
       hilog.warn(LOG_DOMAIN, LOG_TAG, 'Widget sync skipped after storage commit: %{public}s', JSON.stringify(err));
     }
+  }
+
+  flushPendingWork(): void {
+    if (this.safetySnapshotTimer !== -1) {
+      clearTimeout(this.safetySnapshotTimer);
+      this.safetySnapshotTimer = -1;
+    }
+    if (this.safetySnapshotDirty) {
+      this.safetySnapshotDirty = false;
+      this.persistSafetySnapshot();
+    }
+    if (this.widgetSyncTimer !== -1) {
+      clearTimeout(this.widgetSyncTimer);
+      this.widgetSyncTimer = -1;
+      const pal: ThemePalette | undefined = this.pendingWidgetPalette;
+      this.pendingWidgetPalette = undefined;
+      this.syncWidgets(pal).catch(() => {});
+    }
+  }
+
+  private cancelPendingTimers(): void {
+    if (this.safetySnapshotTimer !== -1) {
+      clearTimeout(this.safetySnapshotTimer);
+      this.safetySnapshotTimer = -1;
+    }
+    this.safetySnapshotDirty = false;
+    if (this.widgetSyncTimer !== -1) {
+      clearTimeout(this.widgetSyncTimer);
+      this.widgetSyncTimer = -1;
+    }
+    this.pendingWidgetPalette = undefined;
+  }
+
+  private scheduleSafetySnapshot(): void {
+    this.safetySnapshotDirty = true;
+    if (this.safetySnapshotTimer !== -1) {
+      clearTimeout(this.safetySnapshotTimer);
+    }
+    this.safetySnapshotTimer = setTimeout((): void => {
+      this.safetySnapshotTimer = -1;
+      if (this.safetySnapshotDirty) {
+        this.safetySnapshotDirty = false;
+        this.persistSafetySnapshot();
+      }
+    }, 220);
+  }
+
+  private scheduleWidgetSync(palette?: ThemePalette): void {
+    if (palette !== undefined) {
+      this.pendingWidgetPalette = palette;
+    }
+    if (this.widgetSyncTimer !== -1) {
+      clearTimeout(this.widgetSyncTimer);
+    }
+    this.widgetSyncTimer = setTimeout((): void => {
+      this.widgetSyncTimer = -1;
+      const pal: ThemePalette | undefined = this.pendingWidgetPalette;
+      this.pendingWidgetPalette = undefined;
+      this.syncWidgets(pal).catch(() => {});
+    }, 150);
   }
 
   private persistSafetySnapshot(): void {

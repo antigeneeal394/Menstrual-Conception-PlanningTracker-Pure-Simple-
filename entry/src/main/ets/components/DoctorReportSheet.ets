@@ -88,6 +88,7 @@ export struct DoctorReportSheet {
           .fontColor(this.formatMode === 'txt' ? this.theme.inkOnAccent : this.theme.inkSecondary)
           .backgroundColor(this.formatMode === 'txt' ? this.theme.coral : '#00000000')
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .animation({ duration: 180, curve: Curve.EaseOut })
           .accessibilityText('切换为就诊摘要文本格式')
           .onClick(() => {
             this.formatMode = 'txt';
@@ -105,6 +106,7 @@ export struct DoctorReportSheet {
           .fontColor(this.formatMode === 'csv' ? this.theme.inkOnAccent : this.theme.inkSecondary)
           .backgroundColor(this.formatMode === 'csv' ? this.theme.sage : '#00000000')
           .borderRadius(AppMetrics.RADIUS_PILL)
+          .animation({ duration: 180, curve: Curve.EaseOut })
           .accessibilityText('切换为记录明细表格格式')
           .onClick(() => {
             this.formatMode = 'csv';

@@ -263,6 +263,7 @@ export struct SettingsTab {
                 .fontColor(this.settings.colorSchemeMode === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
                 .backgroundColor(this.settings.colorSchemeMode === opt.value ? this.theme.coral : '#00000000')
                 .borderRadius(AppMetrics.RADIUS_PILL)
+                .animation({ duration: 180, curve: Curve.EaseOut })
                 .onClick(() => {
                   this.selectColorScheme(opt.value);
                 })
@@ -320,6 +321,7 @@ export struct SettingsTab {
                 width: this.settings.themePalette === swatch.id ? 1.5 : 1,
                 color: this.settings.themePalette === swatch.id ? this.theme.coral : this.theme.borderLight
               })
+              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.selectPalette(swatch.id);
               })

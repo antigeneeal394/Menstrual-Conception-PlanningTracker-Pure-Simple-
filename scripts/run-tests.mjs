@@ -1961,6 +1961,43 @@ test('好评软件对标零冗余升级：离线农历（GB/T 33661-2017）、�
   assert.ok(privSrc.includes('复制就诊摘要与未来日程仅写入系统剪贴板'));
 });
 
+test('丝滑无卡顿性能与动效回归：防抖合并快照/卡片同步、生命周期冲刷、Tab 脏标记与 ArkUI 原生过渡配置', () => {
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoSrc.includes('scheduleSafetySnapshot()') && repoSrc.includes('scheduleWidgetSync('), '高频记录路径须使用防抖合并异步队列而非同步阻塞主线程');
+  assert.ok(repoSrc.includes('flushPendingWork()') && repoSrc.includes('cancelPendingTimers()'), 'AppRepository 须提供冲刷与取消定时器能力');
+  assert.ok(repoSrc.includes('getPeriodCount()') && repoSrc.includes('getDailyLogCount()'), 'AppRepository 须提供 O(1) 计数方法避免为读取数量克隆数组');
+  assert.ok((repoSrc.match(/this\.cancelPendingTimers\(\);/g) || []).length >= 2, 'importBackup 与 clearAllData 均须先取消挂起防抖定时器');
+
+  const abilitySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  assert.equal((abilitySrc.match(/repo\.flushPendingWork\(\);/g) || []).length >= 2, true, 'EntryAbility.onBackground 与 onDestroy 均须冲刷挂起快照/卡片同步');
+
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(indexSrc.includes('dirtyCalendar') && indexSrc.includes('dirtyStats'), 'Index 须维护跨 Tab 脏标记延迟刷新');
+  assert.ok(indexSrc.includes('flushDirtyForTab(index)'), 'Tabs.onChange 须调用 flushDirtyForTab 避免切页动画期间全量重算');
+  assert.ok(indexSrc.includes('.barMode(BarMode.Fixed)') && indexSrc.includes('.animationDuration(240)') && indexSrc.includes('.animationMode(AnimationMode.CONTENT_FIRST)'), 'Tabs 须配置 API 12 原生丝滑切页参数');
+  assert.ok(indexSrc.includes('refreshAfterTodayLogChange('), '今日快捷动作须局部刷新避免全量重算');
+  const styleFnIdx = indexSrc.indexOf('private async handleChangeCalendarStyle');
+  const styleFnEnd = indexSrc.indexOf('private jumpCalendarToToday', styleFnIdx);
+  assert.equal(indexSrc.slice(styleFnIdx, styleFnEnd).includes('this.refreshViewState()'), false, '切换日历展示样式不应触发全量 4 Tab 重算');
+
+  const ringSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringSrc.includes('lastDrawKey') && ringSrc.includes('buildDrawKey()'), 'CycleRingCard 须缓存绘制键跳过重复 Canvas 重绘');
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('private selectedDateSubtitle(): string') && calTabSrc.includes('.animation({'), 'CalendarTab 须复用 selectedDateSubtitle 并配置动画');
+
+  for (const rel of [
+    'entry/src/main/ets/pages/TodayTab.ets',
+    'entry/src/main/ets/pages/SettingsTab.ets',
+    'entry/src/main/ets/components/CyclePhaseTimeline.ets',
+    'entry/src/main/ets/components/DoctorReportSheet.ets',
+    'entry/src/main/ets/components/PeriodEditSheet.ets'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(src.includes('.animation({'), `${rel} 须配置平滑交互动画`);
+  }
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

@@ -206,10 +206,13 @@ export default class EntryAbility extends UIAbility {
   onBackground(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onBackground');
     this.hasEnteredBackground = true;
-    // 进入后台时立即触发隐私锁遮罩，降低多任务切换缩略图与返回首帧泄露私密记录的风险
+    // 进入后台时立即冲刷防抖队列中的本地安全快照与卡片同步，确保零丢失
     const repo: AppRepository = AppRepository.getInstance();
-    if (repo.isInitialized() && repo.getSettings().privacyLockEnabled) {
-      AppStorage.setOrCreate('appLocked', true);
+    if (repo.isInitialized()) {
+      repo.flushPendingWork();
+      if (repo.getSettings().privacyLockEnabled) {
+        AppStorage.setOrCreate('appLocked', true);
+      }
     }
   }
 
@@ -222,6 +225,10 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(LOG_DOMAIN, LOG_TAG, 'EntryAbility onDestroy');
+    const repo: AppRepository = AppRepository.getInstance();
+    if (repo.isInitialized()) {
+      repo.flushPendingWork();
+    }
     this.isWindowDestroyed = true;
     this.releaseWindowListeners();
     ThemeRuntimeService.detachWindow();

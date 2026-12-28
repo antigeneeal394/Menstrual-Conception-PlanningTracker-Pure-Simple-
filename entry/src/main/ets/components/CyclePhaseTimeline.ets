@@ -148,6 +148,7 @@ export struct CyclePhaseTimeline {
                 width: seg.isCurrent ? 1.5 : 0,
                 color: seg.isCurrent ? this.theme.inkPrimary : '#00000000'
               })
+              .animation({ duration: 200, curve: Curve.EaseOut })
           }
           .layoutWeight(Math.max(1, seg.weight))
           .height(28)
@@ -190,6 +191,7 @@ export struct CyclePhaseTimeline {
             color: this.selectedKey === seg.key ? this.toneAccent(seg.toneKey) : this.theme.borderLight
           })
           .borderRadius(AppMetrics.RADIUS_SM)
+          .animation({ duration: 180, curve: Curve.EaseOut })
           .alignItems(HorizontalAlign.Center)
           .accessibilityText(`查看${seg.label}${seg.rangeText}养护建议`)
           .onClick(() => {
