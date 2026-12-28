@@ -30,7 +30,8 @@
 
 ### 4. 周期节律条、健康自检、偏移筛查、就诊报告与原生 Canvas 图表
 - **周期节律 / 孕期三阶段互动条**（参考 Clue Cycle Phase Insights）：首页按比例展示「经期 / 卵泡期 / 排卵窗 / 黄体期」（孕期模式切换为孕早/中/晚期），点击任意阶段即可查看能量与养护建议，备孕模式额外展示精准时机指引。
-- **日历月度速览微条**：切换月份时自动统计本月经期天数、同房次数、LH 阳性/强阳天数与痛经天数。
+- **日历月度速览微条与未来 3 次预测**：切换月份自动统计本月经期天数、同房次数、LH 阳性/强阳天数与痛经天数；新增「未来预测」卡与基于真实历史波动计算的**预测浮动区间（约±X天）**，点击即可跳至目标月份，并支持**一键复制脱敏日程**；今日与日历详情静默显示离线**农历日期**（GB/T 33661-2017，1970–2050）。
+- **历史经期区间直编与快捷补记**：趋势页「历史经期明细」支持 `+ 补记` 与每行 `编辑` 起止日期、一键套用 3–7 天时长及可选备注，保存时自动合并重叠区间。
 - **4 维周期健康自检报告 + 节律偏移筛查**（参考 Apple Cycle Tracking）：自动评估周期长度（21~35 天）、经期时长（3~7 天）、周期波动差值（≤7 天），并筛查经期过长（>7 天）、周期过短/过长、相邻剧烈波动、近 90 天非经期出血与基于 BBT 的黄体期偏短提示（孕期模式自动静默）。
 - **常见体感 Top 5 与周期阶段聚集分析**（参考 Bearable）：自动识别症状高发阶段（如「多见于经期 80%」）。
 - **一键就诊摘要报告 (TXT) 与表格明细 (CSV) 离线导出**（参考 Flo / Apple 健康报告）：支持在「趋势 → 就诊报告」或「我的 → 备份与换机迁移」预览、一键复制或零权限导出，CSV 含 UTF-8 BOM 与防公式注入转义。
@@ -60,11 +61,11 @@
         │       ├── entrybackupability/   # PureMoonBackupAbility（手机克隆 + 系统整机云备份跨机迁移）
         │       ├── widget/pages/         # CycleWidgetCard（2×2 / 2×4 主题自适应卡片 UI）
         │       ├── model/                # 严格 ArkTS 领域模型（含经血颜色/性状、节律阶段、偏移筛查与主题模型）
-        │       ├── domain/               # DateUtil / CycleEngine / BackupCodec / PrivacyHash / SchemaMigrationPlan
+        │       ├── domain/               # DateUtil / LunarUtil / CycleEngine / BackupCodec / PrivacyHash / SchemaMigrationPlan
         │       ├── data/                 # 加密 RDB 数据库 / Preferences / LocalFileUtil / FileBackupService / UpgradeSafetyService / AppRepository
         │       ├── service/              # ThemeRuntimeService / BiometricAuthService / WidgetSyncService
         │       ├── theme/                # AppTheme（5 套主题 × 浅/深色动态令牌注册表）
-        │       ├── components/           # CycleRingCard / CyclePhaseTimeline / MonthCalendarView / DailyRecordSheet / DoctorReportSheet / PrivacyStatementSheet / WidgetPreviewCard / 图表 / 隐私锁
+        │       ├── components/           # CycleRingCard / CyclePhaseTimeline / MonthCalendarView / DailyRecordSheet / PeriodEditSheet / DoctorReportSheet / PrivacyStatementSheet / WidgetPreviewCard / 图表 / 隐私锁
         │       └── pages/                # Index / TodayTab / CalendarTab / InsightsTab / SettingsTab
         └── ohosTest/ets/test/            # DevEco Studio Hypium 单元测试
 ```

@@ -20,6 +20,7 @@ import {
   UserSettings
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
+import { LunarUtil } from '../domain/LunarUtil';
 import { CycleRingCard } from '../components/CycleRingCard';
 import { CyclePhaseTimeline } from '../components/CyclePhaseTimeline';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
@@ -142,7 +143,9 @@ export struct TodayTab {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
             Text(DateUtil.isValidDateString(this.summary.today)
-              ? DateUtil.formatShortChinese(this.summary.today) + ' · ' + DateUtil.weekdayLabel(this.summary.today)
+              ? (LunarUtil.formatShort(this.summary.today).length > 0
+                ? `${DateUtil.formatShortChinese(this.summary.today)} · ${DateUtil.weekdayLabel(this.summary.today)} · ${LunarUtil.formatShort(this.summary.today)}`
+                : `${DateUtil.formatShortChinese(this.summary.today)} · ${DateUtil.weekdayLabel(this.summary.today)}`)
               : '--')
               .fontSize(12)
               .fontColor(this.theme.inkSecondary)
@@ -451,9 +454,13 @@ export struct TodayTab {
                 .fontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.coralDeep)
-              Text(`参考周期 ${this.summary.cycleLength} 天`)
+              Text(this.summary.predictionSpreadDays > 0
+                ? `参考周期 ${this.summary.cycleLength} 天 · 约±${this.summary.predictionSpreadDays}天`
+                : `参考周期 ${this.summary.cycleLength} 天`)
                 .fontSize(11)
                 .fontColor(this.theme.inkSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
             .padding(14)

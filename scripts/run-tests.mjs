@@ -48,6 +48,7 @@ function copyEtsAsTs(relSrc, relDst) {
 const modelTs = copyEtsAsTs('entry/src/main/ets/model/CycleModels.ets', 'model/CycleModels.ts');
 const themeTs = copyEtsAsTs('entry/src/main/ets/theme/AppTheme.ets', 'theme/AppTheme.ts');
 const dateTs = copyEtsAsTs('entry/src/main/ets/domain/DateUtil.ets', 'domain/DateUtil.ts');
+const lunarTs = copyEtsAsTs('entry/src/main/ets/domain/LunarUtil.ets', 'domain/LunarUtil.ts');
 const hashTs = copyEtsAsTs('entry/src/main/ets/domain/PrivacyHash.ets', 'domain/PrivacyHash.ts');
 const engineTs = copyEtsAsTs('entry/src/main/ets/domain/CycleEngine.ets', 'domain/CycleEngine.ts');
 const codecTs = copyEtsAsTs('entry/src/main/ets/domain/BackupCodec.ets', 'domain/BackupCodec.ts');
@@ -77,6 +78,7 @@ const {
 } = await import(pathToFileURL(modelTs).href);
 const { THEME_SWATCHES, ThemeRegistry } = await import(pathToFileURL(themeTs).href);
 const { DateUtil } = await import(pathToFileURL(dateTs).href);
+const { LunarUtil } = await import(pathToFileURL(lunarTs).href);
 const { PrivacyHash } = await import(pathToFileURL(hashTs).href);
 const { CycleEngine } = await import(pathToFileURL(engineTs).href);
 const { BackupCodec } = await import(pathToFileURL(codecTs).href);
@@ -1872,6 +1874,91 @@ test('五轮全量逐文件深查回归：非经期出血保真、CSPRNG 盐值�
 
   const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
   assert.ok(privSrc.includes('仅写入系统剪贴板') && privSrc.includes('.height(38)'), 'PrivacyStatementSheet 须完整披露剪贴板/快照脱敏并提升关闭按钮热区');
+});
+
+test('好评软件对标零冗余升级：离线农历（GB/T 33661-2017）、未来 3 次预测与波动区间、历史经期直编与补记抽屉层级守卫', () => {
+  // 1. GB/T 33661-2017 农历基准日校验（含 2025 闰六月、2025-2029 无大年三十、2030 恢复腊月三十）
+  assert.equal(LunarUtil.formatShort('invalid'), '');
+  assert.equal(LunarUtil.formatShort('1970-02-05'), '');
+  assert.equal(LunarUtil.formatShort('1970-02-06'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2024-02-10'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2025-01-29'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2025-07-25'), '闰六月初一');
+  assert.equal(LunarUtil.formatShort('2026-02-17'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2026-12-24'), '冬月十六');
+  assert.equal(LunarUtil.formatShort('2026-12-28'), '冬月二十');
+  assert.equal(LunarUtil.formatShort('2027-01-15'), '腊月初八');
+  assert.equal(LunarUtil.formatShort('2027-02-05'), '腊月廿九');
+  assert.equal(LunarUtil.formatShort('2027-02-06'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2028-01-26'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2029-02-12'), '腊月廿九');
+  assert.equal(LunarUtil.formatShort('2029-02-13'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2030-02-02'), '腊月三十');
+  assert.equal(LunarUtil.formatShort('2030-02-03'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2031-01-23'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2034-02-19'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2038-02-04'), '正月初一');
+  assert.equal(LunarUtil.formatShort('2051-02-12'), '');
+
+  // 2. 预测波动区间（±X 天）：不足 2 个间隔返回 0；正常波动向上取整；极端波动限幅 7 天；忽略未来记录
+  const oneGap = [
+    new PeriodRecord('p1', '2026-11-01', '2026-11-05'),
+    new PeriodRecord('p2', '2026-11-29', '2026-12-03')
+  ];
+  assert.equal(CycleEngine.computePredictionSpreadDays(oneGap, '2026-12-28'), 0);
+
+  const regularPeriods = [
+    new PeriodRecord('p1', '2026-09-01', '2026-09-05'),
+    new PeriodRecord('p2', '2026-09-29', '2026-10-03'), // 28
+    new PeriodRecord('p3', '2026-10-30', '2026-11-03'), // 31
+    new PeriodRecord('p4', '2026-11-26', '2026-11-30'), // 27
+    new PeriodRecord('pf', '2027-02-01', '2027-02-05')  // 未来日期不得干扰
+  ];
+  assert.equal(CycleEngine.computePredictionSpreadDays(regularPeriods, '2026-12-28'), 2);
+  const summary = CycleEngine.computeTodaySummary(regularPeriods, [], new UserSettings(), '2026-12-28');
+  assert.equal(summary.predictionSpreadDays, 2);
+
+  const widePeriods = [
+    new PeriodRecord('w1', '2026-08-01', '2026-08-05'),
+    new PeriodRecord('w2', '2026-08-22', '2026-08-26'), // 21
+    new PeriodRecord('w3', '2026-10-05', '2026-10-09')  // 44
+  ];
+  assert.equal(CycleEngine.computePredictionSpreadDays(widePeriods, '2026-12-28'), 7);
+
+  // 3. 未来日程纯离线剪贴板文本（含隐私脱敏校验）
+  const preds = CycleEngine.generatePredictions(regularPeriods, [], new UserSettings(), '2026-12-28', 3).slice(1);
+  assert.equal(preds.length, 3);
+  const plainSched = CycleEngine.buildUpcomingScheduleText(preds, 2, false);
+  const maskedSched = CycleEngine.buildUpcomingScheduleText(preds, 2, true);
+  assert.ok(plainSched.includes('预计经期') && plainSched.includes('易孕窗') && plainSched.includes('±2 天'));
+  assert.ok(maskedSched.includes('暖休窗口') && !maskedSched.includes('经期') && !maskedSched.includes('易孕'));
+  assert.equal(CycleEngine.buildUpcomingScheduleText([], 0, false), '');
+
+  // 4. 界面、分层与模态互斥静态审计
+  const editSheetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PeriodEditSheet.ets'), 'utf8');
+  assert.ok(editSheetSrc.includes('开始日期（大姨妈来了）') && editSheetSrc.includes('结束日期（大姨妈走了）'));
+  assert.ok(editSheetSrc.includes('DURATION_PRESETS') && editSheetSrc.includes('.height(38)') && editSheetSrc.includes('.accessibilityText('));
+
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.equal((indexSrc.match(/this\.showPeriodEditSheet = false;/g) || []).length >= 9, true, '所有互斥浮层/锁屏/返回/保存路径须关闭 showPeriodEditSheet');
+  assert.ok(!indexSrc.includes('InsightsTab({') || indexSrc.includes('Column() {\n              InsightsTab({'), 'PeriodEditSheet bindSheet 须挂载在内置 Column 容器上而非自定义 struct');
+  assert.ok(indexSrc.includes('handleCopyUpcomingSchedule') && indexSrc.includes('upsertPeriodRange'));
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('未来预测') && calTabSrc.includes('复制日程') && calTabSrc.includes('LunarUtil.formatShort(this.selectedDate)'));
+  assert.ok(calTabSrc.includes('minHeight: 44') && calTabSrc.includes('minHeight: 32'));
+
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  assert.ok(todaySrc.includes('LunarUtil.formatShort(this.summary.today)') && todaySrc.includes('this.summary.predictionSpreadDays > 0'));
+
+  const insightsSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  assert.ok(insightsSrc.includes('+ 补记') && insightsSrc.includes("Text('编辑')") && insightsSrc.includes("Text('删除')") && insightsSrc.includes('minHeight: 34'));
+
+  const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
+  assert.ok(repoSrc.includes('async upsertPeriodRange(') && repoSrc.includes('CycleEngine.normalizePeriods(nextInput)'));
+
+  const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
+  assert.ok(privSrc.includes('复制就诊摘要与未来日程仅写入系统剪贴板'));
 });
 
 fs.rmSync(tempDir, { recursive: true, force: true });

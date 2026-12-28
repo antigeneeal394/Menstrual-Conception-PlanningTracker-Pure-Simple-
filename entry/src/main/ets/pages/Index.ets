@@ -9,10 +9,12 @@ import {
   DailyLog,
   DayCalendarInfo,
   PeriodRecord,
+  PredictedCycle,
   TrackingMode,
   UserSettings,
   WidgetSnapshot
 } from '../model/CycleModels';
+import { CycleEngine } from '../domain/CycleEngine';
 import { DateParts, DateUtil, YearMonth } from '../domain/DateUtil';
 import { AppRepository, ImportOutcome } from '../data/AppRepository';
 import { BackupExportResult, FileBackupService } from '../data/FileBackupService';
@@ -20,6 +22,7 @@ import { BiometricAuthService } from '../service/BiometricAuthService';
 import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
 import { DailyRecordSheet } from '../components/DailyRecordSheet';
 import { DoctorReportSheet } from '../components/DoctorReportSheet';
+import { PeriodEditSheet } from '../components/PeriodEditSheet';
 import { PinOverlayMode, PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
 import { PrivacyStatementSheet } from '../components/PrivacyStatementSheet';
 import { TodayTab } from './TodayTab';
@@ -88,6 +91,17 @@ struct Index {
   @State reportText: string = '';
   @State csvText: string = '';
 
+  // 未来 3 个周期预测与浮动区间
+  @State upcomingPredictions: PredictedCycle[] = [];
+  @State predictionSpreadDays: number = 0;
+
+  // 历史经期区间编辑 / 快捷补记抽屉状态
+  @State showPeriodEditSheet: boolean = false;
+  @State editingPeriodId: string = '';
+  @State editingPeriodStart: string = '';
+  @State editingPeriodEnd: string = '';
+  @State editingPeriodNote: string = '';
+
   // PIN 设置/关闭弹窗状态
   @State pinOverlayVisible: boolean = false;
   @State pinOverlayMode: PinOverlayMode = PinOverlayMode.SETUP;
@@ -107,6 +121,7 @@ struct Index {
       this.showRecordSheet = false;
       this.showPrivacySheet = false;
       this.showReportSheet = false;
+      this.showPeriodEditSheet = false;
       this.pinOverlayVisible = false;
     }
   }
@@ -115,6 +130,10 @@ struct Index {
     // 优先关闭非锁屏浮层/抽屉，不直接退出应用；锁屏态交由系统退回桌面，绝不绕过解锁
     if (this.pinOverlayVisible) {
       this.pinOverlayVisible = false;
+      return true;
+    }
+    if (this.showPeriodEditSheet) {
+      this.showPeriodEditSheet = false;
       return true;
     }
     if (this.showReportSheet) {
@@ -197,6 +216,8 @@ struct Index {
     this.selectedLog = this.repo.getLogForDate(this.selectedDate);
     this.calendarCells = this.repo.getMonthCalendar(this.calYear, this.calMonth, this.today);
     this.stats = this.repo.getStats(this.today);
+    this.upcomingPredictions = this.repo.getUpcomingPredictions(this.today, 3);
+    this.predictionSpreadDays = this.repo.getPredictionSpreadDays(this.today);
     this.widgetSnapshot = this.repo.getWidgetSnapshot(this.today, this.theme);
     this.periodCount = this.repo.getPeriods().length;
     this.logCount = this.repo.getDailyLogs().length;
@@ -216,6 +237,7 @@ struct Index {
   private openSheetForDate(date: string): void {
     this.showPrivacySheet = false;
     this.showReportSheet = false;
+    this.showPeriodEditSheet = false;
     this.pinOverlayVisible = false;
     this.sheetDate = date;
     this.sheetInitialPeriod = this.repo.isRecordedPeriodDate(date);
@@ -226,6 +248,7 @@ struct Index {
   private openPrivacyStatement(): void {
     this.showRecordSheet = false;
     this.showReportSheet = false;
+    this.showPeriodEditSheet = false;
     this.pinOverlayVisible = false;
     this.showPrivacySheet = true;
   }
@@ -510,10 +533,77 @@ struct Index {
   private openDoctorReport(): void {
     this.showRecordSheet = false;
     this.showPrivacySheet = false;
+    this.showPeriodEditSheet = false;
     this.pinOverlayVisible = false;
     this.reportText = this.repo.getMedicalSummaryReport(this.today);
     this.csvText = this.repo.getCsvExport();
     this.showReportSheet = true;
+  }
+
+  private openPeriodEditor(periodId: string): void {
+    this.showRecordSheet = false;
+    this.showPrivacySheet = false;
+    this.showReportSheet = false;
+    this.pinOverlayVisible = false;
+    if (periodId.length > 0) {
+      const existing: PeriodRecord | null = this.repo.getPeriodById(periodId);
+      if (existing === null) {
+        this.showToast('未找到该段经期记录');
+        return;
+      }
+      this.editingPeriodId = existing.id;
+      this.editingPeriodStart = existing.startDate;
+      this.editingPeriodEnd = existing.endDate;
+      this.editingPeriodNote = existing.note;
+    } else {
+      const safeLen: number = Math.max(1, Math.min(14, this.settings.defaultPeriodLength));
+      this.editingPeriodId = '';
+      this.editingPeriodStart = DateUtil.addDays(this.today, -(safeLen - 1));
+      this.editingPeriodEnd = this.today;
+      this.editingPeriodNote = '';
+    }
+    this.showPeriodEditSheet = true;
+  }
+
+  private async handleSavePeriodRange(existingId: string, startDate: string, endDate: string, note: string): Promise<void> {
+    try {
+      await this.repo.upsertPeriodRange(existingId, startDate, endDate, note);
+      this.showPeriodEditSheet = false;
+      this.refreshViewState();
+      this.showToast(existingId.length > 0 ? '已更新该段经期记录' : '已补记历史经期记录');
+    } catch (_err) {
+      this.showToast('保存经期区间失败，请检查日期后重试');
+    }
+  }
+
+  private async handleCopyUpcomingSchedule(): Promise<void> {
+    const text: string = CycleEngine.buildUpcomingScheduleText(
+      this.upcomingPredictions,
+      this.predictionSpreadDays,
+      this.settings.widgetPrivacyMask
+    );
+    await this.handleCopyReportText(
+      text,
+      this.settings.widgetPrivacyMask ? '已复制脱敏后的未来日程提醒' : '已复制未来 3 次周期日程提醒'
+    );
+  }
+
+  @Builder
+  private PeriodEditSheetBuilder() {
+    PeriodEditSheet({
+      editingId: this.editingPeriodId,
+      initialStartDate: this.editingPeriodStart,
+      initialEndDate: this.editingPeriodEnd,
+      initialNote: this.editingPeriodNote,
+      maxDate: this.today,
+      defaultPeriodLength: this.settings.defaultPeriodLength,
+      onSave: (existingId: string, startDate: string, endDate: string, note: string) => {
+        this.handleSavePeriodRange(existingId, startDate, endDate, note);
+      },
+      onClose: () => {
+        this.showPeriodEditSheet = false;
+      }
+    })
   }
 
   private async handleCopyReportText(content: string, label: string): Promise<void> {
@@ -639,6 +729,8 @@ struct Index {
               selectedLog: this.selectedLog,
               mode: this.settings.mode,
               calendarViewStyle: this.settings.calendarViewStyle,
+              upcomingPredictions: this.upcomingPredictions,
+              predictionSpreadDays: this.predictionSpreadDays,
               onPrevMonth: () => {
                 this.shiftCalendarMonth(-1);
               },
@@ -703,19 +795,40 @@ struct Index {
               },
               onOpenSheetForSelected: () => {
                 this.openSheetForDate(this.selectedDate);
+              },
+              onCopyUpcomingSchedule: () => {
+                this.handleCopyUpcomingSchedule();
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[1]))
 
           TabContent() {
-            InsightsTab({
-              stats: this.stats,
-              mode: this.settings.mode,
-              onDeletePeriod: (id: string) => {
-                this.confirmDeletePeriod(id);
-              },
-              onOpenDoctorReport: () => {
-                this.openDoctorReport();
+            Column() {
+              InsightsTab({
+                stats: this.stats,
+                mode: this.settings.mode,
+                onDeletePeriod: (id: string) => {
+                  this.confirmDeletePeriod(id);
+                },
+                onEditPeriod: (id: string) => {
+                  this.openPeriodEditor(id);
+                },
+                onAddPeriod: () => {
+                  this.openPeriodEditor('');
+                },
+                onOpenDoctorReport: () => {
+                  this.openDoctorReport();
+                }
+              })
+            }
+            .width('100%')
+            .height('100%')
+            .bindSheet($$this.showPeriodEditSheet, this.PeriodEditSheetBuilder(), {
+              height: SheetSize.LARGE,
+              dragBar: true,
+              backgroundColor: this.theme.bgCanvas,
+              onDisappear: () => {
+                this.showPeriodEditSheet = false;
               }
             })
           }.tabBar(this.TabBarItem(TAB_ITEMS[2]))
@@ -734,6 +847,7 @@ struct Index {
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
                 this.showReportSheet = false;
+                this.showPeriodEditSheet = false;
                 this.pinOverlayMode = PinOverlayMode.SETUP;
                 this.pinOverlayVisible = true;
               },
@@ -741,6 +855,7 @@ struct Index {
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
                 this.showReportSheet = false;
+                this.showPeriodEditSheet = false;
                 this.pinOverlayMode = PinOverlayMode.DISABLE;
                 this.pinOverlayVisible = true;
               },

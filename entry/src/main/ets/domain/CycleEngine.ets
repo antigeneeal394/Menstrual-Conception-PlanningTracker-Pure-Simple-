@@ -586,6 +586,7 @@ export class CycleEngine {
 
     const cycleDay: number = DateUtil.diffDays(anchor.startDate, today) + 1;
     summary.cycleDay = cycleDay > 0 ? cycleDay : 1;
+    summary.predictionSpreadDays = CycleEngine.computePredictionSpreadDays(normalized, today);
     summary.nextPeriodDate = nextCycle.periodStart;
     const isCurrentOvulationTarget: boolean = DateUtil.compareDates(today, currentCycle.ovulationDate) <= 0;
     summary.nextOvulationDate = isCurrentOvulationTarget
@@ -2009,6 +2010,67 @@ export class CycleEngine {
       return '"' + val.replace(/"/g, '""') + '"';
     }
     return val;
+  }
+
+  /**
+   * 基于近 6 段有效历史周期间隔（15~90 天）估算预测浮动区间（±1~±7 天）；
+   * 历史间隔不足 2 个时返回 0（不虚构置信区间）。
+   */
+  static computePredictionSpreadDays(periods: PeriodRecord[], today: string): number {
+    const normalized: PeriodRecord[] = CycleEngine.normalizePeriods(periods);
+    const occurred: PeriodRecord[] = CycleEngine.filterOccurredPeriods(normalized, today);
+    const lengths: number[] = [];
+    for (let i = 1; i < occurred.length; i++) {
+      const gap: number = DateUtil.diffDays(occurred[i - 1].startDate, occurred[i].startDate);
+      if (gap >= 15 && gap <= 90) {
+        lengths.push(gap);
+      }
+    }
+    if (lengths.length < 2) {
+      return 0;
+    }
+    const startIdx: number = Math.max(0, lengths.length - 6);
+    let minLen: number = lengths[startIdx];
+    let maxLen: number = lengths[startIdx];
+    for (let i = startIdx + 1; i < lengths.length; i++) {
+      if (lengths[i] < minLen) {
+        minLen = lengths[i];
+      }
+      if (lengths[i] > maxLen) {
+        maxLen = lengths[i];
+      }
+    }
+    const halfSpread: number = Math.ceil((maxLen - minLen) / 2);
+    return CycleEngine.clamp(halfSpread, 1, 7);
+  }
+
+  /**
+   * 生成简洁的未来周期日程摘要文本（纯本地剪贴板分享，支持隐私脱敏）
+   */
+  static buildUpcomingScheduleText(
+    predictions: PredictedCycle[],
+    spreadDays: number,
+    masked: boolean
+  ): string {
+    if (predictions.length === 0) {
+      return '';
+    }
+    const lines: string[] = [];
+    lines.push(masked ? '【素月节律提醒】' : '【素月周期提醒】');
+    const spreadSuffix: string = spreadDays > 0 ? `（约 ±${spreadDays} 天）` : '';
+    const count: number = Math.min(3, predictions.length);
+    for (let i = 0; i < count; i++) {
+      const p: PredictedCycle = predictions[i];
+      const rangeStr: string = `${DateUtil.formatShortChinese(p.periodStart)}–${DateUtil.formatShortChinese(p.periodEnd)}`;
+      if (masked) {
+        lines.push(`${i + 1}. 暖休窗口：${rangeStr}${spreadSuffix}`);
+      } else {
+        const fertStr: string = `${DateUtil.formatShortChinese(p.fertileStart)}–${DateUtil.formatShortChinese(p.fertileEnd)}`;
+        lines.push(`${i + 1}. 预计经期 ${rangeStr}${spreadSuffix} · 易孕窗 ${fertStr}`);
+      }
+    }
+    lines.push('仅供参考，请以实际身体状态为准。');
+    return lines.join('\n');
   }
 
   private static clamp(val: number, min: number, max: number): number {

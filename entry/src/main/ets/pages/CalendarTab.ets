@@ -9,9 +9,11 @@ import {
   LhTestResult,
   LogLabelHelper,
   MucusType,
+  PredictedCycle,
   TrackingMode
 } from '../model/CycleModels';
 import { DateUtil } from '../domain/DateUtil';
+import { LunarUtil } from '../domain/LunarUtil';
 import { MonthCalendarView } from '../components/MonthCalendarView';
 import { AppMetrics, ThemePalette, ThemeRegistry } from '../theme/AppTheme';
 
@@ -78,6 +80,8 @@ export struct CalendarTab {
   @Prop selectedLog: DailyLog = new DailyLog('');
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
   @Prop calendarViewStyle: CalendarViewStyle = CalendarViewStyle.CLASSIC;
+  @Prop upcomingPredictions: PredictedCycle[] = [];
+  @Prop predictionSpreadDays: number = 0;
 
   onPrevMonth: () => void = () => {};
   onNextMonth: () => void = () => {};
@@ -90,6 +94,7 @@ export struct CalendarTab {
   onStartPeriodOnSelected: () => void = () => {};
   onEndPeriodOnSelected: () => void = () => {};
   onOpenSheetForSelected: () => void = () => {};
+  onCopyUpcomingSchedule: () => void = () => {};
 
   private findSelectedCell(): DayCalendarInfo | null {
     for (let i = 0; i < this.cells.length; i++) {
@@ -376,7 +381,9 @@ export struct CalendarTab {
               }
               .width('100%')
               Row({ space: 8 }) {
-                Text(this.selectedDate)
+                Text(LunarUtil.formatShort(this.selectedDate).length > 0
+                  ? `${this.selectedDate} · ${LunarUtil.formatShort(this.selectedDate)}`
+                  : this.selectedDate)
                   .fontSize(11)
                   .fontColor(this.theme.inkMuted)
                   .maxLines(1)
@@ -563,6 +570,88 @@ export struct CalendarTab {
         .backgroundColor(this.theme.bgCard)
         .borderRadius(AppMetrics.RADIUS_LG)
         .border({ width: 1, color: this.theme.borderLight })
+
+        // 未来 3 个周期预测时间表（行程规划/备孕参考，点击直达对应月份）
+        if (this.mode !== TrackingMode.PREGNANCY && this.upcomingPredictions.length > 0) {
+          Column({ space: 10 }) {
+            Row({ space: 6 }) {
+              Text('未来预测')
+                .fontSize(15)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.theme.inkPrimary)
+              if (this.predictionSpreadDays > 0) {
+                Text(`约±${this.predictionSpreadDays}天`)
+                  .fontSize(10)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme.coralDeep)
+                  .backgroundColor(this.theme.coralSoft)
+                  .padding({ left: 7, right: 7, top: 2, bottom: 2 })
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .maxLines(1)
+              }
+              Blank()
+              Text('复制日程')
+                .fontSize(11)
+                .minFontSize(10)
+                .maxFontSize(11)
+                .maxLines(1)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.theme.sageDeep)
+                .backgroundColor(this.theme.sageSoft)
+                .constraintSize({ minHeight: 32 })
+                .textAlign(TextAlign.Center)
+                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .borderRadius(AppMetrics.RADIUS_PILL)
+                .accessibilityText('复制未来周期日程提醒')
+                .onClick(() => {
+                  this.onCopyUpcomingSchedule();
+                })
+            }
+            .width('100%')
+            .alignItems(VerticalAlign.Center)
+
+            ForEach(this.upcomingPredictions, (pred: PredictedCycle) => {
+              Row({ space: 8 }) {
+                Column({ space: 3 }) {
+                  Text(`预计经期 ${DateUtil.formatShortChinese(pred.periodStart)} — ${DateUtil.formatShortChinese(pred.periodEnd)}`)
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.theme.inkPrimary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(`易孕窗 ${DateUtil.formatShortChinese(pred.fertileStart)}–${DateUtil.formatShortChinese(pred.fertileEnd)} · 排卵 ${DateUtil.formatShortChinese(pred.ovulationDate)}`)
+                    .fontSize(11)
+                    .fontColor(this.theme.inkSecondary)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }
+                .layoutWeight(1)
+                .alignItems(HorizontalAlign.Start)
+
+                Text('查看 ›')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme.coralDeep)
+                  .maxLines(1)
+              }
+              .width('100%')
+              .constraintSize({ minHeight: 44 })
+              .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+              .backgroundColor(this.theme.bgSoft)
+              .borderRadius(AppMetrics.RADIUS_MD)
+              .alignItems(VerticalAlign.Center)
+              .accessibilityText(`跳转到预计经期 ${DateUtil.formatShortChinese(pred.periodStart)}`)
+              .onClick(() => {
+                this.onSelectDate(pred.periodStart);
+              })
+            }, (pred: PredictedCycle) => `pred_${pred.cycleIndex}_${pred.periodStart}_${pred.ovulationDate}_${this.theme.id}_${this.theme.isDark}`)
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor(this.theme.bgCard)
+          .borderRadius(AppMetrics.RADIUS_LG)
+          .border({ width: 1, color: this.theme.borderLight })
+        }
 
         Blank().height(16)
       }

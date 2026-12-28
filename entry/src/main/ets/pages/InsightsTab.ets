@@ -56,6 +56,8 @@ export struct InsightsTab {
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
 
   onDeletePeriod: (periodId: string) => void = (_id: string) => {};
+  onEditPeriod: (periodId: string) => void = (_id: string) => {};
+  onAddPeriod: () => void = () => {};
   onOpenDoctorReport: () => void = () => {};
 
   private checkBadgeText(status: HealthCheckStatus): string {
@@ -398,26 +400,41 @@ export struct InsightsTab {
 
         // 历史经期明细列表
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             Text('历史经期明细')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
-            Blank()
-            Text('按时间倒序')
-              .fontSize(11)
-              .fontColor(this.theme.inkMuted)
+              .layoutWeight(1)
+
+            Text('+ 补记')
+              .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
+              .maxLines(1)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.theme.coralDeep)
+              .backgroundColor(this.theme.coralSoft)
+              .constraintSize({ minHeight: 34 })
+              .textAlign(TextAlign.Center)
+              .padding({ left: 11, right: 11, top: 6, bottom: 6 })
+              .borderRadius(AppMetrics.RADIUS_PILL)
+              .accessibilityText('补记一段历史经期')
+              .onClick(() => {
+                this.onAddPeriod();
+              })
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           if (this.stats.history.length === 0) {
-            Text('暂无历史经期记录，在「今日」或「日历」添加后将自动汇总于此。')
+            Text('暂无历史经期记录，可点击右上角「+ 补记」或在「今日」「日历」添加。')
               .fontSize(12)
               .fontColor(this.theme.inkMuted)
               .padding({ top: 12, bottom: 12 })
           } else {
             ForEach(this.stats.history, (item: CycleHistoryItem) => {
-              Row({ space: 10 }) {
+              Row({ space: 8 }) {
                 Column({ space: 3 }) {
                   Text(`${DateUtil.formatFullChinese(item.startDate)} — ${DateUtil.formatShortChinese(item.endDate)}`)
                     .fontSize(13)
@@ -442,10 +459,33 @@ export struct InsightsTab {
                 .layoutWeight(1)
                 .alignItems(HorizontalAlign.Start)
 
+                Text('编辑')
+                  .fontSize(12)
+                  .minFontSize(10)
+                  .maxFontSize(12)
+                  .maxLines(1)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.theme.coralDeep)
+                  .backgroundColor(this.theme.coralSoft)
+                  .constraintSize({ minHeight: 34 })
+                  .textAlign(TextAlign.Center)
+                  .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                  .borderRadius(AppMetrics.RADIUS_PILL)
+                  .accessibilityText(`编辑 ${DateUtil.formatShortChinese(item.startDate)} 经期区间`)
+                  .onClick(() => {
+                    this.onEditPeriod(item.id);
+                  })
+
                 Text('删除')
                   .fontSize(12)
-                  .fontColor(this.theme.inkMuted)
-                  .padding({ left: 10, right: 6, top: 8, bottom: 8 })
+                  .minFontSize(10)
+                  .maxFontSize(12)
+                  .maxLines(1)
+                  .fontColor(this.theme.inkSecondary)
+                  .constraintSize({ minHeight: 34 })
+                  .textAlign(TextAlign.Center)
+                  .padding({ left: 6, right: 4, top: 6, bottom: 6 })
+                  .accessibilityText(`删除 ${DateUtil.formatShortChinese(item.startDate)} 经期记录`)
                   .onClick(() => {
                     this.onDeletePeriod(item.id);
                   })
@@ -453,6 +493,7 @@ export struct InsightsTab {
               .width('100%')
               .padding({ top: 10, bottom: 10 })
               .border({ width: { top: 1 }, color: this.theme.divider })
+              .alignItems(VerticalAlign.Center)
             }, (item: CycleHistoryItem) => `${item.id}_${item.startDate}_${item.endDate}_${item.cycleLength}_${this.theme.id}_${this.theme.isDark}`)
           }
         }

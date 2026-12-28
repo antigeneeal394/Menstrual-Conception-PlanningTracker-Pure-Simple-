@@ -10,6 +10,7 @@ import {
   DailyLog,
   DayCalendarInfo,
   PeriodRecord,
+  PredictedCycle,
   UserSettings,
   WidgetSnapshot
 } from '../model/CycleModels';
@@ -175,6 +176,28 @@ export class AppRepository {
     return CycleEngine.computeStats(this.periods, this.logs, this.settings, today);
   }
 
+  getUpcomingPredictions(today: string = DateUtil.todayString(), count: number = 3): PredictedCycle[] {
+    const safeCount: number = Math.max(1, Math.min(6, count));
+    const all: PredictedCycle[] = CycleEngine.generatePredictions(this.periods, this.logs, this.settings, today, safeCount);
+    if (all.length <= 1) {
+      return [];
+    }
+    return all.slice(1, 1 + safeCount);
+  }
+
+  getPredictionSpreadDays(today: string = DateUtil.todayString()): number {
+    return CycleEngine.computePredictionSpreadDays(this.periods, today);
+  }
+
+  getPeriodById(periodId: string): PeriodRecord | null {
+    for (let i = 0; i < this.periods.length; i++) {
+      if (this.periods[i].id === periodId) {
+        return this.periods[i].clone();
+      }
+    }
+    return null;
+  }
+
   private resolveCurrentPalette(explicitPalette?: ThemePalette): ThemePalette {
     if (explicitPalette !== undefined) {
       return explicitPalette;
@@ -255,6 +278,35 @@ export class AppRepository {
         }
       }
       const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(remaining);
+      await this.db.replaceAllPeriods(nextPeriods);
+      this.periods = nextPeriods;
+      this.persistSafetySnapshot();
+      await this.syncWidgets();
+    });
+  }
+
+  async upsertPeriodRange(existingId: string, startDate: string, endDate: string, note: string): Promise<void> {
+    if (!DateUtil.isValidDateString(startDate) || !DateUtil.isValidDateString(endDate)) {
+      throw new Error('Invalid period date range');
+    }
+    const safeStart: string = DateUtil.compareDates(startDate, endDate) <= 0 ? startDate : endDate;
+    const safeEnd: string = DateUtil.compareDates(startDate, endDate) <= 0 ? endDate : startDate;
+    if (DateUtil.diffDays(safeStart, safeEnd) > 29) {
+      throw new Error('Period duration exceeds limit');
+    }
+    const cleanNote: string = note.trim().substring(0, 80);
+    return this.enqueueMutation<void>(async (): Promise<void> => {
+      const nextInput: PeriodRecord[] = [];
+      for (let i = 0; i < this.periods.length; i++) {
+        if (existingId.length === 0 || this.periods[i].id !== existingId) {
+          nextInput.push(this.periods[i].clone());
+        }
+      }
+      const targetId: string = existingId.length > 0
+        ? existingId
+        : `p_${DateUtil.toUtcDayNumber(safeStart)}_${Date.now()}`;
+      nextInput.push(new PeriodRecord(targetId, safeStart, safeEnd, true, cleanNote));
+      const nextPeriods: PeriodRecord[] = CycleEngine.normalizePeriods(nextInput);
       await this.db.replaceAllPeriods(nextPeriods);
       this.periods = nextPeriods;
       this.persistSafetySnapshot();

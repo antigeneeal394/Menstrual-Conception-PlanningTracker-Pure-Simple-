@@ -537,6 +537,7 @@ export class CycleSummary {
   trimesterLabel: string;
   phaseSegments: CyclePhaseBarItem[];
   fertilityAdvice: string;
+  predictionSpreadDays: number; // 0 表示历史周期不足 2 个，无法估算浮动范围；1~7 表示预计 ±X 天
 
   constructor(today: string) {
     this.today = today;
@@ -574,6 +575,7 @@ export class CycleSummary {
     this.trimesterLabel = '';
     this.phaseSegments = [];
     this.fertilityAdvice = '';
+    this.predictionSpreadDays = 0;
   }
 }
 

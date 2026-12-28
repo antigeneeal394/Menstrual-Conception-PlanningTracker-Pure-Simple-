@@ -17,6 +17,7 @@ import {
 import { BackupCodec } from '../../../main/ets/domain/BackupCodec';
 import { CycleEngine } from '../../../main/ets/domain/CycleEngine';
 import { DateUtil } from '../../../main/ets/domain/DateUtil';
+import { LunarUtil } from '../../../main/ets/domain/LunarUtil';
 import { PrivacyHash } from '../../../main/ets/domain/PrivacyHash';
 import { ThemeRegistry } from '../../../main/ets/theme/AppTheme';
 
@@ -364,6 +365,44 @@ export default function cycleEngineTest(): void {
         }
       }
       expect(feverHasBbt).assertFalse();
+    });
+
+    it('lunar_util_prediction_spread_and_schedule_text', 0, () => {
+      expect(LunarUtil.formatShort('1970-02-05')).assertEqual('');
+      expect(LunarUtil.formatShort('1970-02-06')).assertEqual('正月初一');
+      expect(LunarUtil.formatShort('2025-07-25')).assertEqual('闰六月初一');
+      expect(LunarUtil.formatShort('2026-12-24')).assertEqual('冬月十六');
+      expect(LunarUtil.formatShort('2026-12-28')).assertEqual('冬月二十');
+      expect(LunarUtil.formatShort('2027-02-05')).assertEqual('腊月廿九');
+      expect(LunarUtil.formatShort('2027-02-06')).assertEqual('正月初一');
+      expect(LunarUtil.formatShort('2030-02-02')).assertEqual('腊月三十');
+      expect(LunarUtil.formatShort('2030-02-03')).assertEqual('正月初一');
+
+      const oneCycle: PeriodRecord[] = [
+        new PeriodRecord('p1', '2026-11-01', '2026-11-05'),
+        new PeriodRecord('p2', '2026-11-29', '2026-12-03')
+      ];
+      expect(CycleEngine.computePredictionSpreadDays(oneCycle, '2026-12-28')).assertEqual(0);
+
+      const threeCycles: PeriodRecord[] = [
+        new PeriodRecord('p1', '2026-09-01', '2026-09-05'),
+        new PeriodRecord('p2', '2026-09-29', '2026-10-03'),
+        new PeriodRecord('p3', '2026-10-30', '2026-11-03'),
+        new PeriodRecord('p4', '2026-11-26', '2026-11-30')
+      ];
+      // gaps: 28, 31, 27 => ceil((31 - 27) / 2) = 2
+      expect(CycleEngine.computePredictionSpreadDays(threeCycles, '2026-12-28')).assertEqual(2);
+
+      const summary = CycleEngine.computeTodaySummary(threeCycles, [], new UserSettings(), '2026-12-28');
+      expect(summary.predictionSpreadDays).assertEqual(2);
+
+      const preds = CycleEngine.generatePredictions(threeCycles, [], new UserSettings(), '2026-12-28', 3).slice(1);
+      const plain = CycleEngine.buildUpcomingScheduleText(preds, 2, false);
+      const masked = CycleEngine.buildUpcomingScheduleText(preds, 2, true);
+      expect(plain.indexOf('预计经期') >= 0).assertTrue();
+      expect(plain.indexOf('±2 天') >= 0).assertTrue();
+      expect(masked.indexOf('暖休窗口') >= 0).assertTrue();
+      expect(masked.indexOf('经期') < 0).assertTrue();
     });
   });
 }
