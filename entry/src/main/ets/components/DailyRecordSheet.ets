@@ -243,7 +243,7 @@ export struct DailyRecordSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('取消')
-          .height(38)
+          .height(40)
           .padding({ left: 14, right: 14 })
           .fontSize(13)
           .minFontSize(11)
@@ -259,7 +259,7 @@ export struct DailyRecordSheet {
           })
 
         Button('保存')
-          .height(38)
+          .height(40)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
           .minFontSize(11)
@@ -320,7 +320,7 @@ export struct DailyRecordSheet {
               ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
-                  .height(36)
+                  .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(13)
                   .fontWeight(this.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
@@ -357,6 +357,8 @@ export struct DailyRecordSheet {
                     .maxLines(1)
                 }
                 .layoutWeight(1)
+                .constraintSize({ minHeight: 44 })
+                .justifyContent(FlexAlign.Center)
                 .padding({ top: 7, bottom: 7, left: 2, right: 2 })
                 .backgroundColor(this.bloodColor === opt.value ? this.theme.coral : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_MD)
@@ -401,6 +403,8 @@ export struct DailyRecordSheet {
                   .fontWeight(this.bloodTexture === opt.value ? FontWeight.Bold : FontWeight.Normal)
                   .fontColor(this.bloodTexture === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .backgroundColor(this.bloodTexture === opt.value ? this.theme.coral : this.theme.bgCard)
+                  .constraintSize({ minHeight: 40, minWidth: 44 })
+                  .textAlign(TextAlign.Center)
                   .padding({ left: 12, right: 12, top: 7, bottom: 7 })
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .border({
@@ -439,7 +443,9 @@ export struct DailyRecordSheet {
                 .backgroundColor(this.theme.bgCard)
                 .border({ width: 1, color: this.theme.borderStrong })
                 .borderRadius(AppMetrics.RADIUS_PILL)
-                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .constraintSize({ minHeight: 40, minWidth: 44 })
+                .textAlign(TextAlign.Center)
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
                 .accessibilityText('清除当日非经期出血记录')
                 .onClick(() => {
                   this.flowLevel = 0;
@@ -464,7 +470,7 @@ export struct DailyRecordSheet {
             ForEach(INTIMACY_ITEMS, (item: IntimacyItem) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(38)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(13)
                 .minFontSize(10)
@@ -496,7 +502,7 @@ export struct DailyRecordSheet {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
             }
-            .height(36)
+            .height(40)
             .padding({ left: 10, right: 10 })
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
@@ -527,7 +533,7 @@ export struct DailyRecordSheet {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
             }
-            .height(36)
+            .height(40)
             .padding({ left: 10, right: 10 })
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
@@ -546,7 +552,7 @@ export struct DailyRecordSheet {
                   .maxLines(1)
                   .fontColor(this.theme.inkSecondary)
               }
-              .height(36)
+              .height(40)
               .padding({ left: 9, right: 9 })
               .backgroundColor(this.theme.bgCard)
               .border({ width: 1, color: this.theme.borderStrong })
@@ -568,7 +574,7 @@ export struct DailyRecordSheet {
             ForEach(LH_ITEMS, (item: LhItem) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
                 .minFontSize(10)
@@ -593,7 +599,7 @@ export struct DailyRecordSheet {
             ForEach(MUCUS_ITEMS, (item: MucusItem) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(11)
                 .minFontSize(9)
@@ -617,7 +623,7 @@ export struct DailyRecordSheet {
             ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
               Text(item.label)
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
                 .minFontSize(10)
@@ -641,6 +647,8 @@ export struct DailyRecordSheet {
                 .fontSize(12)
                 .fontColor(this.hasSymptom(opt.code) ? this.theme.coralDeep : this.theme.inkSecondary)
                 .backgroundColor(this.hasSymptom(opt.code) ? this.theme.coralSoft : this.theme.bgCard)
+                .constraintSize({ minHeight: 40, minWidth: 44 })
+                .textAlign(TextAlign.Center)
                 .padding({ left: 12, right: 12, top: 7, bottom: 7 })
                 .borderRadius(AppMetrics.RADIUS_PILL)
                 .border({
@@ -660,7 +668,7 @@ export struct DailyRecordSheet {
             ForEach(MOOD_OPTIONS, (opt: SymptomOption) => {
               Text(opt.label)
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
                 .minFontSize(10)
@@ -696,7 +704,7 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(36)
+              .height(40)
               .padding({ left: 12, right: 12 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -719,7 +727,7 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkOnAccent)
               }
-              .height(36)
+              .height(40)
               .padding({ left: 12, right: 12 })
               .backgroundColor(this.theme.sage)
               .borderRadius(AppMetrics.RADIUS_MD)
@@ -770,7 +778,7 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(36)
+              .height(40)
               .padding({ left: 10, right: 10 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -801,7 +809,7 @@ export struct DailyRecordSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .height(36)
+              .height(40)
               .padding({ left: 10, right: 10 })
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -820,7 +828,7 @@ export struct DailyRecordSheet {
                     .maxLines(1)
                     .fontColor(this.theme.inkSecondary)
                 }
-                .height(36)
+                .height(40)
                 .padding({ left: 9, right: 9 })
                 .backgroundColor(this.theme.bgCard)
                 .border({ width: 1, color: this.theme.borderStrong })

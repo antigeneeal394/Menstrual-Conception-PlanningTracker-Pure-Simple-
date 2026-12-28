@@ -49,8 +49,31 @@ export class BiometricAuthService {
     return buf;
   }
 
+  private static resolveAvailableAuthTypes(): userAuth.UserAuthType[] {
+    const candidates: userAuth.UserAuthType[] = [
+      userAuth.UserAuthType.FACE,
+      userAuth.UserAuthType.FINGERPRINT,
+      userAuth.UserAuthType.PIN
+    ];
+    const supported: userAuth.UserAuthType[] = [];
+    for (let i = 0; i < candidates.length; i++) {
+      try {
+        userAuth.getAvailableStatus(candidates[i], userAuth.AuthTrustLevel.ATL2);
+        supported.push(candidates[i]);
+      } catch (_err) {
+        // 按华为官方规范过滤设备不支持(12500005)或未录入(12500010)的认证类型，避免组合启动失败
+      }
+    }
+    return supported;
+  }
+
   static authenticate(title: string = '验证身份以解锁素月'): Promise<boolean> {
     if (BiometricAuthService.authInFlight) {
+      return Promise.resolve(false);
+    }
+    const authTypes: userAuth.UserAuthType[] = BiometricAuthService.resolveAvailableAuthTypes();
+    if (authTypes.length === 0) {
+      hilog.warn(LOG_DOMAIN, LOG_TAG, 'No ATL2 authType enrolled or supported on this device');
       return Promise.resolve(false);
     }
     BiometricAuthService.authInFlight = true;
@@ -60,11 +83,7 @@ export class BiometricAuthService {
         const challenge: Uint8Array = BiometricAuthService.createChallenge();
         const authParam: userAuth.AuthParam = {
           challenge: challenge,
-          authType: [
-            userAuth.UserAuthType.FACE,
-            userAuth.UserAuthType.FINGERPRINT,
-            userAuth.UserAuthType.PIN
-          ],
+          authType: authTypes,
           authTrustLevel: userAuth.AuthTrustLevel.ATL2
         };
         const widgetParam: userAuth.WidgetParam = {

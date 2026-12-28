@@ -164,7 +164,7 @@ export struct PeriodEditSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('取消')
-          .height(38)
+          .height(40)
           .padding({ left: 14, right: 14 })
           .fontSize(13)
           .minFontSize(11)
@@ -180,7 +180,7 @@ export struct PeriodEditSheet {
           })
 
         Button('保存')
-          .height(38)
+          .height(40)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
           .minFontSize(11)
@@ -237,8 +237,8 @@ export struct PeriodEditSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(38)
-              .height(38)
+              .width(40)
+              .height(40)
               .padding(0)
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -268,8 +268,8 @@ export struct PeriodEditSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(38)
-              .height(38)
+              .width(40)
+              .height(40)
               .padding(0)
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -301,8 +301,8 @@ export struct PeriodEditSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(38)
-              .height(38)
+              .width(40)
+              .height(40)
               .padding(0)
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -332,8 +332,8 @@ export struct PeriodEditSheet {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(38)
-              .height(38)
+              .width(40)
+              .height(40)
               .padding(0)
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -349,7 +349,7 @@ export struct PeriodEditSheet {
               ForEach(DURATION_PRESETS, (days: number) => {
                 Text(`${days} 天`)
                   .layoutWeight(1)
-                  .height(34)
+                  .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .minFontSize(10)
@@ -359,7 +359,6 @@ export struct PeriodEditSheet {
                   .fontColor(this.durationDays() === days ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .backgroundColor(this.durationDays() === days ? this.theme.sage : this.theme.bgSoft)
                   .borderRadius(AppMetrics.RADIUS_PILL)
-                  .animation({ duration: 180, curve: Curve.EaseOut })
                   .accessibilityText(`设为持续${days}天`)
                   .onClick(() => {
                     this.applyDuration(days);

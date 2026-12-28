@@ -58,8 +58,8 @@ struct ParamStepperRow {
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)
         }
-        .width(34)
-        .height(34)
+        .width(40)
+        .height(40)
         .padding(0)
         .backgroundColor(this.theme.bgSoft)
         .border({ width: 1.2, color: this.theme.borderStrong })
@@ -84,8 +84,8 @@ struct ParamStepperRow {
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)
         }
-        .width(34)
-        .height(34)
+        .width(40)
+        .height(40)
         .padding(0)
         .backgroundColor(this.theme.bgSoft)
         .border({ width: 1.2, color: this.theme.borderStrong })
@@ -253,7 +253,7 @@ export struct SettingsTab {
             ForEach(COLOR_SCHEME_OPTIONS, (opt: ColorSchemeOption) => {
               Text(opt.label)
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .textAlign(TextAlign.Center)
                 .fontSize(12)
                 .minFontSize(10)
@@ -263,7 +263,6 @@ export struct SettingsTab {
                 .fontColor(this.settings.colorSchemeMode === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
                 .backgroundColor(this.settings.colorSchemeMode === opt.value ? this.theme.coral : '#00000000')
                 .borderRadius(AppMetrics.RADIUS_PILL)
-                .animation({ duration: 180, curve: Curve.EaseOut })
                 .onClick(() => {
                   this.selectColorScheme(opt.value);
                 })
@@ -321,7 +320,6 @@ export struct SettingsTab {
                 width: this.settings.themePalette === swatch.id ? 1.5 : 1,
                 color: this.settings.themePalette === swatch.id ? this.theme.coral : this.theme.borderLight
               })
-              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.selectPalette(swatch.id);
               })
@@ -522,7 +520,7 @@ export struct SettingsTab {
             .alignItems(HorizontalAlign.Start)
 
             Button(this.settings.privacyLockEnabled ? '关闭锁' : '去设置')
-              .height(36)
+              .height(40)
               .padding({ left: 14, right: 14 })
               .fontSize(12)
               .minFontSize(10)

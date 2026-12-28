@@ -169,7 +169,7 @@ export struct TodayTab {
               .fontWeight(this.settings.mode === TrackingMode.PERIOD ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.PERIOD ? this.theme.coral : '#00000000')
-              .constraintSize({ minHeight: 36 })
+              .constraintSize({ minHeight: 40 })
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
@@ -186,7 +186,7 @@ export struct TodayTab {
               .fontWeight(this.settings.mode === TrackingMode.CONCEPTION ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.CONCEPTION ? this.theme.sage : '#00000000')
-              .constraintSize({ minHeight: 36 })
+              .constraintSize({ minHeight: 40 })
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
@@ -203,7 +203,7 @@ export struct TodayTab {
               .fontWeight(this.settings.mode === TrackingMode.PREGNANCY ? FontWeight.Bold : FontWeight.Normal)
               .fontColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.settings.mode === TrackingMode.PREGNANCY ? this.theme.amber : '#00000000')
-              .constraintSize({ minHeight: 36 })
+              .constraintSize({ minHeight: 40 })
               .textAlign(TextAlign.Center)
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
@@ -274,7 +274,7 @@ export struct TodayTab {
               ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
-                  .height(36)
+                  .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
@@ -297,7 +297,7 @@ export struct TodayTab {
               ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
                 Text(item.label)
                   .layoutWeight(1)
-                  .height(36)
+                  .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
                   .fontWeight(this.todayLog.painLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
@@ -318,7 +318,7 @@ export struct TodayTab {
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-                .padding({ top: 7 })
+                .padding({ top: 11 })
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(BLOOD_COLOR_OPTIONS, (opt: BloodColorOption) => {
                   Row({ space: 4 }) {
@@ -337,7 +337,7 @@ export struct TodayTab {
                       .fontWeight(this.todayLog.bloodColor === opt.value ? FontWeight.Bold : FontWeight.Normal)
                       .fontColor(this.todayLog.bloodColor === opt.value ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   }
-                  .height(34)
+                  .height(40)
                   .padding({ left: 9, right: 10 })
                   .margin({ right: 6, bottom: 6 })
                   .justifyContent(FlexAlign.Center)
@@ -365,11 +365,11 @@ export struct TodayTab {
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
-                .padding({ top: 7 })
+                .padding({ top: 11 })
               Flex({ wrap: FlexWrap.Wrap }) {
                 ForEach(BLOOD_TEXTURE_OPTIONS, (opt: BloodTextureOption) => {
                   Text(opt.shortLabel)
-                    .height(34)
+                    .height(40)
                     .padding({ left: 10, right: 10 })
                     .margin({ right: 6, bottom: 6 })
                     .textAlign(TextAlign.Center)
@@ -566,8 +566,8 @@ export struct TodayTab {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
             }
-            .width(34)
-            .height(34)
+            .width(40)
+            .height(40)
             .padding(0)
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1.2, color: this.theme.borderStrong })
@@ -577,7 +577,7 @@ export struct TodayTab {
             })
 
             Button('+1 杯')
-              .height(34)
+              .height(40)
               .padding({ left: 12, right: 12 })
               .fontSize(12)
               .fontWeight(FontWeight.Medium)
@@ -598,7 +598,6 @@ export struct TodayTab {
                 .height(6)
                 .borderRadius(3)
                 .backgroundColor(this.todayLog.waterCups >= slot ? this.theme.sage : this.theme.bgSoft)
-                .animation({ duration: 180, curve: Curve.EaseOut })
             }, (slot: number) => `water_slot_${slot}_${this.todayLog.waterCups >= slot}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
@@ -614,7 +613,7 @@ export struct TodayTab {
                 .maxFontSize(12)
             }
             .layoutWeight(1)
-            .height(38)
+            .height(40)
             .justifyContent(FlexAlign.Center)
             .backgroundColor(this.todayLog.folicAcidTaken ? this.theme.sage : this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
@@ -635,7 +634,7 @@ export struct TodayTab {
                 .maxFontSize(12)
             }
             .layoutWeight(1)
-            .height(38)
+            .height(40)
             .justifyContent(FlexAlign.Center)
             .backgroundColor(this.theme.bgSoft)
             .border({ width: 1, color: this.theme.borderLight })
@@ -662,12 +661,15 @@ export struct TodayTab {
           Text('点击任意项补记 ›')
             .fontSize(12)
             .fontColor(this.theme.inkMuted)
+            .constraintSize({ minHeight: 40 })
+            .textAlign(TextAlign.Center)
             .padding({ left: 10, top: 6, bottom: 6 })
             .onClick(() => {
               this.onOpenTodaySheet();
             })
         }
         .width('100%')
+        .alignItems(VerticalAlign.Center)
         .padding({ top: 2 })
 
         Row({ space: 10 }) {
@@ -718,7 +720,7 @@ export struct TodayTab {
         // 纯净离线底注
         Row({ space: 6 }) {
           Text('●')
-            .fontSize(8)
+            .fontSize(9)
             .fontColor(this.theme.sage)
           Text('纯离线本地加密存储 · 无账号 · 无广告 · 零网络权限')
             .fontSize(11)

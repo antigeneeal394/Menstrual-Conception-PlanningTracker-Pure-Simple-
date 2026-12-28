@@ -428,8 +428,8 @@ export struct MonthCalendarView {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
           }
-          .width(36)
-          .height(36)
+          .width(40)
+          .height(40)
           .padding(0)
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
@@ -461,8 +461,8 @@ export struct MonthCalendarView {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
           }
-          .width(36)
-          .height(36)
+          .width(40)
+          .height(40)
           .padding(0)
           .backgroundColor(this.theme.bgSoft)
           .border({ width: 1.2, color: this.theme.borderStrong })
@@ -485,9 +485,9 @@ export struct MonthCalendarView {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.theme.coralDeep)
           .backgroundColor(this.theme.coralSoft)
-          .constraintSize({ minHeight: 34 })
+          .constraintSize({ minHeight: 40 })
           .textAlign(TextAlign.Center)
-          .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
           .borderRadius(AppMetrics.RADIUS_PILL)
           .maxLines(1)
           .onClick(() => {
@@ -621,7 +621,7 @@ export struct MonthCalendarView {
                       .maxLines(1)
                     if (cell.isOvulation && cell.inCurrentMonth) {
                       Text('✦')
-                        .fontSize(8)
+                        .fontSize(9)
                         .fontColor(this.theme.amber)
                         .hitTestBehavior(HitTestMode.None)
                     }
@@ -630,7 +630,7 @@ export struct MonthCalendarView {
 
                   Text(this.cardMicroLabel(cell))
                     .fontSize(9)
-                    .minFontSize(8)
+                    .minFontSize(9)
                     .maxFontSize(9)
                     .maxLines(1)
                     .fontWeight(FontWeight.Medium)
@@ -701,7 +701,7 @@ export struct MonthCalendarView {
 
                     if (cell.isOvulation && cell.inCurrentMonth) {
                       Text('✦')
-                        .fontSize(8)
+                        .fontSize(9)
                         .fontColor(this.theme.amber)
                         .position({ x: 24, y: 1 })
                         .hitTestBehavior(HitTestMode.None)

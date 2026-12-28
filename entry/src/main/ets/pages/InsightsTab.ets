@@ -108,7 +108,7 @@ export struct InsightsTab {
           .alignItems(HorizontalAlign.Start)
 
           Button('就诊报告 ›')
-            .height(36)
+            .height(40)
             .padding({ left: 12, right: 12 })
             .fontSize(12)
             .minFontSize(10)
@@ -415,9 +415,9 @@ export struct InsightsTab {
               .fontWeight(FontWeight.Medium)
               .fontColor(this.theme.coralDeep)
               .backgroundColor(this.theme.coralSoft)
-              .constraintSize({ minHeight: 34 })
+              .constraintSize({ minHeight: 40 })
               .textAlign(TextAlign.Center)
-              .padding({ left: 11, right: 11, top: 6, bottom: 6 })
+              .padding({ left: 12, right: 12, top: 8, bottom: 8 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .accessibilityText('补记一段历史经期')
               .onClick(() => {
@@ -467,9 +467,9 @@ export struct InsightsTab {
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.theme.coralDeep)
                   .backgroundColor(this.theme.coralSoft)
-                  .constraintSize({ minHeight: 34 })
+                  .constraintSize({ minWidth: 44, minHeight: 40 })
                   .textAlign(TextAlign.Center)
-                  .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                  .padding({ left: 10, right: 10, top: 8, bottom: 8 })
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .accessibilityText(`编辑 ${DateUtil.formatShortChinese(item.startDate)} 经期区间`)
                   .onClick(() => {
@@ -482,9 +482,9 @@ export struct InsightsTab {
                   .maxFontSize(12)
                   .maxLines(1)
                   .fontColor(this.theme.inkSecondary)
-                  .constraintSize({ minHeight: 34 })
+                  .constraintSize({ minWidth: 42, minHeight: 40 })
                   .textAlign(TextAlign.Center)
-                  .padding({ left: 6, right: 4, top: 6, bottom: 6 })
+                  .padding({ left: 8, right: 8, top: 8, bottom: 8 })
                   .accessibilityText(`删除 ${DateUtil.formatShortChinese(item.startDate)} 经期记录`)
                   .onClick(() => {
                     this.onDeletePeriod(item.id);

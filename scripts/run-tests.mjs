@@ -1079,7 +1079,10 @@ test('ArkUI 响应性、系统色调响应、层级点击防阻断、Canvas 生�
 
   // 检查 EntryAbility & ThemeRuntimeService 系统色调监听、DARK->SYSTEM 同步、安全区读取与窗口解绑
   const abilityCode = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
-  if (!abilityCode.includes('getUIContext().px2vp')) {
+  const usesUiCtxPx2vp =
+    abilityCode.includes('getUIContext().px2vp') ||
+    (abilityCode.includes('win.getUIContext()') && abilityCode.includes('uiCtx.px2vp('));
+  if (!usesUiCtxPx2vp) {
     issues.push('EntryAbility.ets: 应在 loadContent 后通过 win.getUIContext().px2vp 读取安全区');
   }
   if (!abilityCode.includes('onConfigurationUpdate(') || !abilityCode.includes('ThemeRuntimeService')) {
@@ -1780,20 +1783,20 @@ test('行业对标功能与页面升级：Clue 节律条、Apple 偏移筛查、
   // 6. 新组件与主框架层级互斥 + 华为热区/对比度/空值守卫
   const timelineSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CyclePhaseTimeline.ets'), 'utf8');
   assert.ok(timelineSrc.includes('this.toneSoft(seg.toneKey)') && timelineSrc.includes('this.toneDeep(seg.toneKey)'), 'CyclePhaseTimeline 小字芯片须使用高对比 soft 底 + deep 字配色');
-  assert.ok(timelineSrc.includes('.height(28)') && timelineSrc.includes('minHeight: 44') && timelineSrc.includes('this.theme.bgCard'), 'CyclePhaseTimeline 须提供 28vp 进度条热区、44vp 阶段芯片与 bgCard 高对比未选中底色');
+  assert.ok(timelineSrc.includes('.height(40)') && timelineSrc.includes('minHeight: 44') && timelineSrc.includes('this.theme.bgCard'), 'CyclePhaseTimeline 须提供 40vp 进度条热区、44vp 阶段芯片与 bgCard 高对比未选中底色');
   assert.equal(timelineSrc.includes('activeSegment()!'), false, 'CyclePhaseTimeline 不得保留非空断言 !');
 
   const insSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
   assert.ok(insSrc.includes('.fontColor(this.theme.inkSecondary)\n                    }\n                  }\n                  .width(\'100%\')\n                  Text(dev.detail)'), 'InsightsTab 偏移卡片右侧提示文案须使用 inkSecondary 确保 amberSoft 上 >=4.5:1');
   assert.ok(insSrc.includes('.flexShrink(1)\n                      .textOverflow({ overflow: TextOverflow.Ellipsis })'), 'InsightsTab 症状阶段聚集徽章须支持窄屏收缩省略');
-  assert.ok(insSrc.includes("Button('就诊报告 ›')\n            .height(36)"), 'InsightsTab 就诊报告按钮须至少 36vp 高');
+  assert.ok(insSrc.includes("Button('就诊报告 ›')\n            .height(40)"), 'InsightsTab 就诊报告按钮须至少 40vp 高');
 
   const calTabCheckSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
-  assert.ok(calTabCheckSrc.includes('.height(36)') && calTabCheckSrc.includes("Text('经期/天')\n                .fontSize(10)\n                .minFontSize(9)"), 'CalendarTab 样式切换条须为 36vp 且月度速览带字号缩放边界');
+  assert.ok(calTabCheckSrc.includes('.height(40)') && calTabCheckSrc.includes("Text('经期/天')\n                .fontSize(10)\n                .minFontSize(9)"), 'CalendarTab 样式切换条须为 40vp 且月度速览带字号缩放边界');
 
   const reportSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DoctorReportSheet.ets'), 'utf8');
   assert.ok(reportSrc.includes('CopyOptions.LocalDevice') && reportSrc.includes('导出 CSV 文件'), 'DoctorReportSheet 须支持正文复制与 TXT/CSV 导出');
-  assert.ok(reportSrc.includes('.height(38)') && reportSrc.includes('.accessibilityText(') && reportSrc.includes('.minFontSize(10)') && reportSrc.includes('.minFontSize(11)'), 'DoctorReportSheet 按钮与切换条须配置 38vp 高度、无障碍文案与字号范围');
+  assert.ok(reportSrc.includes('.height(40)') && reportSrc.includes('.accessibilityText(') && reportSrc.includes('.minFontSize(10)') && reportSrc.includes('.minFontSize(11)'), 'DoctorReportSheet 按钮与切换条须配置 40vp 高度、无障碍文案与字号范围');
 
   const idxSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   assert.ok(idxSrc.includes('pasteboard.MIMETYPE_TEXT_PLAIN') && idxSrc.includes('FileBackupService.exportTextFile('), 'Index 须使用原生零权限 pasteboard 与 DocumentViewPicker 导出');
@@ -1870,10 +1873,10 @@ test('五轮全量逐文件深查回归：非经期出血保真、CSPRNG 盐值�
   const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
   assert.equal(calViewSrc.includes('#33FFFFFF'), false, 'WEEK_CARD 经期胶囊不得使用低对比半透明白底 #33FFFFFF');
   assert.ok(calViewSrc.includes('cell.isRecordedPeriod ? this.theme.inkOnAccent : this.theme.inkPrimary'), 'WEEK_CARD 副文案在非经期浅色底须使用 inkPrimary 确保全 10 套主题 >=4.5:1');
-  assert.ok(calViewSrc.includes('minHeight: 34'), 'MonthCalendarView 回今天按钮须至少 34vp 高');
+  assert.ok(calViewSrc.includes('minHeight: 40'), 'MonthCalendarView 回今天按钮须至少 40vp 高');
 
   const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
-  assert.ok(privSrc.includes('仅写入系统剪贴板') && privSrc.includes('.height(38)'), 'PrivacyStatementSheet 须完整披露剪贴板/快照脱敏并提升关闭按钮热区');
+  assert.ok(privSrc.includes('仅写入系统剪贴板') && privSrc.includes('.height(40)'), 'PrivacyStatementSheet 须完整披露剪贴板/快照脱敏并提升关闭按钮热区至 40vp');
 });
 
 test('好评软件对标零冗余升级：离线农历（GB/T 33661-2017）、未来 3 次预测与波动区间、历史经期直编与补记抽屉层级守卫', () => {
@@ -1937,7 +1940,7 @@ test('好评软件对标零冗余升级：离线农历（GB/T 33661-2017）、�
   // 4. 界面、分层与模态互斥静态审计
   const editSheetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PeriodEditSheet.ets'), 'utf8');
   assert.ok(editSheetSrc.includes('开始日期（大姨妈来了）') && editSheetSrc.includes('结束日期（大姨妈走了）'));
-  assert.ok(editSheetSrc.includes('DURATION_PRESETS') && editSheetSrc.includes('.height(38)') && editSheetSrc.includes('.accessibilityText('));
+  assert.ok(editSheetSrc.includes('DURATION_PRESETS') && editSheetSrc.includes('.height(40)') && editSheetSrc.includes('.accessibilityText('));
 
   const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
   assert.equal((indexSrc.match(/this\.showPeriodEditSheet = false;/g) || []).length >= 9, true, '所有互斥浮层/锁屏/返回/保存路径须关闭 showPeriodEditSheet');
@@ -1946,13 +1949,13 @@ test('好评软件对标零冗余升级：离线农历（GB/T 33661-2017）、�
 
   const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
   assert.ok(calTabSrc.includes('未来预测') && calTabSrc.includes('复制日程') && calTabSrc.includes('LunarUtil.formatShort(this.selectedDate)'));
-  assert.ok(calTabSrc.includes('minHeight: 44') && calTabSrc.includes('minHeight: 32'));
+  assert.ok(calTabSrc.includes('minHeight: 44') && calTabSrc.includes('minHeight: 40'));
 
   const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
   assert.ok(todaySrc.includes('LunarUtil.formatShort(this.summary.today)') && todaySrc.includes('this.summary.predictionSpreadDays > 0'));
 
   const insightsSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
-  assert.ok(insightsSrc.includes('+ 补记') && insightsSrc.includes("Text('编辑')") && insightsSrc.includes("Text('删除')") && insightsSrc.includes('minHeight: 34'));
+  assert.ok(insightsSrc.includes('+ 补记') && insightsSrc.includes("Text('编辑')") && insightsSrc.includes("Text('删除')") && insightsSrc.includes('minHeight: 40'));
 
   const repoSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/AppRepository.ets'), 'utf8');
   assert.ok(repoSrc.includes('async upsertPeriodRange(') && repoSrc.includes('CycleEngine.normalizePeriods(nextInput)'));
@@ -1984,17 +1987,91 @@ test('丝滑无卡顿性能与动效回归：防抖合并快照/卡片同步、�
   assert.ok(ringSrc.includes('lastDrawKey') && ringSrc.includes('buildDrawKey()'), 'CycleRingCard 须缓存绘制键跳过重复 Canvas 重绘');
 
   const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
-  assert.ok(calTabSrc.includes('private selectedDateSubtitle(): string') && calTabSrc.includes('.animation({'), 'CalendarTab 须复用 selectedDateSubtitle 并配置动画');
+  assert.ok(calTabSrc.includes('private selectedDateSubtitle(): string'), 'CalendarTab 须复用 selectedDateSubtitle 减少冗余计算');
 
+  // 仅常驻静态节点保留 .animation({；key 随选中态变化的 ForEach 节点严禁挂载无效属性动画
   for (const rel of [
+    'entry/src/main/ets/pages/Index.ets',
     'entry/src/main/ets/pages/TodayTab.ets',
+    'entry/src/main/ets/components/DoctorReportSheet.ets',
+    'entry/src/main/ets/components/CycleRingCard.ets'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    assert.ok(src.includes('.animation({'), `${rel} 常驻静态节点须配置平滑交互动画`);
+  }
+  for (const rel of [
+    'entry/src/main/ets/pages/CalendarTab.ets',
     'entry/src/main/ets/pages/SettingsTab.ets',
     'entry/src/main/ets/components/CyclePhaseTimeline.ets',
-    'entry/src/main/ets/components/DoctorReportSheet.ets',
     'entry/src/main/ets/components/PeriodEditSheet.ets'
   ]) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(src.includes('.animation({'), `${rel} 须配置平滑交互动画`);
+    assert.equal(src.includes('.animation({'), false, `${rel} key 变化 ForEach 子节点不得挂载无效 .animation({`);
+  }
+});
+
+test('华为官方开发手册全量合规回归：bindSheet/Tabs/挖孔安全区/exported/userAuth/迁移版本隔离/最小字号与热区', () => {
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.equal((indexSrc.match(/preferType:\s*SheetType\.BOTTOM/g) || []).length, 4, '全部 4 个 bindSheet 须显式声明 preferType: SheetType.BOTTOM 防止平板/折叠屏退化为无蒙层 POPUP');
+  assert.equal((indexSrc.match(/showClose:\s*false/g) || []).length, 4, '全部 4 个 bindSheet 须显式声明 showClose: false 防止系统关闭按钮与自定义右上角操作重叠');
+  assert.ok(indexSrc.includes('index: $$this.currentTab'), 'Tabs 须使用官方推荐的双向绑定 index: $$this.currentTab');
+  assert.ok(indexSrc.includes('leftSafeAreaWidth') && indexSrc.includes('rightSafeAreaWidth'), 'Index 须适配横向挖孔区 left/right safe area');
+  assert.ok(indexSrc.includes('.height(this.bottomSafeAreaHeight)\n            .backgroundColor(this.theme.bgCard)'), '底部安全区填充条须与 TabBar 同色 bgCard');
+  assert.ok((indexSrc.match(/\.opacity\(this\.currentTab === item\.index/g) || []).length === 2, 'TabBarItem 图标与文案均须在 .animation 之前声明可动画属性 .opacity');
+
+  const abilitySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+  assert.ok(abilitySrc.includes('window.AvoidAreaType.TYPE_CUTOUT') && abilitySrc.includes('const uiCtx: UIContext = win.getUIContext();'), 'EntryAbility 须使用 UIContext.px2vp 并监听 TYPE_CUTOUT 挖孔避让区');
+  assert.ok(abilitySrc.includes("AppStorage.setOrCreate('leftSafeAreaWidth'") && abilitySrc.includes("AppStorage.setOrCreate('rightSafeAreaWidth'"), 'EntryAbility 须同步左右横向安全区宽度');
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes('leftSafeAreaWidth') && lockSrc.includes('rightSafeAreaWidth') && lockSrc.includes('minWidth: 48, minHeight: 40'), 'PrivacyLockOverlay 须适配挖孔避让区并保证取消热区 >=40vp');
+
+  const modJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'entry/src/main/module.json5'), 'utf8'));
+  assert.equal(modJson.module.installationFree, false, '非元服务主包须声明 installationFree: false');
+  assert.equal((modJson.module.requestPermissions || []).some(p => p.name.includes('INTERNET')), false, '纯净离线应用严禁声明 INTERNET 权限');
+  for (const ext of modJson.module.extensionAbilities || []) {
+    assert.equal(ext.exported, false, `ExtensionAbility ${ext.name} 须显式声明 exported: false 遵循最小暴露原则`);
+  }
+
+  const formCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'entry/src/main/resources/base/profile/form_config.json'), 'utf8'));
+  for (const form of formCfg.forms || []) {
+    assert.equal(form.updateDuration, 0, '启用 scheduledUpdateTime 须同时设置 updateDuration: 0');
+    assert.equal(form.scheduledUpdateTime, '00:05');
+    assert.equal(form.uiSyntax, 'arkts');
+    assert.equal(form.colorMode, 'auto');
+  }
+
+  const backupCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'entry/src/main/resources/base/profile/backup_config.json'), 'utf8'));
+  assert.equal(backupCfg.fullBackupOnly, true);
+  for (const p of backupCfg.includes || []) {
+    assert.equal(p.startsWith('/'), false, `backup_config.json include 路径 ${p} 须为无前导斜杠相对路径`);
+  }
+
+  const bioSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/BiometricAuthService.ets'), 'utf8');
+  assert.ok(bioSrc.includes('resolveAvailableAuthTypes()') && bioSrc.includes('if (authTypes.length === 0)'), 'BiometricAuthService 须按设备实际录入能力动态过滤 authType');
+
+  const dbSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/CycleDatabase.ets'), 'utf8');
+  const verIdx = dbSrc.indexOf('db.version = step.toVersion;');
+  assert.ok(verIdx > dbSrc.indexOf('inTransaction = false;') && dbSrc.slice(verIdx - 40, verIdx + 80).includes('catch (verErr)'), 'db.version 写入须位于 commit 之后的独立 try/catch 内避免误报回滚');
+
+  // 扫描全部 ArkTS 源码：最小字号不得低于 9fp（高于华为 8fp 底线）；无未受控 <40vp 交互高度
+  const walkEts = (dir) => {
+    const out = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        out.push(...walkEts(full));
+      } else if (entry.name.endsWith('.ets')) {
+        out.push(full);
+      }
+    }
+    return out;
+  };
+  for (const file of walkEts(path.join(ROOT, 'entry/src/main/ets'))) {
+    const txt = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(ROOT, file);
+    assert.equal(/\.(?:fontSize|minFontSize)\([0-8]\)/.test(txt), false, `${rel} 不得包含 <=8fp 过小字号`);
+    assert.equal(/minHeight:\s*(?:2[0-9]|3[0-9])\b/.test(txt), false, `${rel} 不得包含 <40vp minHeight 交互热区`);
   }
 });
 

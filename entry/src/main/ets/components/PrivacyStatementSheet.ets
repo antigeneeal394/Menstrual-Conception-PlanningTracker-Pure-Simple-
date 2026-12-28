@@ -59,7 +59,7 @@ export struct PrivacyStatementSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('知道了')
-          .height(38)
+          .height(40)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
           .minFontSize(11)

@@ -53,7 +53,7 @@ export struct DoctorReportSheet {
         .alignItems(HorizontalAlign.Start)
 
         Button('关闭')
-          .height(38)
+          .height(40)
           .padding({ left: 16, right: 16 })
           .fontSize(13)
           .minFontSize(11)
@@ -78,7 +78,7 @@ export struct DoctorReportSheet {
       Row({ space: 4 }) {
         Text('就诊摘要 (TXT)')
           .layoutWeight(1)
-          .height(38)
+          .height(40)
           .textAlign(TextAlign.Center)
           .fontSize(12)
           .minFontSize(10)
@@ -96,7 +96,7 @@ export struct DoctorReportSheet {
 
         Text('记录明细 (CSV)')
           .layoutWeight(1)
-          .height(38)
+          .height(40)
           .textAlign(TextAlign.Center)
           .fontSize(12)
           .minFontSize(10)

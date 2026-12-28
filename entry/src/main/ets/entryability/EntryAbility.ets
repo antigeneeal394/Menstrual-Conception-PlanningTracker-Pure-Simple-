@@ -1,6 +1,6 @@
 import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { window } from '@kit.ArkUI';
+import { UIContext, window } from '@kit.ArkUI';
 import { AppRepository } from '../data/AppRepository';
 import { UserSettings } from '../model/CycleModels';
 import { ThemeRuntimeService } from '../service/ThemeRuntimeService';
@@ -29,6 +29,8 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('pendingTab', -1);
     AppStorage.setOrCreate('topSafeAreaHeight', 36);
     AppStorage.setOrCreate('bottomSafeAreaHeight', 16);
+    AppStorage.setOrCreate('leftSafeAreaWidth', 0);
+    AppStorage.setOrCreate('rightSafeAreaWidth', 0);
 
     // 首发读取系统深浅色调并发布默认主题，避免冷启动闪烁
     ThemeRuntimeService.updateSystemColorMode(this.context.config.colorMode, new UserSettings());
@@ -133,12 +135,18 @@ export default class EntryAbility extends UIAbility {
 
   private syncAvoidAreas(win: window.Window): void {
     try {
+      const uiCtx: UIContext = win.getUIContext();
       const sysArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_SYSTEM);
       const navArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
-      const topVp: number = Math.max(0, win.getUIContext().px2vp(sysArea.topRect.height));
-      const bottomVp: number = Math.max(0, win.getUIContext().px2vp(navArea.bottomRect.height));
+      const cutoutArea: window.AvoidArea = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+      const topVp: number = Math.max(0, uiCtx.px2vp(Math.max(sysArea.topRect.height, cutoutArea.topRect.height)));
+      const bottomVp: number = Math.max(0, uiCtx.px2vp(Math.max(navArea.bottomRect.height, cutoutArea.bottomRect.height)));
+      const leftVp: number = Math.max(0, uiCtx.px2vp(Math.max(sysArea.leftRect.width, cutoutArea.leftRect.width)));
+      const rightVp: number = Math.max(0, uiCtx.px2vp(Math.max(sysArea.rightRect.width, cutoutArea.rightRect.width)));
       AppStorage.setOrCreate('topSafeAreaHeight', topVp);
       AppStorage.setOrCreate('bottomSafeAreaHeight', bottomVp);
+      AppStorage.setOrCreate('leftSafeAreaWidth', leftVp);
+      AppStorage.setOrCreate('rightSafeAreaWidth', rightVp);
     } catch (_err) {
       // fallback to existing safe area heights
     }
@@ -157,14 +165,12 @@ export default class EntryAbility extends UIAbility {
         this.syncAvoidAreas(win);
         try {
           const listener = (data: window.AvoidAreaOptions): void => {
-            try {
-              if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
-                AppStorage.setOrCreate('topSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.topRect.height)));
-              } else if (data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR) {
-                AppStorage.setOrCreate('bottomSafeAreaHeight', Math.max(0, win.getUIContext().px2vp(data.area.bottomRect.height)));
-              }
-            } catch (_cbErr) {
-              // ignore transient window context errors during rotation/fold
+            if (
+              data.type === window.AvoidAreaType.TYPE_SYSTEM ||
+              data.type === window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR ||
+              data.type === window.AvoidAreaType.TYPE_CUTOUT
+            ) {
+              this.syncAvoidAreas(win);
             }
           };
           this.avoidAreaListener = listener;

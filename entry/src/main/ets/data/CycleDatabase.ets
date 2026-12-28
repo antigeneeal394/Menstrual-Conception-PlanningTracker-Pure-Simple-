@@ -198,7 +198,18 @@ export class CycleDatabase {
       await db.insert(TABLE_MIGRATIONS, migrationRow);
       db.commit();
       inTransaction = false;
-      db.version = step.toVersion;
+      try {
+        db.version = step.toVersion;
+      } catch (verErr) {
+        hilog.warn(
+          LOG_DOMAIN,
+          LOG_TAG,
+          'Schema migration v%{public}d -> v%{public}d committed, but updating db.version threw: %{public}s',
+          step.fromVersion,
+          step.toVersion,
+          JSON.stringify(verErr)
+        );
+      }
       hilog.info(
         LOG_DOMAIN,
         LOG_TAG,

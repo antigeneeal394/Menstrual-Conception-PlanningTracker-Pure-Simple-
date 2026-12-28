@@ -55,6 +55,8 @@ struct Index {
   @StorageLink('pendingTab') @Watch('onPendingTabChanged') pendingTab: number = -1;
   @StorageProp('topSafeAreaHeight') topSafeAreaHeight: number = 36;
   @StorageProp('bottomSafeAreaHeight') bottomSafeAreaHeight: number = 16;
+  @StorageProp('leftSafeAreaWidth') leftSafeAreaWidth: number = 0;
+  @StorageProp('rightSafeAreaWidth') rightSafeAreaWidth: number = 0;
 
   @State currentTab: number = 0;
 
@@ -733,6 +735,7 @@ struct Index {
       Text(item.icon)
         .fontSize(18)
         .fontColor(this.currentTab === item.index ? this.theme.coral : this.theme.inkMuted)
+        .opacity(this.currentTab === item.index ? 1.0 : 0.72)
         .scale({
           x: this.currentTab === item.index ? 1.08 : 1.0,
           y: this.currentTab === item.index ? 1.08 : 1.0
@@ -742,6 +745,7 @@ struct Index {
         .fontSize(11)
         .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Normal)
         .fontColor(this.currentTab === item.index ? this.theme.coralDeep : this.theme.inkMuted)
+        .opacity(this.currentTab === item.index ? 1.0 : 0.78)
         .animation({ duration: 180, curve: Curve.EaseOut })
     }
     .width('100%')
@@ -753,7 +757,7 @@ struct Index {
   build() {
     Stack() {
       Column() {
-        Tabs({ barPosition: BarPosition.End, index: this.currentTab, controller: this.tabsController }) {
+        Tabs({ barPosition: BarPosition.End, index: $$this.currentTab, controller: this.tabsController }) {
           TabContent() {
             TodayTab({
               summary: this.summary,
@@ -888,7 +892,9 @@ struct Index {
             .height('100%')
             .bindSheet($$this.showPeriodEditSheet, this.PeriodEditSheetBuilder(), {
               height: SheetSize.LARGE,
+              preferType: SheetType.BOTTOM,
               dragBar: true,
+              showClose: false,
               backgroundColor: this.theme.bgCanvas,
               onDisappear: () => {
                 this.showPeriodEditSheet = false;
@@ -953,20 +959,36 @@ struct Index {
         .layoutWeight(1)
         .bindSheet($$this.showReportSheet, this.DoctorReportSheetBuilder(), {
           height: SheetSize.LARGE,
+          preferType: SheetType.BOTTOM,
           dragBar: true,
+          showClose: false,
           backgroundColor: this.theme.bgCanvas,
           onDisappear: () => {
             this.showReportSheet = false;
           }
         })
+
+        // 底部手势指示条安全区背景与 TabBar 保持同色，避免沉浸式底栏色差割裂
+        if (this.bottomSafeAreaHeight > 0) {
+          Row()
+            .width('100%')
+            .height(this.bottomSafeAreaHeight)
+            .backgroundColor(this.theme.bgCard)
+        }
       }
       .width('100%')
       .height('100%')
-      .padding({ top: this.topSafeAreaHeight, bottom: this.bottomSafeAreaHeight })
+      .padding({
+        top: this.topSafeAreaHeight,
+        left: this.leftSafeAreaWidth,
+        right: this.rightSafeAreaWidth
+      })
       .backgroundColor(this.theme.bgCanvas)
       .bindSheet($$this.showRecordSheet, this.RecordSheetBuilder(), {
         height: SheetSize.LARGE,
+        preferType: SheetType.BOTTOM,
         dragBar: true,
+        showClose: false,
         backgroundColor: this.theme.bgCanvas,
         onDisappear: () => {
           this.showRecordSheet = false;
@@ -1023,7 +1045,9 @@ struct Index {
     .backgroundColor(this.theme.bgCanvas)
     .bindSheet($$this.showPrivacySheet, this.PrivacyStatementSheetBuilder(), {
       height: SheetSize.LARGE,
+      preferType: SheetType.BOTTOM,
       dragBar: true,
+      showClose: false,
       backgroundColor: this.theme.bgCanvas,
       onDisappear: () => {
         this.showPrivacySheet = false;

@@ -40,6 +40,7 @@
         "label": "$string:widget_display_name",
         "description": "$string:widget_desc",
         "type": "form",
+        "exported": false,
         "metadata": [
           {
             "name": "ohos.extension.form",

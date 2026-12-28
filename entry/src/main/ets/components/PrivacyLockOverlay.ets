@@ -31,6 +31,8 @@ export struct PrivacyLockOverlay {
 
   @StorageProp('topSafeAreaHeight') topSafeAreaHeight: number = 36;
   @StorageProp('bottomSafeAreaHeight') bottomSafeAreaHeight: number = 16;
+  @StorageProp('leftSafeAreaWidth') leftSafeAreaWidth: number = 0;
+  @StorageProp('rightSafeAreaWidth') rightSafeAreaWidth: number = 0;
 
   @State inputPin: string = '';
   @State firstPin: string = '';
@@ -144,7 +146,9 @@ export struct PrivacyLockOverlay {
               Text('取消')
                 .fontSize(15)
                 .fontColor(this.theme.inkSecondary)
-                .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+                .constraintSize({ minWidth: 48, minHeight: 40 })
+                .textAlign(TextAlign.Center)
+                .padding({ left: 16, right: 16, top: 8, bottom: 8 })
                 .onClick(() => {
                   this.onCancel();
                 })
@@ -284,7 +288,12 @@ export struct PrivacyLockOverlay {
         }
         .width('100%')
         .constraintSize({ minHeight: '100%' })
-        .padding({ top: this.topSafeAreaHeight, bottom: Math.max(16, this.bottomSafeAreaHeight) })
+        .padding({
+          top: this.topSafeAreaHeight,
+          bottom: Math.max(16, this.bottomSafeAreaHeight),
+          left: this.leftSafeAreaWidth,
+          right: this.rightSafeAreaWidth
+        })
         .alignItems(HorizontalAlign.Center)
       }
       .width('100%')

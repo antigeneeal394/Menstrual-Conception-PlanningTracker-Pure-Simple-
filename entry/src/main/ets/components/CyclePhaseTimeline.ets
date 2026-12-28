@@ -133,7 +133,7 @@ export struct CyclePhaseTimeline {
       }
       .width('100%')
 
-      // 比例分段进度条（外层 28vp 触控热区，内层保持纤细 8/12vp 视觉条）
+      // 比例分段进度条（外层 40vp 触控热区满足华为 UX >=40vp 强制规范，内层保持纤细 8/12vp 视觉条）
       Row({ space: 3 }) {
         ForEach(this.segments, (seg: CyclePhaseBarItem) => {
           Row() {
@@ -148,10 +148,9 @@ export struct CyclePhaseTimeline {
                 width: seg.isCurrent ? 1.5 : 0,
                 color: seg.isCurrent ? this.theme.inkPrimary : '#00000000'
               })
-              .animation({ duration: 200, curve: Curve.EaseOut })
           }
           .layoutWeight(Math.max(1, seg.weight))
-          .height(28)
+          .height(40)
           .alignItems(VerticalAlign.Center)
           .accessibilityText(`查看${seg.label}阶段进度条`)
           .onClick(() => {
@@ -160,7 +159,7 @@ export struct CyclePhaseTimeline {
         }, (seg: CyclePhaseBarItem) => `segbar_${seg.key}_${seg.weight}_${seg.isCurrent}_${this.selectedKey === seg.key}_${this.theme.id}_${this.theme.isDark}`)
       }
       .width('100%')
-      .height(28)
+      .height(40)
       .alignItems(VerticalAlign.Center)
 
       // 可点击阶段标签行（>= 44vp 热区 + bgCard 高对比底色保障全 10 套主题 >= 4.5:1）
@@ -176,7 +175,7 @@ export struct CyclePhaseTimeline {
               .fontColor(this.toneDeep(seg.toneKey))
             Text(seg.rangeText)
               .fontSize(9)
-              .minFontSize(8)
+              .minFontSize(9)
               .maxFontSize(9)
               .maxLines(1)
               .fontColor(this.selectedKey === seg.key ? this.theme.inkPrimary : this.theme.inkSecondary)
@@ -191,7 +190,6 @@ export struct CyclePhaseTimeline {
             color: this.selectedKey === seg.key ? this.toneAccent(seg.toneKey) : this.theme.borderLight
           })
           .borderRadius(AppMetrics.RADIUS_SM)
-          .animation({ duration: 180, curve: Curve.EaseOut })
           .alignItems(HorizontalAlign.Center)
           .accessibilityText(`查看${seg.label}${seg.rangeText}养护建议`)
           .onClick(() => {

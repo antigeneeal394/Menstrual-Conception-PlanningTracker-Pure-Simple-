@@ -243,7 +243,7 @@ export struct CalendarTab {
           ForEach(CALENDAR_STYLE_OPTIONS, (opt: CalendarStyleOption) => {
             Text(opt.label)
               .layoutWeight(1)
-              .height(36)
+              .height(40)
               .textAlign(TextAlign.Center)
               .fontSize(12)
               .minFontSize(11)
@@ -253,7 +253,6 @@ export struct CalendarTab {
               .fontColor(this.calendarViewStyle === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.calendarViewStyle === opt.value ? this.theme.coral : '#00000000')
               .borderRadius(AppMetrics.RADIUS_PILL)
-              .animation({ duration: 180, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onChangeCalendarStyle(opt.value);
               })
@@ -404,7 +403,7 @@ export struct CalendarTab {
             .alignItems(HorizontalAlign.Start)
 
             Button('编辑记录')
-              .height(34)
+              .height(40)
               .padding({ left: 14, right: 14 })
               .fontSize(12)
               .fontWeight(FontWeight.Medium)
@@ -445,7 +444,7 @@ export struct CalendarTab {
             Row({ space: 8 }) {
               Button('这天大姨妈来了')
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.coralDeep)
@@ -457,7 +456,7 @@ export struct CalendarTab {
 
               Button('这天大姨妈走了')
                 .layoutWeight(1)
-                .height(36)
+                .height(40)
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.sageDeep)
@@ -602,9 +601,9 @@ export struct CalendarTab {
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.sageDeep)
                 .backgroundColor(this.theme.sageSoft)
-                .constraintSize({ minHeight: 32 })
+                .constraintSize({ minHeight: 40, minWidth: 48 })
                 .textAlign(TextAlign.Center)
-                .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+                .padding({ left: 12, right: 12, top: 6, bottom: 6 })
                 .borderRadius(AppMetrics.RADIUS_PILL)
                 .accessibilityText('复制未来周期日程提醒')
                 .onClick(() => {
