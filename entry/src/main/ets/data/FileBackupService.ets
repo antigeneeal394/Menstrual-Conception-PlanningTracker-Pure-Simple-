@@ -65,6 +65,11 @@ export class FileBackupService {
       );
       try {
         fileIo.writeSync(file.fd, textContent);
+        try {
+          fileIo.fsyncSync(file.fd);
+        } catch (_fsyncErr) {
+          // 某些虚拟文档提供方可能不支持 fsync，写入成功后忽略同步异常
+        }
       } finally {
         LocalFileUtil.safeClose(file);
       }

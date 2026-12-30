@@ -2154,6 +2154,55 @@ test('深度审查回归：PeriodEditSheet @Watch 同步、pendingTab 层级收�
   assert.equal((waterSlice.match(/TextOverflow\.Ellipsis/g) || []).length, 2, 'TodayTab 每日健康打卡与今日饮水文案均须配置 Ellipsis');
 });
 
+test('华为官方开发与上架要求专项回归：follow_desktop 旋转、无障碍朗读/Canvas语义、系统色调同步、导出落盘与隐私声明版本一致', () => {
+  const appCfg = readJson('AppScope/app.json5');
+  const modJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'entry/src/main/module.json5'), 'utf8'));
+  const entryAbility = (modJson.module.abilities || []).find(a => a.name === 'EntryAbility');
+  assert.ok(entryAbility, 'module.json5 须声明 EntryAbility');
+  assert.equal(entryAbility.orientation, 'follow_desktop', '支持 phone+tablet 的应用须显式配置 orientation: follow_desktop 防折叠屏/平板冷热启动闪烁');
+
+  const privSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyStatementSheet.ets'), 'utf8');
+  assert.ok(privSrc.includes(`PureMoon v${appCfg.app.versionName}`), 'PrivacyStatementSheet 版本号须与 AppScope/app.json5 versionName 同步');
+
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  const tabFnIdx = indexSrc.indexOf('private TabBarItem(');
+  const tabFnSlice = indexSrc.slice(tabFnIdx, indexSrc.indexOf('build() {', tabFnIdx));
+  assert.ok(
+    tabFnSlice.includes(".accessibilityLevel('no')") &&
+    tabFnSlice.includes('.accessibilityGroup(true)') &&
+    tabFnSlice.includes('.accessibilityText(item.label)') &&
+    tabFnSlice.includes('.accessibilitySelected(this.currentTab === item.index)'),
+    'TabBarItem 须屏蔽纯装饰符号并向屏幕朗读暴露标签与选中态'
+  );
+  for (const label of ['confirmClearAllData(', 'confirmDeletePeriod(', 'onRequestEnablePin: () => {', 'onRequestDisablePin: () => {']) {
+    const idx = indexSrc.indexOf(label);
+    assert.ok(idx > -1 && indexSrc.slice(idx, idx + 120).includes('if (this.appLocked)'), `Index.${label} 须防御 appLocked 状态`);
+  }
+
+  const cardSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/widget/pages/CycleWidgetCard.ets'), 'utf8');
+  assert.ok(cardSrc.includes(".accessibilityLevel('no')"), 'CycleWidgetCard 装饰月牙符号须配置 accessibilityLevel(no)');
+
+  const ringSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringSrc.includes(".accessibilityLevel('no')"), 'CycleRingCard 装饰圆环 Canvas 须配置 accessibilityLevel(no)');
+
+  const bbtSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
+  assert.ok(bbtSrc.includes('chartAccessibilitySummary()') && bbtSrc.includes('.accessibilityText(this.chartAccessibilitySummary())'), 'BbtCurveChart Canvas 须提供动态无障碍摘要');
+
+  const trendSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleTrendChart.ets'), 'utf8');
+  assert.ok(trendSrc.includes('chartAccessibilitySummary()') && trendSrc.includes('.accessibilityText(this.chartAccessibilitySummary())'), 'CycleTrendChart Canvas 须提供动态无障碍摘要');
+
+  const themeSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/service/ThemeRuntimeService.ets'), 'utf8');
+  const updIdx = themeSrc.indexOf('static updateSystemColorMode(');
+  const updSlice = themeSrc.slice(updIdx, themeSrc.indexOf('static applySettings(', updIdx));
+  assert.equal(updSlice.includes('ColorSchemeMode.SYSTEM'), false, 'updateSystemColorMode 应始终同步系统深浅色调以便切回跟随系统时即时生效');
+
+  const backupAbilitySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/entrybackupability/PureMoonBackupAbility.ets'), 'utf8');
+  assert.ok(backupAbilitySrc.includes('this.context.config !== undefined'), 'PureMoonBackupAbility 读取 config.colorMode 前须判空');
+
+  const fileBackupSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/data/FileBackupService.ets'), 'utf8');
+  assert.ok(fileBackupSrc.includes('fileIo.fsyncSync(file.fd)'), 'FileBackupService 导出文件写入后须尽力执行 fsyncSync 确保持久化');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

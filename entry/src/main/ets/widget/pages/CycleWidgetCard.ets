@@ -40,6 +40,7 @@ struct CycleWidgetCard {
         Text('☾')
           .fontSize(12)
           .fontColor(this.accentHex)
+          .accessibilityLevel('no')
       }
       .width('100%')
       .alignItems(VerticalAlign.Center)

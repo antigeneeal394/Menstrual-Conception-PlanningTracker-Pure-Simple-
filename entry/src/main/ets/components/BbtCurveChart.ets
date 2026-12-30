@@ -56,6 +56,22 @@ export struct BbtCurveChart {
     return out;
   }
 
+  private chartAccessibilitySummary(): string {
+    const temps: BbtPoint[] = this.getTempPoints();
+    if (temps.length === 0) {
+      return '基础体温曲线图，暂无有效体温记录';
+    }
+    const latest: BbtPoint = temps[temps.length - 1];
+    let text: string = `基础体温曲线图，共 ${temps.length} 条有效体温记录，最新体温 ${latest.temp.toFixed(2)} 摄氏度`;
+    if (this.coverline >= 35.0 && this.coverline <= 40.0) {
+      text += `，双相覆盖线 ${this.coverline.toFixed(2)} 摄氏度`;
+    }
+    if (this.shiftDate.length > 0) {
+      text += `，升温起始于 ${DateUtil.formatShortChinese(this.shiftDate)}`;
+    }
+    return text;
+  }
+
   private drawChart(): void {
     const w: number = this.canvasWidth;
     const h: number = this.canvasHeight;
@@ -280,6 +296,7 @@ export struct BbtCurveChart {
         Canvas(this.ctx)
           .width('100%')
           .height(this.canvasHeight)
+          .accessibilityText(this.chartAccessibilitySummary())
           .onAreaChange((_oldVal: Area, newVal: Area) => {
             const nw: number = Number(newVal.width);
             if (nw > 0) {

@@ -41,9 +41,7 @@ export class ThemeRuntimeService {
   }
 
   static updateSystemColorMode(colorMode: ConfigurationConstant.ColorMode | undefined, settings: UserSettings): ThemePalette {
-    if (settings.colorSchemeMode === ColorSchemeMode.SYSTEM) {
-      ThemeRuntimeService.syncSystemColorMode(colorMode);
-    }
+    ThemeRuntimeService.syncSystemColorMode(colorMode);
     return ThemeRuntimeService.publishTheme(settings);
   }
 

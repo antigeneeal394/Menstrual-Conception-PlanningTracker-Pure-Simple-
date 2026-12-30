@@ -527,6 +527,9 @@ struct Index {
   }
 
   private confirmClearAllData(): void {
+    if (this.appLocked) {
+      return;
+    }
     try {
       this.getUIContext().showAlertDialog({
         title: '清空全部本地记录？',
@@ -557,6 +560,9 @@ struct Index {
   }
 
   private confirmDeletePeriod(periodId: string): void {
+    if (this.appLocked) {
+      return;
+    }
     try {
       this.getUIContext().showAlertDialog({
         title: '删除该段经期记录？',
@@ -760,6 +766,7 @@ struct Index {
           y: this.currentTab === item.index ? 1.08 : 1.0
         })
         .animation({ duration: 180, curve: Curve.EaseOut })
+        .accessibilityLevel('no')
       Text(item.label)
         .fontSize(11)
         .fontWeight(this.currentTab === item.index ? FontWeight.Bold : FontWeight.Normal)
@@ -771,6 +778,9 @@ struct Index {
     .height(54)
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
+    .accessibilityGroup(true)
+    .accessibilityText(item.label)
+    .accessibilitySelected(this.currentTab === item.index)
   }
 
   build() {
@@ -932,6 +942,9 @@ struct Index {
                 this.handleUpdateSettings(next);
               },
               onRequestEnablePin: () => {
+                if (this.appLocked) {
+                  return;
+                }
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
                 this.showReportSheet = false;
@@ -940,6 +953,9 @@ struct Index {
                 this.pinOverlayVisible = true;
               },
               onRequestDisablePin: () => {
+                if (this.appLocked) {
+                  return;
+                }
                 this.showRecordSheet = false;
                 this.showPrivacySheet = false;
                 this.showReportSheet = false;

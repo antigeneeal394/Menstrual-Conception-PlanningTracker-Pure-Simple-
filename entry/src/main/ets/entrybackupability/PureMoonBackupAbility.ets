@@ -136,7 +136,8 @@ export default class PureMoonBackupAbility extends BackupExtensionAbility {
         restoredSettings,
         today
       );
-      const sysDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      const sysDark: boolean = this.context.config !== undefined &&
+        this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
       const isDark: boolean = ThemeRegistry.resolveEffectiveDark(restoredSettings.colorSchemeMode, sysDark);
       const palette: ThemePalette = ThemeRegistry.resolve(restoredSettings.themePalette, isDark);
       const widgetSnapshot: WidgetSnapshot = CycleEngine.buildWidgetSnapshot(summary, restoredSettings, palette);

@@ -40,6 +40,15 @@ export struct CycleTrendChart {
     return completed;
   }
 
+  private chartAccessibilitySummary(): string {
+    const items: CycleHistoryItem[] = this.getCompletedCycles();
+    if (items.length === 0) {
+      return '周期长度趋势图，暂无已完成周期数据';
+    }
+    const latest: CycleHistoryItem = items[items.length - 1];
+    return `周期长度趋势图，展示最近 ${items.length} 个周期，平均 ${this.averageCycleLength} 天，最近一次 ${latest.cycleLength} 天`;
+  }
+
   private drawChart(): void {
     const w: number = this.canvasWidth;
     const h: number = this.canvasHeight;
@@ -161,6 +170,7 @@ export struct CycleTrendChart {
         Canvas(this.ctx)
           .width('100%')
           .height(this.canvasHeight)
+          .accessibilityText(this.chartAccessibilitySummary())
           .onAreaChange((_oldVal: Area, newVal: Area) => {
             const nw: number = Number(newVal.width);
             if (nw > 0) {

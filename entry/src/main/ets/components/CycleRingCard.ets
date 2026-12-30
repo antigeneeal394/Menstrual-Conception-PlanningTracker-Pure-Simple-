@@ -153,6 +153,7 @@ export struct CycleRingCard {
           .width(this.ringSize)
           .height(this.ringSize)
           .hitTestBehavior(HitTestMode.None)
+          .accessibilityLevel('no')
           .onReady(() => {
             this.canvasReady = true;
             this.lastDrawKey = '';
