@@ -215,10 +215,10 @@ export struct BbtCurveChart {
     }
 
     // 6. X 轴周期天刻度
-    const xStep: number = maxDay <= 15 ? 3 : 5;
+    const xStep: number = w < 260 ? (maxDay <= 15 ? 4 : 6) : (maxDay <= 15 ? 3 : 5);
     for (let d = 1; d <= maxDay; d += xStep) {
       const dx: number = xForDay(d);
-      this.ctx.font = '10vp sans-serif';
+      this.ctx.font = w < 260 ? '9vp sans-serif' : '10vp sans-serif';
       this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.textAlign = 'center';
       this.ctx.fillText(`D${d}`, dx, h - 7);
@@ -240,11 +240,15 @@ export struct BbtCurveChart {
             ? `双相升温 ${DateUtil.formatShortChinese(this.shiftDate)}`
             : '双相升温已确认')
             .fontSize(11)
+            .minFontSize(9)
+            .maxFontSize(11)
             .fontColor(this.theme.amber)
             .backgroundColor(this.theme.amberSoft)
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .borderRadius(AppMetrics.RADIUS_PILL)
             .maxLines(1)
+            .flexShrink(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
         } else {
           Text('℃ · 本周期')
             .fontSize(11)

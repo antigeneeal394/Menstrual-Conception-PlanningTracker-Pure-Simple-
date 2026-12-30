@@ -276,7 +276,7 @@ export struct DailyRecordSheet {
       }
       .width('100%')
       .constraintSize({ maxWidth: 600 })
-      .padding({ left: 20, right: 20, top: 14, bottom: 12 })
+      .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 14, bottom: 12 })
       .border({ width: { bottom: 1 }, color: this.theme.divider })
 
       Scroll() {
@@ -715,9 +715,11 @@ export struct DailyRecordSheet {
               })
               Text(`${this.waterCups} / 8 杯`)
                 .fontSize(13)
+                .minFontSize(11)
+                .maxFontSize(13)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.sageDeep)
-                .width(64)
+                .constraintSize({ minWidth: 52 })
                 .textAlign(TextAlign.Center)
                 .maxLines(1)
               Button({ type: ButtonType.Normal, stateEffect: true }) {
@@ -791,7 +793,7 @@ export struct DailyRecordSheet {
               Column() {
                 Text(this.weightKg >= 30.0 ? `${this.weightKg.toFixed(1)} kg` : '体重未记录')
                   .fontSize(15)
-                  .minFontSize(12)
+                  .minFontSize(11)
                   .maxFontSize(15)
                   .maxLines(1)
                   .fontWeight(FontWeight.Bold)
@@ -868,7 +870,7 @@ export struct DailyRecordSheet {
         }
         .width('100%')
         .constraintSize({ maxWidth: 600 })
-        .padding({ left: 20, right: 20, bottom: 16 })
+        .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, bottom: 16 })
       }
       .width('100%')
       .layoutWeight(1)

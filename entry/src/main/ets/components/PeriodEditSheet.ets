@@ -197,7 +197,7 @@ export struct PeriodEditSheet {
       }
       .width('100%')
       .constraintSize({ maxWidth: 600 })
-      .padding({ left: 20, right: 20, top: 14, bottom: 12 })
+      .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 14, bottom: 12 })
       .border({ width: { bottom: 1 }, color: this.theme.divider })
 
       Scroll() {
@@ -252,6 +252,8 @@ export struct PeriodEditSheet {
                   ? `${DateUtil.formatFullChinese(this.startDate)}`
                   : '--')
                   .fontSize(15)
+                  .minFontSize(12)
+                  .maxFontSize(15)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.coralDeep)
                   .maxLines(1)
@@ -316,6 +318,8 @@ export struct PeriodEditSheet {
                   ? `${DateUtil.formatFullChinese(this.endDate)}`
                   : '--')
                   .fontSize(15)
+                  .minFontSize(12)
+                  .maxFontSize(15)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.sageDeep)
                   .maxLines(1)
@@ -415,7 +419,7 @@ export struct PeriodEditSheet {
         }
         .width('100%')
         .constraintSize({ maxWidth: 600 })
-        .padding({ left: 20, right: 20, top: 14, bottom: 24 })
+        .padding({ left: AppMetrics.PAGE_PADDING, right: AppMetrics.PAGE_PADDING, top: 14, bottom: 24 })
       }
       .layoutWeight(1)
       .width('100%')

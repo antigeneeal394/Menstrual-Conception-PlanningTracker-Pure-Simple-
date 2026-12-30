@@ -2075,6 +2075,36 @@ test('华为官方开发手册全量合规回归：bindSheet/Tabs/挖孔安全�
   }
 });
 
+test('多手机屏幕尺寸自适应回归：280-460vp 动态圆环、自适应日历网格、图表防撞字、窄屏换行与键盘弹性缩放', () => {
+  const ringSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleRingCard.ets'), 'utf8');
+  assert.ok(ringSrc.includes('@State ringSize: number = 224;') && ringSrc.includes('.onAreaChange('), 'CycleRingCard 须随容器宽动态缩放 ringSize');
+  assert.ok(ringSrc.includes('Math.round(this.ringSize * 0.76)') && ringSrc.includes('const scale: number = size / 224;'), 'CycleRingCard 内文案宽度与弧线圆点须随 ringSize 等比缩放');
+  assert.ok(ringSrc.includes('`${this.ringSize}|') && ringSrc.includes('.minFontSize(9)'), 'CycleRingCard 绘制缓存键须含 ringSize 且内文案具备 minFontSize/Ellipsis');
+
+  const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  assert.ok(calViewSrc.includes('@State calendarWidth: number = 328;') && calViewSrc.includes('classicCircleSize()'), 'MonthCalendarView 须监听容器宽自适应经典圆圈直径');
+  assert.ok(calViewSrc.includes('cardGridGap()') && calViewSrc.includes('cardGridHeight()') && calViewSrc.includes('classicGridHeight()'), 'MonthCalendarView 须动态计算网格间距与高度避免窄屏贴边');
+  assert.ok(calViewSrc.includes('this.classicCircleSize() - 11') && calViewSrc.includes('.constraintSize({ minHeight: 118 })') && calViewSrc.includes('.constraintSize({ minHeight: 13 })'), '排卵星标须锚定动态圆圈且周卡/微标签使用 minHeight');
+
+  const bbtSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/BbtCurveChart.ets'), 'utf8');
+  assert.ok(bbtSrc.includes('w < 260 ? (maxDay <= 15 ? 4 : 6)') && bbtSrc.includes('.flexShrink(1)'), 'BbtCurveChart 窄屏须放宽 X 轴刻度步长并允许徽章收缩省略');
+
+  const trendSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CycleTrendChart.ets'), 'utf8');
+  assert.ok(trendSrc.includes('const isNarrow: boolean = w < 260;') && trendSrc.includes("isNarrow ? '9vp sans-serif' : '10vp sans-serif'"), 'CycleTrendChart 窄屏须收窄左右留白与字号防 7 柱标签相撞');
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center })'), 'CalendarTab 选中日期副文案与受孕率在窄屏须自动换行');
+
+  const insSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  assert.ok(insSrc.includes('Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center })'), 'InsightsTab 历史经期标签在窄屏须自动换行');
+
+  const setSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  assert.ok(setSrc.includes('constraintSize({ minWidth: 50, maxWidth: 64 })'), 'SettingsTab ParamStepperRow 数值宽须改用弹性区间给左侧标题留出空间');
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes('@State keySize: number = 66;') && lockSrc.includes('this.keyGap()'), 'PrivacyLockOverlay 数字键盘须在极窄分屏自动缩小直径与间距');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

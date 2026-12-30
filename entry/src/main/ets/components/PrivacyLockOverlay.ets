@@ -37,6 +37,11 @@ export struct PrivacyLockOverlay {
   @State inputPin: string = '';
   @State firstPin: string = '';
   @State errorTip: string = '';
+  @State keySize: number = 66;
+
+  private keyGap(): number {
+    return this.keySize < 60 ? 14 : 22;
+  }
 
   private isActive: boolean = true;
 
@@ -177,8 +182,13 @@ export struct PrivacyLockOverlay {
 
             Text(this.getTitle())
               .fontSize(19)
+              .minFontSize(15)
+              .maxFontSize(19)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
+              .padding({ left: 16, right: 16 })
 
             Text(this.getSubtitle())
               .fontSize(13)
@@ -204,10 +214,10 @@ export struct PrivacyLockOverlay {
           }
           .margin({ top: 24, bottom: 28 })
 
-          // 数字键盘（66vp 圆键 + 显式 padding(0) 防止默认内边距挤压符号）
-          Column({ space: 14 }) {
+          // 数字键盘（66vp 圆键，极窄分屏自动缩至 50~66vp + 显式 padding(0) 防止默认内边距挤压符号）
+          Column({ space: this.keySize < 60 ? 10 : 14 }) {
             ForEach(KEY_ROWS, (row: string[], rIdx: number) => {
-              Row({ space: 22 }) {
+              Row({ space: this.keyGap() }) {
                 ForEach(row, (digit: string) => {
                   Button({ type: ButtonType.Circle, stateEffect: true }) {
                     Text(digit)
@@ -215,19 +225,19 @@ export struct PrivacyLockOverlay {
                       .fontWeight(FontWeight.Medium)
                       .fontColor(this.theme.inkPrimary)
                   }
-                  .width(66)
-                  .height(66)
+                  .width(this.keySize)
+                  .height(this.keySize)
                   .padding(0)
                   .backgroundColor(this.theme.bgCard)
                   .border({ width: 1.2, color: this.theme.borderStrong })
                   .onClick(() => {
                     this.onDigitTap(digit);
                   })
-                }, (digit: string) => `${digit}_${this.theme.id}_${this.theme.isDark}`)
+                }, (digit: string) => `${digit}_${this.keySize}_${this.theme.id}_${this.theme.isDark}`)
               }
-            }, (_row: string[], rIdx: number) => `row_${rIdx}_${this.theme.id}_${this.theme.isDark}`)
+            }, (_row: string[], rIdx: number) => `row_${rIdx}_${this.keySize}_${this.theme.id}_${this.theme.isDark}`)
 
-            Row({ space: 22 }) {
+            Row({ space: this.keyGap() }) {
               if (this.mode === PinOverlayMode.UNLOCK && this.biometricEnabled) {
                 Button({ type: ButtonType.Circle, stateEffect: true }) {
                   Text('面容\n指纹')
@@ -237,8 +247,8 @@ export struct PrivacyLockOverlay {
                     .textAlign(TextAlign.Center)
                     .lineHeight(14)
                 }
-                .width(66)
-                .height(66)
+                .width(this.keySize)
+                .height(this.keySize)
                 .padding(0)
                 .backgroundColor(this.theme.sageSoft)
                 .border({ width: 1, color: this.theme.sageTint })
@@ -247,7 +257,7 @@ export struct PrivacyLockOverlay {
                   this.triggerBiometric();
                 })
               } else {
-                Blank().width(66).height(66)
+                Blank().width(this.keySize).height(this.keySize)
               }
 
               Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -256,8 +266,8 @@ export struct PrivacyLockOverlay {
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(66)
-              .height(66)
+              .width(this.keySize)
+              .height(this.keySize)
               .padding(0)
               .backgroundColor(this.theme.bgCard)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -271,8 +281,8 @@ export struct PrivacyLockOverlay {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.theme.inkPrimary)
               }
-              .width(66)
-              .height(66)
+              .width(this.keySize)
+              .height(this.keySize)
               .padding(0)
               .backgroundColor(this.theme.bgSoft)
               .border({ width: 1.2, color: this.theme.borderStrong })
@@ -295,6 +305,16 @@ export struct PrivacyLockOverlay {
           right: this.rightSafeAreaWidth
         })
         .alignItems(HorizontalAlign.Center)
+        .onAreaChange((_oldVal: Area, newVal: Area) => {
+          const w: number = Number(newVal.width);
+          if (w > 0) {
+            const availW: number = Math.max(180, w - this.leftSafeAreaWidth - this.rightSafeAreaWidth);
+            const target: number = Math.round(Math.max(50, Math.min(66, Math.floor((availW - 60) / 3))));
+            if (Math.abs(target - this.keySize) >= 2) {
+              this.keySize = target;
+            }
+          }
+        })
       }
       .width('100%')
       .height('100%')

@@ -30,12 +30,16 @@ struct StatMetricBox {
         .minFontSize(12)
         .maxFontSize(20)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
         .fontWeight(FontWeight.Bold)
         .fontColor(this.accent)
       Text(this.sub)
         .fontSize(10)
+        .minFontSize(9)
+        .maxFontSize(10)
         .fontColor(this.theme.inkMuted)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .layoutWeight(1)
     .padding({ top: 14, bottom: 14, left: 8, right: 8 })
@@ -103,6 +107,7 @@ export struct InsightsTab {
               .fontSize(11)
               .fontColor(this.theme.inkMuted)
               .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Start)
@@ -213,6 +218,10 @@ export struct InsightsTab {
                     .fontColor(this.theme.inkPrimary)
                   Text(`近 90 天 ${this.stats.bloodDaysLogged} 天`)
                     .fontSize(12)
+                    .minFontSize(10)
+                    .maxFontSize(12)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.stats.bloodAttentionCount > 0 ? this.theme.coralDeep : this.theme.sageDeep)
                     .layoutWeight(1)
@@ -438,22 +447,26 @@ export struct InsightsTab {
                 Column({ space: 3 }) {
                   Text(`${DateUtil.formatFullChinese(item.startDate)} — ${DateUtil.formatShortChinese(item.endDate)}`)
                     .fontSize(13)
+                    .minFontSize(11)
+                    .maxFontSize(13)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.theme.inkPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Row({ space: 8 }) {
+                  Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
                     Text(`经期 ${item.periodLength} 天`)
                       .fontSize(11)
                       .fontColor(this.theme.coralDeep)
                       .backgroundColor(this.theme.coralSoft)
                       .padding({ left: 7, right: 7, top: 2, bottom: 2 })
                       .borderRadius(AppMetrics.RADIUS_PILL)
+                      .margin({ right: 6, top: 2 })
 
                     Text(item.cycleLength > 0 ? `本轮周期 ${item.cycleLength} 天` : '当前周期进行中')
                       .fontSize(11)
                       .fontColor(this.theme.inkSecondary)
                       .maxLines(1)
+                      .margin({ top: 2 })
                   }
                 }
                 .layoutWeight(1)

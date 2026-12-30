@@ -20,6 +20,8 @@ export struct CycleRingCard {
   private canvasReady: boolean = false;
   private lastDrawKey: string = '';
 
+  @State ringSize: number = 224;
+
   onSummaryChanged(): void {
     if (this.canvasReady) {
       this.drawRing(false);
@@ -27,7 +29,7 @@ export struct CycleRingCard {
   }
 
   private buildDrawKey(): string {
-    return `${this.theme.id}|${this.theme.isDark}|${this.summary.phase}|${this.summary.cycleDay}|${this.summary.cycleLength}|${this.summary.periodLength}|${this.summary.ovulationCycleDay}|${this.lutealLength}|${this.summary.ringProgress.toFixed(3)}`;
+    return `${this.ringSize}|${this.theme.id}|${this.theme.isDark}|${this.summary.phase}|${this.summary.cycleDay}|${this.summary.cycleLength}|${this.summary.periodLength}|${this.summary.ovulationCycleDay}|${this.lutealLength}|${this.summary.ringProgress.toFixed(3)}`;
   }
 
   private phaseAccent(): string {
@@ -44,11 +46,15 @@ export struct CycleRingCard {
       return;
     }
     this.lastDrawKey = key;
-    const size: number = 224;
+    const size: number = this.ringSize;
+    const scale: number = size / 224;
     const cx: number = size / 2;
     const cy: number = size / 2;
-    const radius: number = 94;
-    const lineWidth: number = 13;
+    const radius: number = 94 * scale;
+    const lineWidth: number = Math.max(9, 13 * scale);
+    const outerDotR: number = Math.max(7.5, 10 * scale);
+    const innerDotR: number = Math.max(4.8, 6.5 * scale);
+    const ovulDotR: number = Math.max(3.5, 4.5 * scale);
     const startBase: number = -Math.PI / 2;
 
     this.ctx.clearRect(0, 0, size, size);
@@ -77,12 +83,12 @@ export struct CycleRingCard {
       const tx: number = cx + Math.cos(endAngle) * radius;
       const ty: number = cy + Math.sin(endAngle) * radius;
       this.ctx.beginPath();
-      this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+      this.ctx.arc(tx, ty, outerDotR, 0, Math.PI * 2);
       this.ctx.fillStyle = this.theme.bgCard;
       this.ctx.fill();
 
       this.ctx.beginPath();
-      this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+      this.ctx.arc(tx, ty, innerDotR, 0, Math.PI * 2);
       this.ctx.fillStyle = this.theme.sage;
       this.ctx.fill();
     } else if (this.summary.phase !== CyclePhase.EMPTY) {
@@ -117,7 +123,7 @@ export struct CycleRingCard {
       const ox: number = cx + Math.cos(ovulAngle) * radius;
       const oy: number = cy + Math.sin(ovulAngle) * radius;
       this.ctx.beginPath();
-      this.ctx.arc(ox, oy, 4.5, 0, Math.PI * 2);
+      this.ctx.arc(ox, oy, ovulDotR, 0, Math.PI * 2);
       this.ctx.fillStyle = this.theme.amber;
       this.ctx.fill();
 
@@ -129,12 +135,12 @@ export struct CycleRingCard {
 
       // 柔和外圈
       this.ctx.beginPath();
-      this.ctx.arc(tx, ty, 10, 0, Math.PI * 2);
+      this.ctx.arc(tx, ty, outerDotR, 0, Math.PI * 2);
       this.ctx.fillStyle = this.theme.bgCard;
       this.ctx.fill();
 
       this.ctx.beginPath();
-      this.ctx.arc(tx, ty, 6.5, 0, Math.PI * 2);
+      this.ctx.arc(tx, ty, innerDotR, 0, Math.PI * 2);
       this.ctx.fillStyle = this.phaseAccent();
       this.ctx.fill();
     }
@@ -144,8 +150,8 @@ export struct CycleRingCard {
     Column({ space: 14 }) {
       Stack({ alignContent: Alignment.Center }) {
         Canvas(this.ctx)
-          .width(224)
-          .height(224)
+          .width(this.ringSize)
+          .height(this.ringSize)
           .hitTestBehavior(HitTestMode.None)
           .onReady(() => {
             this.canvasReady = true;
@@ -160,6 +166,8 @@ export struct CycleRingCard {
         Column({ space: 6 }) {
           Text(this.summary.phaseLabel)
             .fontSize(12)
+            .minFontSize(10)
+            .maxFontSize(12)
             .fontWeight(FontWeight.Medium)
             .fontColor(ThemeRegistry.badgeInkForPhase(this.summary.phase, this.theme))
             .backgroundColor(this.getPhaseBadgeBg())
@@ -171,7 +179,7 @@ export struct CycleRingCard {
 
           Text(this.summary.headline)
             .fontSize(25)
-            .minFontSize(16)
+            .minFontSize(15)
             .maxFontSize(25)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)
@@ -183,16 +191,27 @@ export struct CycleRingCard {
               ? `距预产期 ${this.summary.daysUntilDue} 天`
               : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
               .fontColor(this.theme.sageDeep)
               .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           } else if (this.summary.cycleDay > 0) {
             Text(`周期第 ${this.summary.cycleDay} / ${this.summary.cycleLength} 天`)
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
               .fontColor(this.theme.inkSecondary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           } else {
             Text('零联网 · 纯本地加密')
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
               .fontColor(this.theme.inkMuted)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
 
           if (this.summary.phase !== CyclePhase.EMPTY && this.summary.phase !== CyclePhase.PREGNANCY && this.summary.conceptionRatePercent > 0) {
@@ -200,24 +219,27 @@ export struct CycleRingCard {
               ? `受孕几率 ${this.summary.conceptionRatePercent}% · ${this.summary.conceptionChance}`
               : `估算受孕几率 ${this.summary.conceptionRatePercent}%`)
               .fontSize(11)
+              .minFontSize(9)
+              .maxFontSize(11)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.summary.conceptionRatePercent >= 15 ? this.theme.sageDeep : this.theme.inkMuted)
               .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
               .margin({ top: 1 })
           }
         }
         .alignItems(HorizontalAlign.Center)
-        .width(172)
+        .width(Math.round(this.ringSize * 0.76))
       }
-      .width(224)
-      .height(224)
+      .width(this.ringSize)
+      .height(this.ringSize)
 
       Text(this.summary.subline)
         .fontSize(13)
         .fontColor(this.theme.inkSecondary)
         .textAlign(TextAlign.Center)
         .lineHeight(19)
-        .padding({ left: 12, right: 12 })
+        .padding({ left: 8, right: 8 })
 
       // 快捷操作按钮区
       if (this.summary.phase === CyclePhase.PREGNANCY) {
@@ -237,12 +259,13 @@ export struct CycleRingCard {
             this.onQuickLog();
           })
       } else {
-        Row({ space: 12 }) {
+        Row({ space: 10 }) {
           Button(this.summary.isInPeriod ? '大姨妈走了' : '大姨妈来了')
             .layoutWeight(1)
             .height(44)
+            .padding({ left: 10, right: 10 })
             .fontSize(15)
-            .minFontSize(12)
+            .minFontSize(11)
             .maxFontSize(15)
             .maxLines(1)
             .fontWeight(FontWeight.Medium)
@@ -256,8 +279,9 @@ export struct CycleRingCard {
           Button('记今日状态')
             .layoutWeight(1)
             .height(44)
+            .padding({ left: 10, right: 10 })
             .fontSize(15)
-            .minFontSize(12)
+            .minFontSize(11)
             .maxFontSize(15)
             .maxLines(1)
             .fontWeight(FontWeight.Medium)
@@ -274,10 +298,23 @@ export struct CycleRingCard {
       }
     }
     .width('100%')
-    .padding({ left: 20, right: 20, top: 20, bottom: 18 })
+    .padding({ left: 16, right: 16, top: 18, bottom: 16 })
     .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_XL)
     .border({ width: 1, color: this.theme.borderLight })
     .alignItems(HorizontalAlign.Center)
+    .onAreaChange((_oldVal: Area, newVal: Area) => {
+      const cardW: number = Number(newVal.width);
+      if (cardW > 0) {
+        const innerW: number = Math.max(120, cardW - 32);
+        const target: number = Math.round(Math.max(168, Math.min(236, innerW * 0.80)));
+        if (Math.abs(target - this.ringSize) >= 4) {
+          this.ringSize = target;
+          if (this.canvasReady) {
+            this.drawRing(true);
+          }
+        }
+      }
+    })
   }
 }

@@ -37,7 +37,7 @@ struct ParamStepperRow {
   onPlus: () => void = () => {};
 
   build() {
-    Row({ space: 12 }) {
+    Row({ space: 8 }) {
       Column({ space: 2 }) {
         Text(this.title)
           .fontSize(14)
@@ -51,7 +51,7 @@ struct ParamStepperRow {
       .alignItems(HorizontalAlign.Start)
 
       // 显式 padding(0) + 子 Text 居中 + 高对比描边，彻底避免鸿蒙 Button 默认内边距裁切符号
-      Row({ space: 8 }) {
+      Row({ space: 6 }) {
         Button({ type: ButtonType.Circle, stateEffect: true }) {
           Text('−')
             .fontSize(19)
@@ -70,12 +70,13 @@ struct ParamStepperRow {
 
         Text(this.valueText)
           .fontSize(13)
-          .minFontSize(11)
+          .minFontSize(10)
           .maxFontSize(13)
           .maxLines(1)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.theme.inkPrimary)
-          .width(64)
+          .constraintSize({ minWidth: 50, maxWidth: 64 })
+          .padding({ left: 2, right: 2 })
           .textAlign(TextAlign.Center)
 
         Button({ type: ButtonType.Circle, stateEffect: true }) {
@@ -682,7 +683,11 @@ export struct SettingsTab {
             Button('导出 JSON 备份')
               .layoutWeight(1)
               .height(42)
+              .padding({ left: 8, right: 8 })
               .fontSize(13)
+              .minFontSize(11)
+              .maxFontSize(13)
+              .maxLines(1)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.theme.inkOnAccent)
               .backgroundColor(this.theme.sage)
@@ -694,7 +699,11 @@ export struct SettingsTab {
             Button('导入 JSON 恢复')
               .layoutWeight(1)
               .height(42)
+              .padding({ left: 8, right: 8 })
               .fontSize(13)
+              .minFontSize(11)
+              .maxFontSize(13)
+              .maxLines(1)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.theme.inkPrimary)
               .backgroundColor(this.theme.bgSoft)

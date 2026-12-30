@@ -63,7 +63,8 @@ export struct CycleTrendChart {
 
     const padTop: number = 26;
     const padBottom: number = 28;
-    const padX: number = 18;
+    const isNarrow: boolean = w < 260;
+    const padX: number = isNarrow ? 10 : 18;
     const chartH: number = h - padTop - padBottom;
     const chartW: number = w - padX * 2;
 
@@ -95,14 +96,14 @@ export struct CycleTrendChart {
       this.drawRoundedTopRect(bx, by, barW, barH, 7, isLatest ? this.theme.coral : this.theme.chartBarMuted);
 
       // 柱顶数字
-      this.ctx.font = '11vp sans-serif';
+      this.ctx.font = isNarrow ? '10vp sans-serif' : '11vp sans-serif';
       this.ctx.fillStyle = isLatest ? this.theme.coralDeep : this.theme.inkSecondary;
       this.ctx.textAlign = 'center';
       this.ctx.fillText(`${item.cycleLength}`, bx + barW / 2, by - 6);
 
       // X 轴月日
       const parts: DateParts = DateUtil.parseDateParts(item.startDate);
-      this.ctx.font = '10vp sans-serif';
+      this.ctx.font = isNarrow ? '9vp sans-serif' : '10vp sans-serif';
       this.ctx.fillStyle = this.theme.inkMuted;
       this.ctx.fillText(`${parts.month}/${parts.day}`, bx + barW / 2, h - 8);
     }

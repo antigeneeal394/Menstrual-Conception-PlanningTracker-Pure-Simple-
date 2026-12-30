@@ -153,6 +153,8 @@ export struct TodayTab {
               .fontColor(this.theme.inkPrimary)
             Text(this.todayDateSubtitle())
               .fontSize(12)
+              .minFontSize(10)
+              .maxFontSize(12)
               .fontColor(this.theme.inkSecondary)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -269,6 +271,9 @@ export struct TodayTab {
             Row({ space: 6 }) {
               Text('经量')
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
               ForEach(FLOW_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
@@ -277,6 +282,9 @@ export struct TodayTab {
                   .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
+                  .minFontSize(10)
+                  .maxFontSize(12)
+                  .maxLines(1)
                   .fontWeight(this.todayLog.flowLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
                   .fontColor(this.todayLog.flowLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .backgroundColor(this.todayLog.flowLevel === item.level ? this.theme.coral : this.theme.bgCard)
@@ -292,6 +300,9 @@ export struct TodayTab {
             Row({ space: 6 }) {
               Text('痛经')
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
               ForEach(PAIN_LEVEL_OPTIONS, (item: LevelChoiceOption) => {
@@ -300,6 +311,9 @@ export struct TodayTab {
                   .height(40)
                   .textAlign(TextAlign.Center)
                   .fontSize(12)
+                  .minFontSize(10)
+                  .maxFontSize(12)
+                  .maxLines(1)
                   .fontWeight(this.todayLog.painLevel === item.level ? FontWeight.Bold : FontWeight.Normal)
                   .fontColor(this.todayLog.painLevel === item.level ? this.theme.inkOnAccent : this.theme.inkPrimary)
                   .backgroundColor(this.todayLog.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
@@ -316,6 +330,9 @@ export struct TodayTab {
             Row({ space: 6 }) {
               Text('血色')
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
                 .padding({ top: 11 })
@@ -363,6 +380,9 @@ export struct TodayTab {
             Row({ space: 6 }) {
               Text('性状')
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
+                .maxLines(1)
                 .fontColor(this.theme.inkSecondary)
                 .width(34)
                 .padding({ top: 11 })
@@ -411,13 +431,15 @@ export struct TodayTab {
 
         // 预测关键节点双栏（孕期模式展示预产期 + 胎宝大小）
         if (this.summary.phase === CyclePhase.PREGNANCY && this.summary.dueDate.length > 0) {
-          Row({ space: 12 }) {
+          Row({ space: 10 }) {
             Column({ space: 4 }) {
               Text('预计预产期')
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
               Text(DateUtil.formatShortChinese(this.summary.dueDate))
                 .fontSize(17)
+                .minFontSize(13)
+                .maxFontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.sageDeep)
                 .maxLines(1)
@@ -425,11 +447,14 @@ export struct TodayTab {
                 ? `距离还有 ${this.summary.daysUntilDue} 天`
                 : (this.summary.daysUntilDue === 0 ? '今日预产期' : `已过预产期 ${Math.abs(this.summary.daysUntilDue)} 天`))
                 .fontSize(11)
+                .minFontSize(9)
+                .maxFontSize(11)
                 .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
-            .padding(14)
+            .padding(12)
             .backgroundColor(this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
@@ -438,40 +463,49 @@ export struct TodayTab {
               Text(this.summary.trimesterLabel)
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
+                .maxLines(1)
               Text(this.summary.babySizeText)
                 .fontSize(14)
+                .minFontSize(11)
+                .maxFontSize(14)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.coralDeep)
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
-            .padding(14)
+            .padding(12)
             .backgroundColor(this.theme.coralSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
           }
           .width('100%')
         } else if (this.summary.nextPeriodDate.length > 0) {
-          Row({ space: 12 }) {
+          Row({ space: 10 }) {
             Column({ space: 4 }) {
               Text('预计下次经期')
                 .fontSize(12)
                 .fontColor(this.theme.inkSecondary)
+                .maxLines(1)
               Text(DateUtil.formatShortChinese(this.summary.nextPeriodDate))
                 .fontSize(17)
+                .minFontSize(13)
+                .maxFontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.coralDeep)
+                .maxLines(1)
               Text(this.summary.predictionSpreadDays > 0
                 ? `参考周期 ${this.summary.cycleLength} 天 · 约±${this.summary.predictionSpreadDays}天`
                 : `参考周期 ${this.summary.cycleLength} 天`)
                 .fontSize(11)
+                .minFontSize(9)
+                .maxFontSize(11)
                 .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
-            .padding(14)
+            .padding(12)
             .backgroundColor(this.theme.coralSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)
@@ -481,23 +515,30 @@ export struct TodayTab {
                 ? '排卵日 · 试纸校准'
                 : (this.summary.calibratedByBbt ? '排卵日 · 体温校准' : '预计排卵日'))
                 .fontSize(12)
+                .minFontSize(10)
+                .maxFontSize(12)
                 .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(DateUtil.formatShortChinese(this.summary.nextOvulationDate))
                 .fontSize(17)
+                .minFontSize(13)
+                .maxFontSize(17)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.sageDeep)
+                .maxLines(1)
               Text(this.settings.mode === TrackingMode.CONCEPTION && this.summary.dpo > 0
                 ? `当前排卵后 DPO ${this.summary.dpo}`
                 : (this.summary.daysUntilOvulation >= 0 ? `距离还有 ${this.summary.daysUntilOvulation} 天` : '本周期已过排卵'))
                 .fontSize(11)
+                .minFontSize(9)
+                .maxFontSize(11)
                 .fontColor(this.theme.inkSecondary)
                 .maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
-            .padding(14)
+            .padding(12)
             .backgroundColor(this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .alignItems(HorizontalAlign.Start)

@@ -116,6 +116,35 @@ export struct MonthCalendarView {
   onSelectDate: (date: string) => void = (_date: string) => {};
 
   private weekScroller: Scroller = new Scroller();
+  @State calendarWidth: number = 328;
+
+  private innerGridWidth(): number {
+    const padX: number = this.viewStyle === CalendarViewStyle.MONTH_CARDS ? 24 : 32;
+    return Math.max(196, this.calendarWidth - padX);
+  }
+
+  private classicCircleSize(): number {
+    const perCell: number = Math.floor(this.innerGridWidth() / 7);
+    return Math.max(28, Math.min(36, perCell - 4));
+  }
+
+  private cardGridGap(): number {
+    return this.innerGridWidth() < 252 ? 2 : 4;
+  }
+
+  private gridRowCount(): number {
+    return Math.max(1, Math.ceil(this.cells.length / 7));
+  }
+
+  private cardGridHeight(): number {
+    const rows: number = this.gridRowCount();
+    return rows * 62 + (rows - 1) * 5 + 8;
+  }
+
+  private classicGridHeight(): number {
+    const rows: number = this.gridRowCount();
+    return rows * 50 + (rows - 1) * 4 + 8;
+  }
 
   onSelectedDateOrStyleChanged(): void {
     if (this.viewStyle === CalendarViewStyle.WEEK_CARDS) {
@@ -562,7 +591,7 @@ export struct MonthCalendarView {
                 })
               }
               .width(78)
-              .height(118)
+              .constraintSize({ minHeight: 118 })
               .padding({ left: 6, right: 6, top: 9, bottom: 8 })
               .justifyContent(FlexAlign.SpaceBetween)
               .alignItems(HorizontalAlign.Center)
@@ -614,6 +643,8 @@ export struct MonthCalendarView {
                   Row({ space: 1 }) {
                     Text(`${cell.dayOfMonth}`)
                       .fontSize(13)
+                      .minFontSize(10)
+                      .maxFontSize(13)
                       .fontWeight(cell.isToday || cell.date === this.selectedDate || cell.isRecordedPeriod
                         ? FontWeight.Bold
                         : FontWeight.Medium)
@@ -633,9 +664,10 @@ export struct MonthCalendarView {
                     .minFontSize(9)
                     .maxFontSize(9)
                     .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.cardMicroLabelColor(cell))
-                    .height(12)
+                    .constraintSize({ minHeight: 13 })
 
                   DayStatusDots({
                     bloodColor: cell.bloodColor,
@@ -648,8 +680,8 @@ export struct MonthCalendarView {
                   })
                 }
                 .width('100%')
-                .height(58)
-                .padding({ top: 5, bottom: 5, left: 2, right: 2 })
+                .height(62)
+                .padding({ top: 5, bottom: 5, left: 1, right: 1 })
                 .justifyContent(FlexAlign.SpaceBetween)
                 .alignItems(HorizontalAlign.Center)
                 .backgroundColor(this.cardTileBgColor(cell, false))
@@ -668,23 +700,23 @@ export struct MonthCalendarView {
             )
           }
           .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
-          .columnsGap(4)
+          .columnsGap(this.cardGridGap())
           .rowsGap(5)
           .scrollBar(BarState.Off)
           .enableScrollInteraction(false)
           .width('100%')
-          .height(378)
+          .height(this.cardGridHeight())
         } else {
-          // 样式 1：经典圆点 6×7 日期网格（关闭内部滚动避免与外层 Scroll 手势冲突）
+          // 样式 1：经典圆点 6×7 日期网格（圆圈按容器宽度自适应，兼容 280-460vp 全部手机屏宽）
           Grid() {
             ForEach(this.cells, (cell: DayCalendarInfo) => {
               GridItem() {
                 Column({ space: 2 }) {
                   Stack({ alignContent: Alignment.Center }) {
                     Column()
-                      .width(36)
-                      .height(36)
-                      .borderRadius(18)
+                      .width(this.classicCircleSize())
+                      .height(this.classicCircleSize())
+                      .borderRadius(this.classicCircleSize() / 2)
                       .backgroundColor(this.cellBgColor(cell))
                       .border({
                         width: this.cellBorderWidth(cell, false),
@@ -693,7 +725,10 @@ export struct MonthCalendarView {
                       })
 
                     Text(`${cell.dayOfMonth}`)
-                      .fontSize(14)
+                      .fontSize(this.classicCircleSize() < 32 ? 12 : 14)
+                      .minFontSize(10)
+                      .maxFontSize(14)
+                      .maxLines(1)
                       .fontWeight(cell.isToday || cell.date === this.selectedDate || cell.isRecordedPeriod
                         ? FontWeight.Bold
                         : FontWeight.Medium)
@@ -703,12 +738,12 @@ export struct MonthCalendarView {
                       Text('✦')
                         .fontSize(9)
                         .fontColor(this.theme.amber)
-                        .position({ x: 24, y: 1 })
+                        .position({ x: this.classicCircleSize() - 11, y: 0 })
                         .hitTestBehavior(HitTestMode.None)
                     }
                   }
-                  .width(36)
-                  .height(36)
+                  .width(this.classicCircleSize())
+                  .height(this.classicCircleSize())
 
                   // 底部状态微点（经血色点 / 同房 / 体温 / 排卵试纸）
                   DayStatusDots({
@@ -722,7 +757,7 @@ export struct MonthCalendarView {
                   })
                 }
                 .width('100%')
-                .height(48)
+                .height(50)
                 .justifyContent(FlexAlign.Center)
                 .alignItems(HorizontalAlign.Center)
                 .onClick(() => {
@@ -730,7 +765,7 @@ export struct MonthCalendarView {
                 })
               }
             }, (cell: DayCalendarInfo) =>
-              `classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.theme.id}_${this.theme.isDark}`
+              `classic_${cell.date}_${cell.inCurrentMonth}_${cell.isToday}_${cell.isRecordedPeriod}_${cell.isPredictedPeriod}_${cell.isFertile}_${cell.isPeakFertile}_${cell.isOvulation}_${cell.intimacy}_${cell.hasBbt}_${cell.lhResult}_${cell.bloodColor}_${this.selectedDate === cell.date}_${this.classicCircleSize()}_${this.theme.id}_${this.theme.isDark}`
             )
           }
           .columnsTemplate('1fr 1fr 1fr 1fr 1fr 1fr 1fr')
@@ -738,7 +773,7 @@ export struct MonthCalendarView {
           .scrollBar(BarState.Off)
           .enableScrollInteraction(false)
           .width('100%')
-          .height(320)
+          .height(this.classicGridHeight())
         }
       }
 
@@ -759,5 +794,11 @@ export struct MonthCalendarView {
     .backgroundColor(this.theme.bgCard)
     .borderRadius(AppMetrics.RADIUS_LG)
     .border({ width: 1, color: this.theme.borderLight })
+    .onAreaChange((_oldVal: Area, newVal: Area) => {
+      const nw: number = Number(newVal.width);
+      if (nw > 0 && Math.abs(nw - this.calendarWidth) >= 4) {
+        this.calendarWidth = nw;
+      }
+    })
   }
 }
