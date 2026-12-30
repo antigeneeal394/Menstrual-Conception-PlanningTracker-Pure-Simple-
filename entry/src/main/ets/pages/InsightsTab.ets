@@ -164,6 +164,8 @@ export struct InsightsTab {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               if (this.stats.habits.latestWeightKg >= 30.0) {
                 Text(`最新体重 ${this.stats.habits.latestWeightKg.toFixed(1)}kg`)
                   .fontSize(11)
@@ -171,6 +173,8 @@ export struct InsightsTab {
                   .backgroundColor(this.theme.sageSoft)
                   .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                   .borderRadius(AppMetrics.RADIUS_PILL)
+                  .maxLines(1)
+                  .flexShrink(0)
               }
             }
             .width('100%')
@@ -182,6 +186,8 @@ export struct InsightsTab {
                     .fontSize(13)
                     .fontWeight(FontWeight.Medium)
                     .fontColor(this.theme.inkPrimary)
+                    .maxLines(1)
+                    .flexShrink(0)
                   Text(item.valueText)
                     .fontSize(12)
                     .fontWeight(FontWeight.Bold)
@@ -196,6 +202,8 @@ export struct InsightsTab {
                     .backgroundColor(this.checkBadgeBg(item.status))
                     .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                     .borderRadius(AppMetrics.RADIUS_PILL)
+                    .maxLines(1)
+                    .flexShrink(0)
                 }
                 .width('100%')
 
@@ -267,6 +275,8 @@ export struct InsightsTab {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(this.stats.deviations.length === 0 ? '未见明显偏移' : `${this.stats.deviations.length} 项提醒`)
                 .fontSize(10)
                 .fontWeight(FontWeight.Medium)
@@ -274,6 +284,8 @@ export struct InsightsTab {
                 .backgroundColor(this.stats.deviations.length === 0 ? this.theme.sageSoft : this.theme.amberSoft)
                 .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                 .borderRadius(AppMetrics.RADIUS_PILL)
+                .maxLines(1)
+                .flexShrink(0)
             }
             .width('100%')
 
@@ -344,15 +356,19 @@ export struct InsightsTab {
 
         // 美柚/Clue 经典：常见体感 Top 5 频率排行（含周期阶段聚集分析）
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             Text('常见体感频率排行')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
-            Blank()
+              .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             Text('Top 5 · 阶段关联')
               .fontSize(11)
               .fontColor(this.theme.inkMuted)
+              .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
 
@@ -415,6 +431,8 @@ export struct InsightsTab {
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
               .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
 
             Text('+ 补记')
               .fontSize(12)

@@ -43,6 +43,7 @@ export struct DoctorReportSheet {
             .fontWeight(FontWeight.Bold)
             .fontColor(this.theme.inkPrimary)
             .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
           Text(`截至 ${this.today} · 本机离线生成，不联网上传`)
             .fontSize(11)
             .fontColor(this.theme.inkMuted)
@@ -90,6 +91,7 @@ export struct DoctorReportSheet {
           .borderRadius(AppMetrics.RADIUS_PILL)
           .animation({ duration: 180, curve: Curve.EaseOut })
           .accessibilityText('切换为就诊摘要文本格式')
+          .accessibilitySelected(this.formatMode === 'txt')
           .onClick(() => {
             this.formatMode = 'txt';
           })
@@ -108,6 +110,7 @@ export struct DoctorReportSheet {
           .borderRadius(AppMetrics.RADIUS_PILL)
           .animation({ duration: 180, curve: Curve.EaseOut })
           .accessibilityText('切换为记录明细表格格式')
+          .accessibilitySelected(this.formatMode === 'csv')
           .onClick(() => {
             this.formatMode = 'csv';
           })

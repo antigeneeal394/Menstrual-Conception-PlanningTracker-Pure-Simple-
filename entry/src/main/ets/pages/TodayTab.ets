@@ -132,6 +132,17 @@ export struct TodayTab {
     return hints.join('；');
   }
 
+  private hasBodyStatus(): boolean {
+    return this.todayLog.flowLevel > 0 ||
+      this.todayLog.painLevel > 0 ||
+      this.todayLog.bloodColor !== BloodColor.NONE ||
+      this.todayLog.bloodTexture !== BloodTexture.NONE ||
+      this.todayLog.symptoms.length > 0 ||
+      this.todayLog.mucus !== MucusType.NONE ||
+      this.todayLog.mood.length > 0 ||
+      this.todayLog.note.trim().length > 0;
+  }
+
   private todayDateSubtitle(): string {
     if (!DateUtil.isValidDateString(this.summary.today)) {
       return '--';
@@ -176,6 +187,7 @@ export struct TodayTab {
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .animation({ duration: 180, curve: Curve.EaseOut })
+              .accessibilitySelected(this.settings.mode === TrackingMode.PERIOD)
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.PERIOD);
               })
@@ -193,6 +205,7 @@ export struct TodayTab {
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .animation({ duration: 180, curve: Curve.EaseOut })
+              .accessibilitySelected(this.settings.mode === TrackingMode.CONCEPTION)
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.CONCEPTION);
               })
@@ -210,6 +223,7 @@ export struct TodayTab {
               .padding({ left: 10, right: 10, top: 6, bottom: 6 })
               .borderRadius(AppMetrics.RADIUS_PILL)
               .animation({ duration: 180, curve: Curve.EaseOut })
+              .accessibilitySelected(this.settings.mode === TrackingMode.PREGNANCY)
               .onClick(() => {
                 this.onSwitchMode(TrackingMode.PREGNANCY);
               })
@@ -290,6 +304,7 @@ export struct TodayTab {
                   .backgroundColor(this.todayLog.flowLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .border({ width: 1, color: this.todayLog.flowLevel === item.level ? this.theme.coral : this.theme.coralTint })
+                  .accessibilitySelected(this.todayLog.flowLevel === item.level)
                   .onClick(() => {
                     this.onQuickFlowPain(item.level, this.todayLog.painLevel);
                   })
@@ -319,6 +334,7 @@ export struct TodayTab {
                   .backgroundColor(this.todayLog.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .border({ width: 1, color: this.todayLog.painLevel === item.level ? this.theme.coral : this.theme.coralTint })
+                  .accessibilitySelected(this.todayLog.painLevel === item.level)
                   .onClick(() => {
                     this.onQuickFlowPain(this.todayLog.flowLevel, item.level);
                   })
@@ -365,6 +381,7 @@ export struct TodayTab {
                     width: 1,
                     color: this.todayLog.bloodColor === opt.value ? this.theme.coral : this.theme.coralTint
                   })
+                  .accessibilitySelected(this.todayLog.bloodColor === opt.value)
                   .onClick(() => {
                     const nextColor: BloodColor = this.todayLog.bloodColor === opt.value ? BloodColor.NONE : opt.value;
                     this.onQuickBlood(nextColor, this.todayLog.bloodTexture);
@@ -403,6 +420,7 @@ export struct TodayTab {
                       width: 1,
                       color: this.todayLog.bloodTexture === opt.value ? this.theme.coral : this.theme.coralTint
                     })
+                    .accessibilitySelected(this.todayLog.bloodTexture === opt.value)
                     .onClick(() => {
                       const nextTex: BloodTexture = this.todayLog.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
                       this.onQuickBlood(this.todayLog.bloodColor, nextTex);
@@ -571,6 +589,8 @@ export struct TodayTab {
               .backgroundColor(this.theme.sageSoft)
               .padding({ left: 8, right: 8, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
 
@@ -663,6 +683,7 @@ export struct TodayTab {
             .backgroundColor(this.todayLog.folicAcidTaken ? this.theme.sage : this.theme.sageSoft)
             .borderRadius(AppMetrics.RADIUS_MD)
             .animation({ duration: 180, curve: Curve.EaseOut })
+            .accessibilitySelected(this.todayLog.folicAcidTaken)
             .onClick(() => {
               this.onToggleFolic();
             })
@@ -749,14 +770,7 @@ export struct TodayTab {
             accentHex: this.todayLog.bloodColor !== BloodColor.NONE
               ? BloodMetaHelper.colorSwatch(this.todayLog.bloodColor)
               : this.theme.stone,
-            hasValue: this.todayLog.flowLevel > 0 ||
-              this.todayLog.painLevel > 0 ||
-              this.todayLog.bloodColor !== BloodColor.NONE ||
-              this.todayLog.bloodTexture !== BloodTexture.NONE ||
-              this.todayLog.symptoms.length > 0 ||
-              this.todayLog.mucus !== MucusType.NONE ||
-              this.todayLog.mood.length > 0 ||
-              this.todayLog.note.trim().length > 0,
+            hasValue: this.hasBodyStatus(),
             onCardTap: this.onOpenTodaySheet
           })
         }
@@ -767,6 +781,7 @@ export struct TodayTab {
           Text('●')
             .fontSize(9)
             .fontColor(this.theme.sage)
+            .accessibilityLevel('no')
           Text('纯离线本地加密存储 · 无账号 · 无广告 · 零网络权限')
             .fontSize(11)
             .fontColor(this.theme.inkMuted)

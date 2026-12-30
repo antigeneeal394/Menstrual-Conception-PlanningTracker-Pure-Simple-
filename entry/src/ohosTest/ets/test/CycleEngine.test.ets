@@ -404,5 +404,25 @@ export default function cycleEngineTest(): void {
       expect(masked.indexOf('暖休窗口') >= 0).assertTrue();
       expect(masked.indexOf('经期') < 0).assertTrue();
     });
+
+    it('hides_fertile_metrics_when_disabled_in_period_mode', 0, () => {
+      const periods: PeriodRecord[] = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+      const settings: UserSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14);
+      settings.showFertileInPeriodMode = false;
+      const cells = CycleEngine.buildMonthCalendar(2026, 12, periods, [], settings, '2026-12-10');
+      let anyRate: boolean = false;
+      for (let i = 0; i < cells.length; i++) {
+        if (cells[i].conceptionRate > 0) {
+          anyRate = true;
+          break;
+        }
+      }
+      expect(anyRate).assertFalse();
+
+      const preds = CycleEngine.generatePredictions(periods, [], settings, '2026-12-10', 3).slice(1);
+      const schedNoFertile = CycleEngine.buildUpcomingScheduleText(preds, 0, false, false);
+      expect(schedNoFertile.indexOf('预计经期') >= 0).assertTrue();
+      expect(schedNoFertile.indexOf('易孕窗')).assertEqual(-1);
+    });
   });
 }

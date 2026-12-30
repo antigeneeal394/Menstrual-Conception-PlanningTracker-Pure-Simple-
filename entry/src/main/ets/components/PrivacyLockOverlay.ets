@@ -174,6 +174,7 @@ export struct PrivacyLockOverlay {
               Text('☾')
                 .fontSize(28)
                 .fontColor(this.theme.coral)
+                .accessibilityLevel('no')
             }
             .width(60)
             .height(60)

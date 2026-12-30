@@ -2203,6 +2203,51 @@ test('华为官方开发与上架要求专项回归：follow_desktop 旋转、�
   assert.ok(fileBackupSrc.includes('fileIo.fsyncSync(file.fd)'), 'FileBackupService 导出文件写入后须尽力执行 fsyncSync 确保持久化');
 });
 
+test('六轮持续审查回归：经期模式隐藏易孕指标不泄露、误触开关不留残余出血、日历缓存与全页无障碍语义', () => {
+  // 1. 行为级验证：showFertileInPeriodMode = false 时月历受孕率归零且日程分享文本省略易孕窗
+  const periods = [new PeriodRecord('p1', '2026-12-01', '2026-12-05')];
+  const hiddenSettings = new UserSettings(TrackingMode.PERIOD, 28, 5, 14);
+  hiddenSettings.showFertileInPeriodMode = false;
+  const hiddenCells = CycleEngine.buildMonthCalendar(2026, 12, periods, [], hiddenSettings, '2026-12-10');
+  assert.equal(hiddenCells.some(c => c.conceptionRate > 0), false, '经期模式关闭易孕期显示后，日历单元格受孕率必须全部为 0');
+
+  const preds = CycleEngine.generatePredictions(periods, [], hiddenSettings, '2026-12-10', 3).slice(1);
+  const schedNoFertile = CycleEngine.buildUpcomingScheduleText(preds, 2, false, false);
+  assert.ok(schedNoFertile.includes('预计经期') && !schedNoFertile.includes('易孕窗'), '关闭易孕期显示后复制日程不应包含易孕窗');
+  assert.ok(CycleEngine.buildUpcomingScheduleText(preds, 2, false, true).includes('易孕窗'), '开启易孕期显示后复制日程应包含易孕窗');
+
+  // 2. 源码级防线：DailyRecordSheet autoFilledFlow、CalendarTab 缓存与 showFertile、全页无障碍与窄屏标题
+  const sheetSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DailyRecordSheet.ets'), 'utf8');
+  assert.ok(sheetSrc.includes('private autoFilledFlow: boolean = false;') && sheetSrc.includes('!isOn && this.autoFilledFlow && !this.initialIsPeriod'), 'DailyRecordSheet 须防止误开经期开关再关闭后残留幽灵出血流量');
+  assert.ok(sheetSrc.includes('.accessibilityChecked(this.hasSymptom(opt.code))') && sheetSrc.includes(".accessibilityText('切换今日经期状态')") && sheetSrc.includes(".accessibilityText('切换今日叶酸打卡状态')"), 'DailyRecordSheet 须区分单选/多选与开关无障碍语义');
+
+  const calTabSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/CalendarTab.ets'), 'utf8');
+  assert.ok(calTabSrc.includes('@Prop showFertile: boolean = true;') && calTabSrc.includes('recomputeDerived()') && calTabSrc.includes('.accessibilityGroup(true)'), 'CalendarTab 须支持 showFertile、缓存派生计数并对预测行启用 accessibilityGroup');
+  assert.ok(!calTabSrc.includes('findSelectedCell()') && !calTabSrc.includes('monthPeriodDays()'), 'CalendarTab.build 不应再重复扫描 cells 数组');
+
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  assert.ok(indexSrc.includes('showFertile: this.settings.mode === TrackingMode.CONCEPTION || this.settings.showFertileInPeriodMode'), 'Index 须向 CalendarTab 透传有效 showFertile 状态');
+
+  const insightsSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/InsightsTab.ets'), 'utf8');
+  const freqIdx = insightsSrc.indexOf("Text('常见体感频率排行')");
+  assert.ok(insightsSrc.slice(freqIdx, insightsSrc.indexOf("Text('Top 5", freqIdx)).includes('TextOverflow.Ellipsis'), 'InsightsTab 常见体感标题须具备 Ellipsis 防窄屏溢出');
+
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  assert.ok(todaySrc.includes('private hasBodyStatus(): boolean') && todaySrc.includes(".accessibilityLevel('no')"), 'TodayTab 须复用 hasBodyStatus() 并屏蔽底注纯装饰圆点');
+
+  const reportSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/DoctorReportSheet.ets'), 'utf8');
+  assert.ok(reportSrc.includes(".accessibilitySelected(this.formatMode === 'txt')") && reportSrc.includes(".accessibilitySelected(this.formatMode === 'csv')"), 'DoctorReportSheet 格式切换须暴露选中态');
+
+  const calViewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/MonthCalendarView.ets'), 'utf8');
+  assert.equal((calViewSrc.match(/Text\('✦'\)[\s\S]{0,260}?\.accessibilityLevel\('no'\)/g) || []).length, 3, 'MonthCalendarView 三种视图的装饰星标均须配置 accessibilityLevel(no)');
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes(".accessibilityLevel('no')"), 'PrivacyLockOverlay 装饰月牙须配置 accessibilityLevel(no)');
+
+  const previewSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/WidgetPreviewCard.ets'), 'utf8');
+  assert.ok(previewSrc.includes(".accessibilityLevel('no')"), 'WidgetPreviewCard 装饰月牙须配置 accessibilityLevel(no)');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);

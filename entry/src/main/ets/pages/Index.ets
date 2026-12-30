@@ -661,10 +661,13 @@ struct Index {
   }
 
   private async handleCopyUpcomingSchedule(): Promise<void> {
+    const showFertile: boolean = this.settings.mode === TrackingMode.CONCEPTION ||
+      this.settings.showFertileInPeriodMode;
     const text: string = CycleEngine.buildUpcomingScheduleText(
       this.upcomingPredictions,
       this.predictionSpreadDays,
-      this.settings.widgetPrivacyMask
+      this.settings.widgetPrivacyMask,
+      showFertile
     );
     await this.handleCopyReportText(
       text,
@@ -824,6 +827,7 @@ struct Index {
               cells: this.calendarCells,
               selectedLog: this.selectedLog,
               mode: this.settings.mode,
+              showFertile: this.settings.mode === TrackingMode.CONCEPTION || this.settings.showFertileInPeriodMode,
               calendarViewStyle: this.settings.calendarViewStyle,
               upcomingPredictions: this.upcomingPredictions,
               predictionSpreadDays: this.predictionSpreadDays,

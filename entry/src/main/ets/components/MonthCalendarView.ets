@@ -558,6 +558,7 @@ export struct MonthCalendarView {
                     Text('✦')
                       .fontSize(10)
                       .fontColor(this.theme.amber)
+                      .accessibilityLevel('no')
                   }
                 }
                 .alignItems(VerticalAlign.Top)
@@ -655,6 +656,7 @@ export struct MonthCalendarView {
                         .fontSize(9)
                         .fontColor(this.theme.amber)
                         .hitTestBehavior(HitTestMode.None)
+                        .accessibilityLevel('no')
                     }
                   }
                   .justifyContent(FlexAlign.Center)
@@ -740,6 +742,7 @@ export struct MonthCalendarView {
                         .fontColor(this.theme.amber)
                         .position({ x: this.classicCircleSize() - 11, y: 0 })
                         .hitTestBehavior(HitTestMode.None)
+                        .accessibilityLevel('no')
                     }
                   }
                   .width(this.classicCircleSize())

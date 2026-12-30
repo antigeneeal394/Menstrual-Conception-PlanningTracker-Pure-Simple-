@@ -115,6 +115,8 @@ export struct DailyRecordSheet {
   @State folicAcidTaken: boolean = false;
   @State weightKg: number = 0;
 
+  private autoFilledFlow: boolean = false;
+
   aboutToAppear(): void {
     this.syncFromInitialProps();
   }
@@ -135,6 +137,7 @@ export struct DailyRecordSheet {
     this.waterCups = this.initialLog.waterCups;
     this.folicAcidTaken = this.initialLog.folicAcidTaken;
     this.weightKg = this.initialLog.weightKg;
+    this.autoFilledFlow = false;
   }
 
   private intimacyColor(val: IntimacyType): string {
@@ -288,6 +291,8 @@ export struct DailyRecordSheet {
                 .fontSize(15)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(this.isPeriodDay ? '已标记为经期，可细化经量与经血特征' : '开启后自动合并相邻经期并记录经血特征')
                 .fontSize(12)
                 .fontColor(this.theme.inkMuted)
@@ -297,6 +302,7 @@ export struct DailyRecordSheet {
 
             Toggle({ type: ToggleType.Switch, isOn: this.isPeriodDay })
               .selectedColor(this.theme.coral)
+              .accessibilityText('切换今日经期状态')
               .onChange((isOn: boolean) => {
                 if (isOn === this.isPeriodDay) {
                   return;
@@ -304,6 +310,10 @@ export struct DailyRecordSheet {
                 this.isPeriodDay = isOn;
                 if (isOn && this.flowLevel === 0) {
                   this.flowLevel = 2;
+                  this.autoFilledFlow = true;
+                } else if (!isOn && this.autoFilledFlow && !this.initialIsPeriod) {
+                  this.flowLevel = 0;
+                  this.autoFilledFlow = false;
                 }
               })
           }
@@ -328,8 +338,10 @@ export struct DailyRecordSheet {
                   .backgroundColor(this.flowLevel === item.level ? this.theme.coral : this.theme.bgCard)
                   .borderRadius(AppMetrics.RADIUS_MD)
                   .border({ width: 1, color: this.flowLevel === item.level ? this.theme.coral : this.theme.borderLight })
+                  .accessibilitySelected(this.flowLevel === item.level)
                   .onClick(() => {
                     this.flowLevel = item.level;
+                    this.autoFilledFlow = false;
                   })
               }, (item: LevelChoiceOption) => `flow_${item.level}_${this.flowLevel === item.level}_${this.theme.id}_${this.theme.isDark}`)
             }
@@ -367,8 +379,10 @@ export struct DailyRecordSheet {
                   color: this.bloodColor === opt.value ? this.theme.coral : this.theme.borderLight
                 })
                 .alignItems(HorizontalAlign.Center)
+                .accessibilitySelected(this.bloodColor === opt.value)
                 .onClick(() => {
                   this.bloodColor = this.bloodColor === opt.value ? BloodColor.NONE : opt.value;
+                  this.autoFilledFlow = false;
                 })
               }, (opt: BloodColorOption) => `bcolor_${opt.value}_${this.bloodColor === opt.value}_${this.theme.id}_${this.theme.isDark}`)
             }
@@ -412,8 +426,10 @@ export struct DailyRecordSheet {
                     color: this.bloodTexture === opt.value ? this.theme.coral : this.theme.borderLight
                   })
                   .margin({ right: 8, bottom: 8 })
+                  .accessibilitySelected(this.bloodTexture === opt.value)
                   .onClick(() => {
                     this.bloodTexture = this.bloodTexture === opt.value ? BloodTexture.NONE : opt.value;
+                    this.autoFilledFlow = false;
                   })
               }, (opt: BloodTextureOption) => `btex_${opt.value}_${this.bloodTexture === opt.value}_${this.theme.id}_${this.theme.isDark}`)
             }
@@ -451,6 +467,7 @@ export struct DailyRecordSheet {
                   this.flowLevel = 0;
                   this.bloodColor = BloodColor.NONE;
                   this.bloodTexture = BloodTexture.NONE;
+                  this.autoFilledFlow = false;
                 })
             }
             .width('100%')
@@ -484,6 +501,7 @@ export struct DailyRecordSheet {
                   width: 1,
                   color: this.intimacy === item.value ? this.intimacyColor(item.value) : this.theme.borderLight
                 })
+                .accessibilitySelected(this.intimacy === item.value)
                 .onClick(() => {
                   this.intimacy = item.value;
                 })
@@ -587,6 +605,7 @@ export struct DailyRecordSheet {
                   : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
                 .border({ width: 1, color: this.lhResult === item.value ? '#00000000' : this.theme.borderLight })
+                .accessibilitySelected(this.lhResult === item.value)
                 .onClick(() => {
                   this.lhResult = item.value;
                 })
@@ -610,6 +629,7 @@ export struct DailyRecordSheet {
                 .backgroundColor(this.mucus === item.value ? this.theme.sage : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
                 .border({ width: 1, color: this.mucus === item.value ? this.theme.sage : this.theme.borderLight })
+                .accessibilitySelected(this.mucus === item.value)
                 .onClick(() => {
                   this.mucus = item.value;
                 })
@@ -633,6 +653,7 @@ export struct DailyRecordSheet {
                 .backgroundColor(this.painLevel === item.level ? this.theme.coral : this.theme.bgCard)
                 .borderRadius(AppMetrics.RADIUS_SM)
                 .border({ width: 1, color: this.painLevel === item.level ? this.theme.coral : this.theme.borderLight })
+                .accessibilitySelected(this.painLevel === item.level)
                 .onClick(() => {
                   this.painLevel = item.level;
                 })
@@ -656,6 +677,7 @@ export struct DailyRecordSheet {
                   color: this.hasSymptom(opt.code) ? this.theme.coral : this.theme.borderLight
                 })
                 .margin({ right: 8, bottom: 8 })
+                .accessibilityChecked(this.hasSymptom(opt.code))
                 .onClick(() => {
                   this.toggleSymptom(opt.code);
                 })
@@ -681,6 +703,7 @@ export struct DailyRecordSheet {
                   width: 1,
                   color: this.mood === opt.code ? this.theme.sage : this.theme.borderLight
                 })
+                .accessibilitySelected(this.mood === opt.code)
                 .onClick(() => {
                   this.mood = this.mood === opt.code ? '' : opt.code;
                 })
@@ -694,6 +717,10 @@ export struct DailyRecordSheet {
             Row({ space: 8 }) {
               Text('每日饮水')
                 .fontSize(13)
+                .minFontSize(11)
+                .maxFontSize(13)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.inkPrimary)
                 .layoutWeight(1)
@@ -749,6 +776,8 @@ export struct DailyRecordSheet {
                   .fontSize(13)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.theme.inkPrimary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text('备孕及孕早期建议规律每日补充')
                   .fontSize(11)
                   .fontColor(this.theme.inkMuted)
@@ -758,6 +787,7 @@ export struct DailyRecordSheet {
 
               Toggle({ type: ToggleType.Switch, isOn: this.folicAcidTaken })
                 .selectedColor(this.theme.sage)
+                .accessibilityText('切换今日叶酸打卡状态')
                 .onChange((isOn: boolean) => {
                   if (isOn === this.folicAcidTaken) {
                     return;

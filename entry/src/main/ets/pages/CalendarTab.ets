@@ -41,6 +41,8 @@ struct DayDetailRow {
       Text(this.label)
         .fontSize(13)
         .fontColor(this.theme.inkSecondary)
+        .maxLines(1)
+        .flexShrink(0)
       Row({ space: 6 }) {
         if (this.swatchHex.length > 0) {
           Row()
@@ -75,13 +77,20 @@ export struct CalendarTab {
   @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
   @Prop year: number = 2026;
   @Prop month: number = 12;
-  @Prop selectedDate: string = '';
-  @Prop cells: DayCalendarInfo[] = [];
+  @Prop @Watch('recomputeDerived') selectedDate: string = '';
+  @Prop @Watch('recomputeDerived') cells: DayCalendarInfo[] = [];
   @Prop selectedLog: DailyLog = new DailyLog('');
   @Prop mode: TrackingMode = TrackingMode.PERIOD;
+  @Prop showFertile: boolean = true;
   @Prop calendarViewStyle: CalendarViewStyle = CalendarViewStyle.CLASSIC;
   @Prop upcomingPredictions: PredictedCycle[] = [];
   @Prop predictionSpreadDays: number = 0;
+
+  @State cachedPeriodDays: number = 0;
+  @State cachedIntimacyCount: number = 0;
+  @State cachedLhPositiveCount: number = 0;
+  @State cachedPainDays: number = 0;
+  @State cachedSelectedCell: DayCalendarInfo | null = null;
 
   onPrevMonth: () => void = () => {};
   onNextMonth: () => void = () => {};
@@ -96,13 +105,42 @@ export struct CalendarTab {
   onOpenSheetForSelected: () => void = () => {};
   onCopyUpcomingSchedule: () => void = () => {};
 
-  private findSelectedCell(): DayCalendarInfo | null {
+  aboutToAppear(): void {
+    this.recomputeDerived();
+  }
+
+  recomputeDerived(): void {
+    let periodCnt: number = 0;
+    let intimacyCnt: number = 0;
+    let lhCnt: number = 0;
+    let painCnt: number = 0;
+    let matched: DayCalendarInfo | null = null;
     for (let i = 0; i < this.cells.length; i++) {
-      if (this.cells[i].date === this.selectedDate) {
-        return this.cells[i];
+      const cell: DayCalendarInfo = this.cells[i];
+      if (cell.date === this.selectedDate) {
+        matched = cell;
+      }
+      if (!cell.inCurrentMonth) {
+        continue;
+      }
+      if (cell.isRecordedPeriod) {
+        periodCnt++;
+      }
+      if (cell.intimacy !== IntimacyType.NONE) {
+        intimacyCnt++;
+      }
+      if (cell.lhResult === LhTestResult.POSITIVE || cell.lhResult === LhTestResult.PEAK) {
+        lhCnt++;
+      }
+      if (cell.painLevel > 0) {
+        painCnt++;
       }
     }
-    return null;
+    this.cachedPeriodDays = periodCnt;
+    this.cachedIntimacyCount = intimacyCnt;
+    this.cachedLhPositiveCount = lhCnt;
+    this.cachedPainDays = painCnt;
+    this.cachedSelectedCell = matched;
   }
 
   private selectedDateSubtitle(): string {
@@ -168,52 +206,11 @@ export struct CalendarTab {
     return parts.join(' · ');
   }
 
-  private monthPeriodDays(): number {
-    let cnt: number = 0;
-    for (let i = 0; i < this.cells.length; i++) {
-      if (this.cells[i].inCurrentMonth && this.cells[i].isRecordedPeriod) {
-        cnt++;
-      }
-    }
-    return cnt;
-  }
-
-  private monthIntimacyCount(): number {
-    let cnt: number = 0;
-    for (let i = 0; i < this.cells.length; i++) {
-      if (this.cells[i].inCurrentMonth && this.cells[i].intimacy !== IntimacyType.NONE) {
-        cnt++;
-      }
-    }
-    return cnt;
-  }
-
-  private monthLhPositiveCount(): number {
-    let cnt: number = 0;
-    for (let i = 0; i < this.cells.length; i++) {
-      const lh: LhTestResult = this.cells[i].lhResult;
-      if (this.cells[i].inCurrentMonth && (lh === LhTestResult.POSITIVE || lh === LhTestResult.PEAK)) {
-        cnt++;
-      }
-    }
-    return cnt;
-  }
-
-  private monthPainDays(): number {
-    let cnt: number = 0;
-    for (let i = 0; i < this.cells.length; i++) {
-      if (this.cells[i].inCurrentMonth && this.cells[i].painLevel > 0) {
-        cnt++;
-      }
-    }
-    return cnt;
-  }
-
   private monthSummaryVisible(): boolean {
-    return this.monthPeriodDays() > 0 ||
-      this.monthIntimacyCount() > 0 ||
-      this.monthLhPositiveCount() > 0 ||
-      this.monthPainDays() > 0;
+    return this.cachedPeriodDays > 0 ||
+      this.cachedIntimacyCount > 0 ||
+      this.cachedLhPositiveCount > 0 ||
+      this.cachedPainDays > 0;
   }
 
   build() {
@@ -253,6 +250,7 @@ export struct CalendarTab {
               .fontColor(this.calendarViewStyle === opt.value ? this.theme.inkOnAccent : this.theme.inkSecondary)
               .backgroundColor(this.calendarViewStyle === opt.value ? this.theme.coral : '#00000000')
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .accessibilitySelected(this.calendarViewStyle === opt.value)
               .onClick(() => {
                 this.onChangeCalendarStyle(opt.value);
               })
@@ -268,7 +266,7 @@ export struct CalendarTab {
         if (this.monthSummaryVisible()) {
           Row({ space: 6 }) {
             Column({ space: 1 }) {
-              Text(`${this.monthPeriodDays()}`)
+              Text(`${this.cachedPeriodDays}`)
                 .fontSize(14)
                 .minFontSize(11)
                 .maxFontSize(14)
@@ -286,7 +284,7 @@ export struct CalendarTab {
             .alignItems(HorizontalAlign.Center)
 
             Column({ space: 1 }) {
-              Text(`${this.monthIntimacyCount()}`)
+              Text(`${this.cachedIntimacyCount}`)
                 .fontSize(14)
                 .minFontSize(11)
                 .maxFontSize(14)
@@ -304,7 +302,7 @@ export struct CalendarTab {
             .alignItems(HorizontalAlign.Center)
 
             Column({ space: 1 }) {
-              Text(`${this.monthLhPositiveCount()}`)
+              Text(`${this.cachedLhPositiveCount}`)
                 .fontSize(14)
                 .minFontSize(11)
                 .maxFontSize(14)
@@ -322,7 +320,7 @@ export struct CalendarTab {
             .alignItems(HorizontalAlign.Center)
 
             Column({ space: 1 }) {
-              Text(`${this.monthPainDays()}`)
+              Text(`${this.cachedPainDays}`)
                 .fontSize(14)
                 .minFontSize(11)
                 .maxFontSize(14)
@@ -375,11 +373,11 @@ export struct CalendarTab {
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
                   .flexShrink(1)
 
-                Text(this.phaseTagText(this.findSelectedCell()))
+                Text(this.phaseTagText(this.cachedSelectedCell))
                   .fontSize(11)
                   .fontWeight(FontWeight.Medium)
                   .fontColor(this.theme.inkOnAccent)
-                  .backgroundColor(this.phaseTagColor(this.findSelectedCell()))
+                  .backgroundColor(this.phaseTagColor(this.cachedSelectedCell))
                   .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                   .borderRadius(AppMetrics.RADIUS_PILL)
                   .maxLines(1)
@@ -391,11 +389,11 @@ export struct CalendarTab {
                   .fontColor(this.theme.inkMuted)
                   .maxLines(1)
                   .margin({ right: 8 })
-                if (this.mode !== TrackingMode.PREGNANCY && (this.findSelectedCell()?.conceptionRate ?? 0) > 0) {
-                  Text(`估算受孕率 ${this.findSelectedCell()?.conceptionRate ?? 0}%`)
+                if (this.showFertile && this.mode !== TrackingMode.PREGNANCY && (this.cachedSelectedCell?.conceptionRate ?? 0) > 0) {
+                  Text(`估算受孕率 ${this.cachedSelectedCell?.conceptionRate ?? 0}%`)
                     .fontSize(11)
                     .fontWeight(FontWeight.Medium)
-                    .fontColor((this.findSelectedCell()?.conceptionRate ?? 0) >= 15 ? this.theme.sageDeep : this.theme.inkSecondary)
+                    .fontColor((this.cachedSelectedCell?.conceptionRate ?? 0) >= 15 ? this.theme.sageDeep : this.theme.inkSecondary)
                     .maxLines(1)
                 }
               }
@@ -423,7 +421,7 @@ export struct CalendarTab {
           if (this.mode !== TrackingMode.PREGNANCY) {
             // 一键切换经期标记（整行热区响应，避免窄文本难以点中）
             Row({ space: 8 }) {
-              Text(this.findSelectedCell()?.isRecordedPeriod ? '当日已标记为经期' : '未标记经期')
+              Text(this.cachedSelectedCell?.isRecordedPeriod ? '当日已标记为经期' : '未标记经期')
                 .fontSize(13)
                 .minFontSize(11)
                 .maxFontSize(13)
@@ -431,7 +429,7 @@ export struct CalendarTab {
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .fontColor(this.theme.inkSecondary)
                 .layoutWeight(1)
-              Text(this.findSelectedCell()?.isRecordedPeriod ? '取消当日经期' : '+ 标记当日经期')
+              Text(this.cachedSelectedCell?.isRecordedPeriod ? '取消当日经期' : '+ 标记当日经期')
                 .fontSize(13)
                 .minFontSize(10)
                 .maxFontSize(13)
@@ -648,7 +646,9 @@ export struct CalendarTab {
                     .fontColor(this.theme.inkPrimary)
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(`易孕窗 ${DateUtil.formatShortChinese(pred.fertileStart)}–${DateUtil.formatShortChinese(pred.fertileEnd)} · 排卵 ${DateUtil.formatShortChinese(pred.ovulationDate)}`)
+                  Text(this.showFertile
+                    ? `易孕窗 ${DateUtil.formatShortChinese(pred.fertileStart)}–${DateUtil.formatShortChinese(pred.fertileEnd)} · 排卵 ${DateUtil.formatShortChinese(pred.ovulationDate)}`
+                    : `预计持续 ${DateUtil.diffDays(pred.periodStart, pred.periodEnd) + 1} 天`)
                     .fontSize(11)
                     .fontColor(this.theme.inkSecondary)
                     .maxLines(1)
@@ -669,11 +669,12 @@ export struct CalendarTab {
               .backgroundColor(this.theme.bgSoft)
               .borderRadius(AppMetrics.RADIUS_MD)
               .alignItems(VerticalAlign.Center)
+              .accessibilityGroup(true)
               .accessibilityText(`跳转到预计经期 ${DateUtil.formatShortChinese(pred.periodStart)}`)
               .onClick(() => {
                 this.onSelectDate(pred.periodStart);
               })
-            }, (pred: PredictedCycle) => `pred_${pred.cycleIndex}_${pred.periodStart}_${pred.ovulationDate}_${this.theme.id}_${this.theme.isDark}`)
+            }, (pred: PredictedCycle) => `pred_${pred.cycleIndex}_${pred.periodStart}_${pred.ovulationDate}_${this.showFertile}_${this.theme.id}_${this.theme.isDark}`)
           }
           .width('100%')
           .padding(16)

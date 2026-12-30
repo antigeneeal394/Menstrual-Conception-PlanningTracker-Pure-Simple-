@@ -882,7 +882,7 @@ export class CycleEngine {
         }
       }
 
-      cell.conceptionRate = isPregnancy
+      cell.conceptionRate = !showFertile
         ? 0
         : CycleEngine.estimateConceptionRate(dateStr, cell.isRecordedPeriod, predictions);
 
@@ -2050,7 +2050,8 @@ export class CycleEngine {
   static buildUpcomingScheduleText(
     predictions: PredictedCycle[],
     spreadDays: number,
-    masked: boolean
+    masked: boolean,
+    showFertile: boolean = true
   ): string {
     if (predictions.length === 0) {
       return '';
@@ -2064,9 +2065,11 @@ export class CycleEngine {
       const rangeStr: string = `${DateUtil.formatShortChinese(p.periodStart)}–${DateUtil.formatShortChinese(p.periodEnd)}`;
       if (masked) {
         lines.push(`${i + 1}. 暖休窗口：${rangeStr}${spreadSuffix}`);
-      } else {
+      } else if (showFertile) {
         const fertStr: string = `${DateUtil.formatShortChinese(p.fertileStart)}–${DateUtil.formatShortChinese(p.fertileEnd)}`;
         lines.push(`${i + 1}. 预计经期 ${rangeStr}${spreadSuffix} · 易孕窗 ${fertStr}`);
+      } else {
+        lines.push(`${i + 1}. 预计经期 ${rangeStr}${spreadSuffix}`);
       }
     }
     lines.push('仅供参考，请以实际身体状态为准。');

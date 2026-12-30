@@ -33,6 +33,7 @@ export struct WidgetPreviewCard {
             Text('☾')
               .fontSize(11)
               .fontColor(this.snapshot.accentHex)
+              .accessibilityLevel('no')
           }
           .width('100%')
 
@@ -77,6 +78,8 @@ export struct WidgetPreviewCard {
               .fontSize(10)
               .fontColor(this.snapshot.inkMutedHex)
               .maxLines(1)
+              .flexShrink(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             Blank()
             Text(this.snapshot.phaseTitle)
               .fontSize(10)
