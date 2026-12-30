@@ -171,6 +171,7 @@ export struct CyclePhaseTimeline {
               .minFontSize(9)
               .maxFontSize(11)
               .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
               .fontWeight(this.selectedKey === seg.key || seg.isCurrent ? FontWeight.Bold : FontWeight.Medium)
               .fontColor(this.toneDeep(seg.toneKey))
             Text(seg.rangeText)

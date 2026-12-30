@@ -100,6 +100,7 @@ export struct PrivacyLockOverlay {
           this.firstPin = code;
           this.inputPin = '';
         } else if (this.firstPin === code) {
+          this.inputPin = '';
           this.onPinConfigured(code);
         } else {
           this.errorTip = '两次输入的密码不一致，请重新设置';
@@ -108,6 +109,7 @@ export struct PrivacyLockOverlay {
         }
       } else if (this.mode === PinOverlayMode.DISABLE) {
         if (this.onVerifyPin(code)) {
+          this.inputPin = '';
           this.onDisableConfirmed();
         } else {
           this.errorTip = '密码不正确，请重试';

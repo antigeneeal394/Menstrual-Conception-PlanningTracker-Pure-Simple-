@@ -203,8 +203,15 @@ struct Index {
 
   private applyPendingTab(): void {
     if (this.pendingTab >= 0 && this.pendingTab <= 3) {
-      this.currentTab = this.pendingTab;
-      this.tabsController.changeIndex(this.pendingTab);
+      const target: number = this.pendingTab;
+      this.showRecordSheet = false;
+      this.showPrivacySheet = false;
+      this.showReportSheet = false;
+      this.showPeriodEditSheet = false;
+      this.pinOverlayVisible = false;
+      this.currentTab = target;
+      this.tabsController.changeIndex(target);
+      this.flushDirtyForTab(target);
       this.pendingTab = -1;
     }
   }
@@ -272,6 +279,9 @@ struct Index {
   }
 
   private openSheetForDate(date: string): void {
+    if (this.appLocked) {
+      return;
+    }
     this.showPrivacySheet = false;
     this.showReportSheet = false;
     this.showPeriodEditSheet = false;
@@ -283,6 +293,9 @@ struct Index {
   }
 
   private openPrivacyStatement(): void {
+    if (this.appLocked) {
+      return;
+    }
     this.showRecordSheet = false;
     this.showReportSheet = false;
     this.showPeriodEditSheet = false;
@@ -590,6 +603,9 @@ struct Index {
   }
 
   private openDoctorReport(): void {
+    if (this.appLocked) {
+      return;
+    }
     this.showRecordSheet = false;
     this.showPrivacySheet = false;
     this.showPeriodEditSheet = false;
@@ -600,6 +616,9 @@ struct Index {
   }
 
   private openPeriodEditor(periodId: string): void {
+    if (this.appLocked) {
+      return;
+    }
     this.showRecordSheet = false;
     this.showPrivacySheet = false;
     this.showReportSheet = false;

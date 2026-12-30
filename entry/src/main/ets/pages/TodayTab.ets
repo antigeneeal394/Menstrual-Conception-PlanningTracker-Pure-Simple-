@@ -594,9 +594,13 @@ export struct TodayTab {
                 .fontSize(14)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.theme.inkPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(`今日饮水 ${this.todayLog.waterCups} / 8 杯`)
                 .fontSize(11)
                 .fontColor(this.theme.sageDeep)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .layoutWeight(1)
             .alignItems(HorizontalAlign.Start)

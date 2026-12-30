@@ -10,10 +10,10 @@ const DURATION_PRESETS: number[] = [3, 4, 5, 6, 7];
 @Component
 export struct PeriodEditSheet {
   @StorageProp('activeTheme') theme: ThemePalette = ThemeRegistry.defaultLight();
-  @Prop editingId: string = '';
-  @Prop initialStartDate: string = '';
-  @Prop initialEndDate: string = '';
-  @Prop initialNote: string = '';
+  @Prop @Watch('syncFromProps') editingId: string = '';
+  @Prop @Watch('syncFromProps') initialStartDate: string = '';
+  @Prop @Watch('syncFromProps') initialEndDate: string = '';
+  @Prop @Watch('syncFromProps') initialNote: string = '';
   @Prop maxDate: string = '';
   @Prop defaultPeriodLength: number = 5;
 
@@ -27,6 +27,10 @@ export struct PeriodEditSheet {
   onClose: () => void = () => {};
 
   aboutToAppear(): void {
+    this.syncFromProps();
+  }
+
+  syncFromProps(): void {
     const upper: string = DateUtil.isValidDateString(this.maxDate) ? this.maxDate : DateUtil.todayString();
     const safeLen: number = Math.max(1, Math.min(14, this.defaultPeriodLength));
     if (DateUtil.isValidDateString(this.initialStartDate)) {

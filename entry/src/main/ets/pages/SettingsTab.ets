@@ -206,13 +206,18 @@ export struct SettingsTab {
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.sageDeep)
+              .maxLines(1)
+              .flexShrink(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             Text('零网络权限')
               .fontSize(10)
               .fontColor(this.theme.inkOnAccent)
               .backgroundColor(this.theme.sage)
               .padding({ left: 7, right: 7, top: 2, bottom: 2 })
               .borderRadius(AppMetrics.RADIUS_PILL)
+              .flexShrink(0)
           }
+          .width('100%')
           Text(`已安全保存 ${this.periodCount} 段经期与 ${this.logCount} 条每日记录。数据库采用鸿蒙 S2 级本地加密存储，不联网、不收集、无广告。`)
             .fontSize(12)
             .fontColor(this.theme.inkSecondary)
@@ -610,15 +615,18 @@ export struct SettingsTab {
 
         // 鸿蒙桌面万能卡片预览
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             Text('鸿蒙桌面服务卡片预览')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
-            Blank()
+              .layoutWeight(1)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
             Text(this.settings.widgetPrivacyMask ? '脱敏模式' : '标准模式')
               .fontSize(11)
               .fontColor(this.theme.inkMuted)
+              .maxLines(1)
           }
           .width('100%')
 
@@ -635,6 +643,8 @@ export struct SettingsTab {
           Row({ space: 8 }) {
             Text('备份与换机迁移')
               .fontSize(15)
+              .minFontSize(12)
+              .maxFontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.theme.inkPrimary)
               .layoutWeight(1)
@@ -657,11 +667,15 @@ export struct SettingsTab {
               Text('●')
                 .fontSize(9)
                 .fontColor(this.theme.sage)
+                .padding({ top: 3 })
               Text('已接入鸿蒙原生 BackupExtensionAbility')
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
                 .fontColor(this.theme.inkPrimary)
+                .layoutWeight(1)
             }
+            .width('100%')
+            .alignItems(VerticalAlign.Top)
             Text('使用华为「手机克隆」或「系统整机云备份」换机时，会自动将 S2 硬件加密库安全转为可移植快照并在新机重新加密恢复（自动剥离旧机 PIN 锁，应用仍零网络权限）。')
               .fontSize(11)
               .fontColor(this.theme.inkSecondary)

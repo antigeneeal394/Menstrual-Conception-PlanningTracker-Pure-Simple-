@@ -2105,6 +2105,55 @@ test('多手机屏幕尺寸自适应回归：280-460vp 动态圆环、自适应�
   assert.ok(lockSrc.includes('@State keySize: number = 66;') && lockSrc.includes('this.keyGap()'), 'PrivacyLockOverlay 数字键盘须在极窄分屏自动缩小直径与间距');
 });
 
+test('深度审查回归：PeriodEditSheet @Watch 同步、pendingTab 层级收起、锁屏弹窗防御、PIN 异步失败重试与窄屏省略保护', () => {
+  const periodEditSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PeriodEditSheet.ets'), 'utf8');
+  assert.equal((periodEditSrc.match(/@Prop @Watch\('syncFromProps'\)/g) || []).length, 4, 'PeriodEditSheet 4 个入参 Prop 须绑定 @Watch(syncFromProps) 避免抽屉复用显示陈旧区间');
+  assert.ok(periodEditSrc.includes('aboutToAppear(): void {\n    this.syncFromProps();\n  }'), 'PeriodEditSheet.aboutToAppear 须复用 syncFromProps');
+
+  const indexSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+  const pendingStart = indexSrc.indexOf('private applyPendingTab(): void');
+  const pendingEnd = indexSrc.indexOf('}\n', pendingStart);
+  const pendingBlock = indexSrc.slice(pendingStart, pendingEnd + 2);
+  for (const field of ['this.showRecordSheet = false;', 'this.showPrivacySheet = false;', 'this.showReportSheet = false;', 'this.showPeriodEditSheet = false;', 'this.pinOverlayVisible = false;', 'this.flushDirtyForTab(target);']) {
+    assert.ok(pendingBlock.includes(field), `Index.applyPendingTab 须包含: ${field}`);
+  }
+  for (const fnName of ['openSheetForDate', 'openPrivacyStatement', 'openDoctorReport', 'openPeriodEditor']) {
+    const fnIdx = indexSrc.indexOf(`private ${fnName}(`);
+    assert.ok(fnIdx > -1, `Index.ets 缺少 ${fnName}`);
+    const fnHead = indexSrc.slice(fnIdx, fnIdx + 140);
+    assert.ok(fnHead.includes('if (this.appLocked) {\n      return;\n    }'), `Index.${fnName} 顶部须防御 appLocked 状态`);
+  }
+
+  const lockSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/PrivacyLockOverlay.ets'), 'utf8');
+  assert.ok(lockSrc.includes('this.inputPin = \'\';\n          this.onPinConfigured(code);'), 'PrivacyLockOverlay 设置 PIN 确认回调前须清空 inputPin 防异步失败卡死');
+  assert.ok(lockSrc.includes('this.inputPin = \'\';\n          this.onDisableConfirmed();'), 'PrivacyLockOverlay 关闭 PIN 确认回调前须清空 inputPin 防异步失败卡死');
+
+  const setSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/SettingsTab.ets'), 'utf8');
+  const backupLineIdx = setSrc.indexOf("Text('已接入鸿蒙原生 BackupExtensionAbility')");
+  assert.ok(backupLineIdx > -1);
+  assert.ok(setSrc.slice(backupLineIdx, backupLineIdx + 260).includes('.layoutWeight(1)'), 'SettingsTab BackupExtensionAbility 标题须配置 layoutWeight(1) 防窄屏溢出');
+  assert.ok(setSrc.slice(backupLineIdx, backupLineIdx + 360).includes('.alignItems(VerticalAlign.Top)'), 'SettingsTab BackupExtensionAbility 行须顶对齐以兼容多行换行');
+  const bannerIdx = setSrc.indexOf("Text('纯离线隐私守护')");
+  const bannerSlice = setSrc.slice(bannerIdx, setSrc.indexOf("Text('零网络权限')", bannerIdx));
+  assert.ok(bannerSlice.includes('.flexShrink(1)') && bannerSlice.includes('TextOverflow.Ellipsis'), 'SettingsTab 纯离线隐私守护标题须支持窄屏收缩省略');
+  const previewIdx = setSrc.indexOf("Text('鸿蒙桌面服务卡片预览')");
+  const previewSlice = setSrc.slice(previewIdx, setSrc.indexOf('this.settings.widgetPrivacyMask', previewIdx));
+  assert.ok(previewSlice.includes('.layoutWeight(1)') && previewSlice.includes('TextOverflow.Ellipsis'), 'SettingsTab 服务卡片预览标题须支持窄屏省略');
+  const backupTitleIdx = setSrc.indexOf("Text('备份与换机迁移')");
+  const backupTitleSlice = setSrc.slice(backupTitleIdx, setSrc.indexOf('.layoutWeight(1)', backupTitleIdx));
+  assert.ok(backupTitleSlice.includes('.minFontSize(12)'), 'SettingsTab 备份与换机迁移标题须配置 minFontSize(12)');
+
+  const phaseSrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/components/CyclePhaseTimeline.ets'), 'utf8');
+  const phaseLabelIdx = phaseSrc.indexOf('seg.isCurrent ? `● ${seg.label}` : seg.label');
+  const phaseSlice = phaseSrc.slice(phaseLabelIdx, phaseSrc.indexOf('Text(seg.rangeText)', phaseLabelIdx));
+  assert.ok(phaseSlice.includes('.textOverflow({ overflow: TextOverflow.Ellipsis })'), 'CyclePhaseTimeline 阶段标签须配置 Ellipsis');
+
+  const todaySrc = fs.readFileSync(path.join(ROOT, 'entry/src/main/ets/pages/TodayTab.ets'), 'utf8');
+  const waterIdx = todaySrc.indexOf("Text('每日健康打卡')");
+  const waterSlice = todaySrc.slice(waterIdx, todaySrc.indexOf('.layoutWeight(1)', waterIdx));
+  assert.equal((waterSlice.match(/TextOverflow\.Ellipsis/g) || []).length, 2, 'TodayTab 每日健康打卡与今日饮水文案均须配置 Ellipsis');
+});
+
 fs.rmSync(tempDir, { recursive: true, force: true });
 
 console.log(`\n全量测试汇总：${passed} 项通过，${failed} 项失败。`);
